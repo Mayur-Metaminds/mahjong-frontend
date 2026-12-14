@@ -24,6 +24,36 @@ const seatStyles: Record<SeatStatus, string> = {
     'border-[var(--border-strong)] bg-[#ffd1d3] dark:bg-[#ffd1d3]/50 text-[var(--text-muted)]',
 };
 
+type VipSuite = 'jade' | 'amber' | 'sapphire' | 'ruby';
+
+const vipTintStyles: Record<VipSuite, { border: string; gradient: string }> = {
+  jade: {
+    border: 'border-emerald-500/45 hover:border-emerald-600 dark:border-emerald-500/40',
+    gradient: 'from-emerald-500/[0.16] dark:from-emerald-500/[0.20]',
+  },
+  amber: {
+    border: 'border-amber-500/55 hover:border-amber-600 dark:border-amber-500/40',
+    gradient: 'from-amber-500/[0.18] dark:from-amber-500/[0.22]',
+  },
+  sapphire: {
+    border: 'border-blue-500/45 hover:border-blue-600 dark:border-blue-500/40',
+    gradient: 'from-blue-500/[0.16] dark:from-blue-500/[0.20]',
+  },
+  ruby: {
+    border: 'border-rose-500/45 hover:border-rose-600 dark:border-rose-500/40',
+    gradient: 'from-rose-500/[0.16] dark:from-rose-500/[0.20]',
+  },
+};
+
+function getVipSuite(table: ParlorTable): VipSuite | null {
+  const text =
+    `${table.areaId ?? ''} ${table.areaName ?? ''} ${table.name}`.toLowerCase();
+  if (text.includes('jade')) return 'jade';
+  if (text.includes('amber')) return 'amber';
+  if (text.includes('sapphire')) return 'sapphire';
+  if (text.includes('ruby')) return 'ruby';
+  return null;
+}
 export function CinemaSeatMap({
   tables,
   slots,
@@ -38,21 +68,36 @@ export function CinemaSeatMap({
         const slot =
           slots?.find(({ id }) => id === table.slotId) ??
           getSlotById(table.slotId);
+        const vipSuite = getVipSuite(table);
         const isVip =
-          table.isVip ??
-          (table.areaId === 'vip-suite' ||
-            table.name.toLowerCase().includes('vip'));
+          Boolean(vipSuite) ||
+          (table.isVip ??
+            (table.areaId === 'vip-suite' ||
+              table.name.toLowerCase().includes('vip')));
+        const vipTint = vipSuite ? vipTintStyles[vipSuite] : null;
         return (
           <SlideUpItem key={table.id} delay={0.5 + index * 0.1}>
           <Card
             key={table.id}
             className={`cursor-pointer transition-all ${
               isVip
-                ? 'border-[var(--color-accent)]/50 bg-[var(--color-accent-soft)]/35 hover:border-[var(--color-accent)]'
+                ? `bg-[var(--color-accent-soft)]/35 ${
+                    vipTint?.border ??
+                    'border-[var(--color-accent)]/50 hover:border-[var(--color-accent)]'
+                  }`
                 : 'hover:border-[var(--color-primary)]'
             }`}
           >
-            <div onClick={() => onSelectTable(table.id)} className="space-y-4">
+            {vipTint && (
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-0 z-0 rounded-[var(--radius-lg)] bg-gradient-to-b ${vipTint.gradient} to-transparent`}
+              />
+            )}
+            <div
+              onClick={() => onSelectTable(table.id)}
+              className="relative z-10 space-y-4"
+            >
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
@@ -127,8 +172,8 @@ export function CinemaSeatMap({
                       : seat.wind === 'South'
                         ? 'bottom-0 left-1/2 -translate-x-1/2'
                         : seat.wind === 'West'
-                          ? 'left-0 top-1/2 -translate-y-1/2'
-                          : 'right-0 top-1/2 -translate-y-1/2';
+                          ? '-left-1 top-1/2 -translate-y-1/2'
+                          : '-right-1 top-1/2 -translate-y-1/2';
 
                   return (
                     <div
