@@ -14,6 +14,7 @@ export interface TableAvailability {
     status: 'free' | 'booked' | 'held' | 'blocked';
     playerName: string | null;
     playerSkillLevelName: string | null;
+    paymentStatus: 'paid' | 'not_paid' | null;
   }[];
   session: {
     bookingId: string | null;
@@ -31,6 +32,7 @@ export interface TableSlotBooking {
   seatCount: number;
   seatPositions: Wind[];
   status: 'held' | 'confirmed' | 'checked-in';
+  paymentStatus: 'paid' | 'not_paid' | null;
 }
 
 export interface Booking {
@@ -47,7 +49,7 @@ export interface Booking {
   tableId: string;
   customerProfileId: string | null;
   customerName: string;
-  customerPhone: string | null;
+  customerPhone?: string | null;
   startsAt: string;
   holdExpiresAt?: string | null;
   formHoldToken?: string;
@@ -216,6 +218,7 @@ export const bookingsApi = baseApi.injectEndpoints({
         fromDate?: string;
         toDate?: string;
         slotId?: string;
+        customerProfileId?: string;
       }
     >({
       query: ({
@@ -226,6 +229,7 @@ export const bookingsApi = baseApi.injectEndpoints({
         fromDate,
         toDate,
         slotId,
+        customerProfileId,
         ...scope
       }) => ({
         url: '/store/bookings',
@@ -238,9 +242,17 @@ export const bookingsApi = baseApi.injectEndpoints({
           fromDate,
           toDate,
           slotId,
+          customerProfileId,
         },
       }),
       providesTags: (_, __, scope) => [{ type: 'Bookings', id: scope.storeId }],
+    }),
+    booking: build.query<Booking, StoreScope & { bookingId: string }>({
+      query: ({ bookingId, ...scope }) => ({
+        url: `/store/bookings/${bookingId}`,
+        headers: storeHeaders(scope),
+      }),
+      providesTags: (_, __, scope) => bookingTags(scope),
     }),
     quote: build.query<
       { amountMinorUnits: number },

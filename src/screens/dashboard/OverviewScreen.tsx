@@ -1,6 +1,8 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { UtensilsCrossed } from 'lucide-react';
 import { Badge, Button, Card, ErrorBoundary, PageHeader } from '@/components';
+import { FoodOrderPosModal } from '@/modules/food';
 import { OVERVIEW_SUMMARY_CARDS } from '@/utils/data/dashboard/overview/summaryCards';
 import { PageEntrance, SlideUpItem } from '@/components/animation/PageEntrance';
 
@@ -10,6 +12,7 @@ const RevenueOccupancyChart = lazy(
 
 export default function OverviewScreen() {
   const navigate = useNavigate();
+  const [foodOrderOpen, setFoodOrderOpen] = useState(false);
 
   return (
     // <div className="space-y-6">
@@ -19,7 +22,16 @@ export default function OverviewScreen() {
         title="Overview"
         subtitle="Today's parlor occupancy, bookings, revenue, and table status."
         actions={
-          <Button onClick={() => navigate('/bookings')}>+ New Booking</Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => setFoodOrderOpen(true)}
+            >
+              <UtensilsCrossed className="h-4 w-4" />
+              Food Order
+            </Button>
+            <Button onClick={() => navigate('/bookings')}>+ New Booking</Button>
+          </div>
         }
       />
       </div>
@@ -76,6 +88,10 @@ export default function OverviewScreen() {
       </ErrorBoundary>
       </SlideUpItem>
       </PageEntrance>
+      <FoodOrderPosModal
+        open={foodOrderOpen}
+        onClose={() => setFoodOrderOpen(false)}
+      />
     </div>
   );
 }

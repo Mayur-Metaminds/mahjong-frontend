@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Edit2, Plus, Wallet } from 'lucide-react';
+import { Edit2, Eye, Plus, Wallet } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -41,6 +42,7 @@ function preferenceOptions(options: Option[], selected: string | null) {
 }
 
 export default function CustomersScreen() {
+  const navigate = useNavigate();
   const access = useTenantAccess();
   const scope = { ...access.scope, storeId: access.storeId ?? '' };
   const scopeKey = `${scope.sessionId}:${scope.organizationId}:${scope.storeId}`;
@@ -175,6 +177,14 @@ export default function CustomersScreen() {
       header: 'Actions',
       render: (c) => (
         <div className="flex gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => navigate(`/customers/${c.id}`)}
+          >
+            <Eye className="h-3.5 w-3.5" />
+            View
+          </Button>
           <Button
             size="sm"
             variant="secondary"

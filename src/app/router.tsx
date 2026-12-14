@@ -33,11 +33,21 @@ const EventBookingsScreen = lazy(
 const CreateEventScreen = lazy(
   () => import("@/screens/events/CreateEventScreen"),
 );
+const FoodMenuScreen = lazy(() => import("@/screens/food/FoodMenuScreen"));
+const FoodCategoriesScreen = lazy(
+  () => import("@/screens/food/FoodCategoriesScreen"),
+);
+const FoodOrdersScreen = lazy(
+  () => import("@/screens/food/FoodOrdersScreen"),
+);
 const MembershipsScreen = lazy(
   () => import("@/screens/customers/MembershipsScreen"),
 );
 const CustomersScreen = lazy(
   () => import("@/screens/customers/CustomersScreen"),
+);
+const CustomerDetailScreen = lazy(
+  () => import("@/screens/customers/CustomerDetailScreen"),
 );
 const UsersScreen = lazy(() => import("@/screens/access/UsersScreen"));
 const RolesPermissionsScreen = lazy(
@@ -74,8 +84,12 @@ export const router = createBrowserRouter([
       { path: "events", element: <EventsScreen /> },
       { path: "events/bookings", element: <EventBookingsScreen /> },
       { path: "events/create", element: <CreateEventScreen /> },
+      { path: "food/menu", element: <FoodMenuScreen /> },
+      { path: "food/categories", element: <FoodCategoriesScreen /> },
+      { path: "food/orders", element: <FoodOrdersScreen /> },
       { path: "customers/memberships", element: <MembershipsScreen /> },
       { path: "customers", element: <CustomersScreen /> },
+      { path: "customers/:customerId", element: <CustomerDetailScreen /> },
       { path: "access/users", element: <UsersScreen /> },
       { path: "access/roles", element: <RolesPermissionsScreen /> },
       {

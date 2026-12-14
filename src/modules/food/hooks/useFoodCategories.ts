@@ -1,0 +1,103 @@
+import { useState } from 'react';
+import toast from 'react-hot-toast';
+import {
+  foodApi,
+  type FoodCategoryInput,
+  type FoodCategoryRecord,
+} from '../api/foodApi';
+import { useFoodScope } from './useFoodScope';
+
+export function useFoodCategories() {
+  const { scope, ready, allows } = useFoodScope();
+  const query = foodApi.useFoodCategoriesQuery(scope, { skip: !ready });
+  const categories = query.currentData ?? [];
+  const [save, saving] = foodApi.useSaveFoodCategoryMutation();
+  const [remove, deleting] = foodApi.useDeleteFoodCategoryMutation();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingCategory, setEditingCategory] =
+    useState<FoodCategoryRecord | null>(null);
+  const busy = saving.isLoading || deleting.isLoading;
+
+  const closeModal = () => {
+    setModalOpen(false);
+    setEditingCategory(null);
+  };
+
+  const saveCategory = async (data: FoodCategoryInput) => {
+    if (!ready || busy) return;
+    try {
+      const saved = await save({
+        scope,
+        id: editingCategory?.id,
+        data,
+      }).unwrap();
+      toast.success(
+        editingCategory ? `Updated "${saved.name}"` : `Created "${saved.name}"`,
+      );
+      closeModal();
+    } catch (error) {
+      toast.error(
+        (error as { message?: string }).message ?? 'Could not save category',
+      );
+    }
+  };
+
+  const removeCategory = async (category: FoodCategoryRecord) => {
+    if (!ready || busy) return;
+    if (category.menuItemCount) {
+      toast.error(
+        'Move or remove this category’s menu items before deleting it',
+      );
+      return;
+    }
+    if (!window.confirm(`Delete category "${category.name}"?`)) return;
+    try {
+      await remove({ scope, id: category.id }).unwrap();
+      toast.success(`Deleted "${category.name}"`);
+    } catch (error) {
+      toast.error(
+        (error as { message?: string }).message ?? 'Could not delete category',
+      );
+    }
+  };
+
+  const toggleActive = async (id: string) => {
+    const category = categories.find((item) => item.id === id);
+    if (!ready || busy || !category) return;
+    try {
+      await save({
+        scope,
+        id,
+        data: { isActive: !category.isActive },
+      }).unwrap();
+    } catch (error) {
+      toast.error(
+        (error as { message?: string }).message ?? 'Could not update category',
+      );
+    }
+  };
+
+  return {
+    categories,
+    modalOpen,
+    editingCategory,
+    busy,
+    closeModal,
+    saveCategory,
+    removeCategory,
+    toggleActive,
+    loading: query.isFetching && !query.currentData,
+    failed: query.isError,
+    canCreate: ready && allows('create', 'FoodCategory'),
+    canUpdate: ready && allows('update', 'FoodCategory'),
+    canDelete: ready && allows('delete', 'FoodCategory'),
+    openCreate() {
+      setEditingCategory(null);
+      setModalOpen(true);
+    },
+    openEdit(category: FoodCategoryRecord) {
+      setEditingCategory(category);
+      setModalOpen(true);
+    },
+  };
+}

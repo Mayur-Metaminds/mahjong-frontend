@@ -19,9 +19,11 @@ import {
   SUPER_ADMIN_NAVIGATION,
 } from '@/config/navigation';
 import { TenantSwitcher } from '@/modules/session/TenantSwitcher';
+import { FoodOrderPosModal } from '@/modules/food';
 
 export function DashboardLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [foodOrderOpen, setFoodOrderOpen] = useState(false);
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const dispatch = useAppDispatch();
@@ -97,6 +99,9 @@ export function DashboardLayout() {
                   dispatch(openBookingModal());
                 }
           }
+          onFoodOrderAction={
+            isSuperAdmin ? undefined : () => setFoodOrderOpen(true)
+          }
         />
       </div>
 
@@ -130,6 +135,12 @@ export function DashboardLayout() {
           </ErrorBoundary>
         </main>
       </div>
+      {!isSuperAdmin && (
+        <FoodOrderPosModal
+          open={foodOrderOpen}
+          onClose={() => setFoodOrderOpen(false)}
+        />
+      )}
     </div>
   );
 }

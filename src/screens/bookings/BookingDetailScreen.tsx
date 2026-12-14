@@ -23,7 +23,7 @@ import { useBookings } from '@/modules/bookings';
 export default function BookingDetailScreen() {
   const { bookingId } = useParams<{ bookingId: string }>();
   const navigate = useNavigate();
-  const vm = useBookings({});
+  const vm = useBookings({ bookingId });
 
   const [paymentMethod, setPaymentMethod] = useState<
     'UPI' | 'NetBanking' | 'Card' | 'Cash'
@@ -51,7 +51,7 @@ export default function BookingDetailScreen() {
         <Card className="p-6 text-center">
           <p className="typo-h3">Booking not found</p>
           <p className="typo-caption mt-1">
-            This booking may be on another page or in a different store.
+            Check the selected store and your booking permissions.
           </p>
         </Card>
       </div>
@@ -78,11 +78,12 @@ export default function BookingDetailScreen() {
         ? 'warning'
         : 'primary';
 
-  const paymentTone = isPaid || isRefunded
-    ? 'success'
-    : isPendingPayment || isRefundPending
-      ? 'warning'
-      : 'danger';
+  const paymentTone =
+    isPaid || isRefunded
+      ? 'success'
+      : isPendingPayment || isRefundPending
+        ? 'warning'
+        : 'danger';
 
   return (
     <div className="space-y-6">
@@ -95,11 +96,7 @@ export default function BookingDetailScreen() {
             <Badge tone={paymentTone}>
               ₹{record.amountInr} • {record.paymentStatus}
             </Badge>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => navigate(-1)}
-            >
+            <Button size="sm" variant="secondary" onClick={() => navigate(-1)}>
               <ArrowLeft className="h-3.5 w-3.5" />
               Back
             </Button>
@@ -119,11 +116,7 @@ export default function BookingDetailScreen() {
             </div>
             <Badge
               tone={
-                isRefunded
-                  ? 'success'
-                  : isRefundPending
-                    ? 'warning'
-                    : 'neutral'
+                isRefunded ? 'success' : isRefundPending ? 'warning' : 'neutral'
               }
             >
               {isRefunded
@@ -159,7 +152,9 @@ export default function BookingDetailScreen() {
             <div>
               <dt className="typo-caption">Profile Status</dt>
               <dd className="mt-0.5 text-[var(--text-secondary)]">
-                {raw.customerProfileId ? 'Registered Customer' : 'Walk-in Guest'}
+                {raw.customerProfileId
+                  ? 'Registered Customer'
+                  : 'Walk-in Guest'}
               </dd>
             </div>
             <div>
@@ -329,8 +324,8 @@ export default function BookingDetailScreen() {
           </h3>
           <p className="typo-caption">
             Cancelling releases the table/seats immediately for other players.
-            If already paid, the booking moves to Refund Pending so you can
-            mark the refund below.
+            If already paid, the booking moves to Refund Pending so you can mark
+            the refund below.
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="sm:col-span-2">

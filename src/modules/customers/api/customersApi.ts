@@ -24,6 +24,15 @@ export const customersApi = baseApi.injectEndpoints({
         { type: "Customers", id: scope.organizationId },
       ],
     }),
+    customer: build.query<Customer, StoreScope & { customerId: string }>({
+      query: ({ customerId, ...scope }) => ({
+        url: `/store/customers/${customerId}`,
+        headers: storeHeaders(scope),
+      }),
+      providesTags: (_, __, scope) => [
+        { type: "Customers", id: scope.organizationId },
+      ],
+    }),
     createCustomer: build.mutation<
       Customer,
       {
