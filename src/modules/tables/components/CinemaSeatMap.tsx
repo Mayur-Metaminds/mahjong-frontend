@@ -62,7 +62,7 @@ export function CinemaSeatMap({
 }: CinemaSeatMapProps) {
   return (
     <PageEntrance>
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
       {tables.map((table, index) => {
         const freeCount = table.seats.filter((s) => s.status === 'free').length;
         const slot =
@@ -79,7 +79,7 @@ export function CinemaSeatMap({
           <SlideUpItem key={table.id} delay={0.5 + index * 0.1}>
           <Card
             key={table.id}
-            className={`cursor-pointer transition-all ${
+            className={`cursor-pointer transition-all h-[100%] ${
               isVip
                 ? `bg-[var(--color-accent-soft)]/35 ${
                     vipTint?.border ??
@@ -98,16 +98,16 @@ export function CinemaSeatMap({
               onClick={() => onSelectTable(table.id)}
               className="relative z-10 space-y-4"
             >
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start justify-center gap-2">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 whitespace-nowrap">
                     <h3 className="typo-h3">{table.name}</h3>
-                    {isVip && <Badge tone="accent">VIP</Badge>}
+                    {/* {isVip && <Badge tone="accent">VIP</Badge>} */}
                     <Badge tone={isVip ? 'neutral' : 'hongKong'}>
                       {table.format}
                     </Badge>
                   </div>
-                  <p className="typo-caption mt-0.5 flex items-center gap-1.5">
+                  <p className="typo-caption mt-2 flex items-center gap-1.5 whitespace-nowrap">
                     <span>{table.areaName}</span>
                     {slot && (
                       <>
@@ -121,7 +121,7 @@ export function CinemaSeatMap({
                     {table.bookingRef ? ` • ${table.bookingRef}` : ''}
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 whitespace-nowrap">
                   <Badge
                     tone={
                       table.bookingType === 'maintenance'
