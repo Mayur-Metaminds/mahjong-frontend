@@ -109,8 +109,8 @@ export function Sidebar({
   > */}
   {/* Previous logo header retained: h-16 with px-4 and centered logo when collapsed. */}
   <div
-  className={`glass-card rounded-full mb-2 card-gradient-one sidebar-brand-header flex h-12 shrink-0 items-center gap-2.5 px-2.5 ${
-    collapsed ? 'justify-center px-0' : ''
+  className={`glass-card mb-2 card-gradient-one sidebar-brand-header flex h-12 shrink-0 items-center gap-2.5 px-2.5 ${
+    collapsed ? 'justify-between w-[117%] ' : ''
   }`}
 >
     <motion.div
@@ -271,7 +271,7 @@ export function Sidebar({
       <nav
   className={`min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pb-2 ${
     collapsed
-      ? 'overflow-x-visible pr-0.5'
+      ? 'overflow-x-visible pr-0.5  '
       : 'sidebar-scroll -mx-2.5 overflow-x-hidden px-4'
   }`}
 >

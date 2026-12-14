@@ -47,7 +47,7 @@ export function DashboardLayout() {
   }
   if (restoration === 'failed') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] p-6">
+      <div className="flex min-h-screen items-center justify-center p-6">
         <Card className="space-y-4">
           <p role="alert">Could not restore your session.</p>
           <div className="flex gap-2">
@@ -73,7 +73,7 @@ export function DashboardLayout() {
   }
 
   return (
-    <div className="flex min-h-screen gap-4 bg-[var(--bg-canvas)] p-3 text-[var(--text-primary)]">
+    <div className="flex min-h-full gap-4 p-3 text-[var(--text-primary)]">
       {/* Collapsible Glassmorphic Sidebar */}
       <div className="hidden md:sticky md:top-3 md:block md:h-[calc(100vh-1.5rem)] md:self-start">
         <Sidebar
