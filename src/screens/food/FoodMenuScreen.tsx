@@ -1,0 +1,162 @@
+import { Edit2, Plus, Trash2, UtensilsCrossed } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  DataTable,
+  PageHeader,
+  Tabs,
+  type DataTableColumn,
+} from '@/components';
+import { MenuItemModal, useFoodMenu } from '@/modules/food';
+import type { FoodMenuItem } from '@/utils/data/food/foodData';
+
+export default function FoodMenuScreen() {
+  const vm = useFoodMenu();
+  const { categories } = vm;
+
+  const columns: DataTableColumn<FoodMenuItem>[] = [
+    {
+      key: 'name',
+      header: 'Item',
+      sortValue: (i) => i.name,
+      render: (i) => (
+        <div className="flex items-start gap-2.5">
+          <UtensilsCrossed className="mt-0.5 h-4 w-4 shrink-0 text-[var(--icon-accent)]" />
+          <div>
+            <p className="font-medium">{i.name}</p>
+            {i.description && (
+              <p className="typo-caption max-w-md">{i.description}</p>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'category',
+      header: 'Category',
+      sortValue: (i) => i.category,
+      render: (i) => {
+        const hidden = !i.categoryActive;
+        return (
+          <div className="flex items-center gap-1.5">
+            <Badge tone="accent">{i.category}</Badge>
+            {hidden && <Badge tone="neutral">Hidden</Badge>}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'amount',
+      header: 'Amount',
+      sortValue: (i) => i.amountInr,
+      render: (i) => (
+        <span className="typo-mono font-semibold">₹{i.amountInr}</span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Availability',
+      render: (i) => (
+        <button
+          type="button"
+          disabled={!vm.canUpdate || vm.busy}
+          onClick={() => void vm.toggleAvailability(i.id)}
+          className="cursor-pointer"
+          title="Click to toggle availability"
+        >
+          <Badge tone={i.isAvailable ? 'success' : 'danger'}>
+            {i.isAvailable ? 'Available' : 'Out of Stock'}
+          </Badge>
+        </button>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      sticky: 'right',
+      render: (i) => (
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!vm.canUpdate || vm.busy}
+            onClick={() => vm.openEdit(i)}
+          >
+            <Edit2 className="h-3.5 w-3.5" />
+            Edit
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!vm.canDelete || vm.busy}
+            onClick={() => void vm.removeItem(i)}
+            title="Delete item"
+          >
+            <Trash2 className="h-3.5 w-3.5 text-[var(--color-danger)]" />
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Food & Beverage Menu"
+        subtitle="Create, edit, and manage menu items, descriptions, categories, and pricing."
+        actions={
+          <Button
+            size="sm"
+            disabled={!vm.canCreate || vm.busy}
+            onClick={vm.openCreate}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Item
+          </Button>
+        }
+      />
+
+      <Tabs
+        value={vm.categoryFilter}
+        onChange={vm.setCategoryFilter}
+        options={[
+          { id: 'All', label: 'All Items', badge: vm.menuItems.length },
+          ...categories.map((c) => ({
+            id: c.id,
+            label: c.name,
+            badge: vm.menuItems.filter((i) => i.categoryId === c.id).length,
+          })),
+        ]}
+      />
+
+      <DataTable
+        columns={columns}
+        data={vm.visibleItems}
+        emptyTitle={
+          vm.loading
+            ? 'Loading menu…'
+            : vm.failed
+              ? 'Could not load the menu'
+              : 'No menu items found'
+        }
+        rowKey={(i) => i.id}
+        stickyHeader
+        pageSize={10}
+        searchPlaceholder="Search item name or description..."
+        searchKeys={['name', 'description', 'category']}
+      />
+
+      {vm.modalOpen && (
+        <MenuItemModal
+          key={vm.editingItem?.id}
+          open
+          categories={categories}
+          busy={vm.busy}
+          editingItem={vm.editingItem}
+          onClose={vm.closeModal}
+          onSave={vm.saveItem}
+        />
+      )}
+    </div>
+  );
+}

@@ -55,6 +55,7 @@ interface DataTableProps<T> {
   rowKey: (row: T) => string;
   searchPlaceholder?: string;
   searchKeys?: Array<keyof T>;
+  onSearchChange?: (value: string) => void;
   searchFilter?: (row: T, query: string) => boolean;
   filters?: DataTableFilter<T>[];
   paginated?: boolean;
@@ -105,6 +106,7 @@ export function DataTable<T>({
   rowKey,
   searchPlaceholder = 'Search...',
   searchKeys,
+  onSearchChange,
   searchFilter,
   filters,
   paginated = true,
@@ -132,12 +134,12 @@ export function DataTable<T>({
   const [pageSize, setPageSize] = useState(initialPageSize);
   const [jumpInput, setJumpInput] = useState('');
 
-  const hasSearch = Boolean(searchFilter || (searchKeys && searchKeys.length > 0));
+  const hasSearch = Boolean(onSearchChange || searchFilter || searchKeys?.length);
 
   const filtered = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
 
-    const searched = !trimmed
+    const searched = !trimmed || onSearchChange
       ? data
       : data.filter((row) => {
           if (searchFilter) return searchFilter(row, trimmed);
@@ -178,6 +180,7 @@ export function DataTable<T>({
     query,
     searchFilter,
     searchKeys,
+    onSearchChange,
     filters,
     activeFilters,
     sortKey,
@@ -211,6 +214,7 @@ export function DataTable<T>({
   const handleSearchChange = (val: string) => {
     setQuery(val);
     setPage(1);
+    onSearchChange?.(val);
   };
 
   const handleFilterChange = (filterKey: string, val: string) => {

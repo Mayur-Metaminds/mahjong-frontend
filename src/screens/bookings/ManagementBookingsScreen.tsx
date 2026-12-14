@@ -4,7 +4,7 @@ import { TableActions } from '@/modules/tables/components/TableActions';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Copy, Edit2, Plus, UserPlus } from 'lucide-react';
+import { Copy, Edit2, Plus, UserPlus, UtensilsCrossed } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -22,6 +22,7 @@ import {
   RecordPaymentModal,
   useBookings,
 } from '@/modules/bookings';
+import { FoodOrderPosModal } from '@/modules/food';
 import { useTablesMap } from '@/modules/tables';
 import type { BookingRecord } from '@/utils/data/bookings/list/bookingsData';
 
@@ -30,6 +31,7 @@ export default function ManagementBookingsScreen() {
   const [paymentTarget, setPaymentTarget] = useState<BookingRecord | null>(
     null,
   );
+  const [foodOrderOpen, setFoodOrderOpen] = useState(false);
   const {
     records,
     formats,
@@ -206,10 +208,16 @@ export default function ManagementBookingsScreen() {
         title="Table Bookings & Matchmaking"
         subtitle="Book private tables, host open tables, join existing seats, or manage waitlists."
         actions={
-          <Button onClick={openModal}>
-            <Plus className="h-4 w-4" />
-            New Booking
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={() => setFoodOrderOpen(true)}>
+              <UtensilsCrossed className="h-4 w-4" />
+              Food Order
+            </Button>
+            <Button onClick={openModal}>
+              <Plus className="h-4 w-4" />
+              New Booking
+            </Button>
+          </div>
         }
       />
 
@@ -780,6 +788,11 @@ export default function ManagementBookingsScreen() {
           </div>
         </div>
       )}
+
+      <FoodOrderPosModal
+        open={foodOrderOpen}
+        onClose={() => setFoodOrderOpen(false)}
+      />
 
       <RecordPaymentModal
         booking={paymentTarget}

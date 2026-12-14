@@ -31,9 +31,15 @@ const status: Record<Booking['status'], BookingRecord['status']> = {
 };
 const winds = ['east', 'south', 'west', 'north'] as const;
 
-export function useBookings(
-  filters: { fromDate?: string; toDate?: string; slotId?: string } = {},
-) {
+export function useBookings({
+  bookingId,
+  ...filters
+}: {
+  fromDate?: string;
+  toDate?: string;
+  slotId?: string;
+  bookingId?: string;
+} = {}) {
   const dispatch = useAppDispatch();
   const access = useTenantAccess();
   const scope = { ...access.scope, storeId: access.storeId ?? '' };
@@ -69,8 +75,17 @@ export function useBookings(
       formatId: formats.find(({ name }) => name === filterFormat)?.id,
       skillLevelId: levels.find(({ name }) => name === filterSkill)?.id,
     },
-    { skip: !ready },
+    { skip: !ready || !!bookingId },
   );
+  const detail = bookingsApi.useBookingQuery(
+    { ...scope, bookingId: bookingId ?? '' },
+    { skip: !ready || !bookingId },
+  );
+  const rawBookings = bookingId
+    ? detail.currentData
+      ? [detail.currentData]
+      : []
+    : (query.currentData?.items ?? []);
   const meta = query.currentData?.meta;
   const [change, saving] = bookingsApi.useChangeBookingMutation();
   const [preferredBooking, setPreferredBooking] = useState<{
@@ -83,7 +98,7 @@ export function useBookings(
   }>();
   const [tableDetails, setTableDetails] = useState<TableBookingSelection>();
   const submission = useSubmissionKey();
-  const records: BookingRecord[] = (query.currentData?.items ?? [])
+  const records: BookingRecord[] = rawBookings
     .map((row): BookingRecord => ({
       id: row.id,
       ref: row.ref ?? row.id,
@@ -124,8 +139,9 @@ export function useBookings(
     }))
     .filter(
       (row) =>
-        (filterFormat === 'All' || row.format === filterFormat) &&
-        (filterSkill === 'All' || row.skill === filterSkill),
+        !!bookingId ||
+        ((filterFormat === 'All' || row.format === filterFormat) &&
+          (filterSkill === 'All' || row.skill === filterSkill)),
     );
 
   const showBookingForm = ({ table, date, slotId }: TableBookingSelection) => {
@@ -158,9 +174,11 @@ export function useBookings(
     levels,
     tables,
     slots,
-    rawBookings: query.currentData?.items ?? [],
+    rawBookings,
     records,
-    isLoading: query.isLoading,
+    isLoading: bookingId
+      ? access.loading || (detail.isFetching && !detail.currentData)
+      : query.isLoading,
     busy: saving.isLoading,
     ready,
     preferredBooking,

@@ -3,7 +3,7 @@ import { TableActions } from '@/modules/tables/components/TableActions';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Copy, Edit2, Plus, UserPlus } from 'lucide-react';
+import { Copy, Edit2, Plus, UserPlus, UtensilsCrossed } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -20,6 +20,7 @@ import {
   RecordPaymentModal,
   useBookings,
 } from '@/modules/bookings';
+import { FoodOrderPosModal } from '@/modules/food';
 import {
   CinemaSeatMap,
   CreateAreaModal,
@@ -35,6 +36,7 @@ export default function BookingsScreen() {
   const [paymentTarget, setPaymentTarget] = useState<BookingRecord | null>(
     null,
   );
+  const [foodOrderOpen, setFoodOrderOpen] = useState(false);
   const workspace = useTablesMap(chosenDate);
   const selectedDate = workspace.date;
   const {
@@ -234,6 +236,14 @@ export default function BookingsScreen() {
             <Button variant="secondary" size="sm" onClick={openCreateTable}>
               <Plus className="h-3.5 w-3.5" />
               Add Table
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setFoodOrderOpen(true)}
+            >
+              <UtensilsCrossed className="h-3.5 w-3.5" />
+              Food Order
             </Button>
             <Button size="sm" onClick={openModal}>
               <Plus className="h-3.5 w-3.5" />
@@ -498,6 +508,11 @@ export default function BookingsScreen() {
           initialSkillLevel={preferredBooking?.skillLevel}
         />
       )}
+
+      <FoodOrderPosModal
+        open={foodOrderOpen}
+        onClose={() => setFoodOrderOpen(false)}
+      />
 
       <RecordPaymentModal
         booking={paymentTarget}

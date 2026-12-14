@@ -13,6 +13,7 @@ import {
   ChevronRight,
   // ChevronUp,
   Plus,
+  UtensilsCrossed,
 } from 'lucide-react';
 import {
   filterNavigationByPermission,
@@ -37,6 +38,7 @@ interface SidebarProps {
   user?: SidebarUser;
   onQuickAction?: () => void;
   quickActionLabel?: string;
+  onFoodOrderAction?: () => void;
 }
 
 const DEFAULT_USER: SidebarUser = {
@@ -50,7 +52,7 @@ const DEFAULT_USER: SidebarUser = {
 function SidebarDivider() {
   return (
     <div
-      className="my-3 h-px w-full opacity-80"
+      className="my-3 h-2 w-full opacity-80"
       style={{
         background:
           'radial-gradient(circle at center, var(--sidebar-divider) 0%, transparent 80%)',
@@ -67,6 +69,7 @@ export function Sidebar({
   user = DEFAULT_USER,
   onQuickAction,
   quickActionLabel = 'New Booking',
+  onFoodOrderAction,
 }: SidebarProps) {
   const { pathname } = useLocation();
   const { logoTargetRef, phase } = useSplashLogoTransition();
@@ -488,20 +491,33 @@ export function Sidebar({
       {/* Bottom Quick Action / Promo Block */}
       <div className="sidebar-quick-action mt-4 shrink-0 pt-2">
         {collapsed ? (
-          <button
-            type="button"
-            onClick={onQuickAction}
-            title={quickActionLabel}
-            aria-label={quickActionLabel}
-            style={{
-              backgroundImage:
-                'linear-gradient(135deg, var(--sidebar-cta-from), var(--sidebar-cta-to))',
-              boxShadow: 'var(--sidebar-cta-shadow)',
-            }}
-            className="mx-auto flex h-12 w-12 cursor-pointer items-center justify-center rounded-[12px] text-white transition-transform hover:scale-105"
-          >
-            <Plus className="h-5 w-5" />
-          </button>
+          <div className="flex flex-col items-center gap-2">
+            <button
+              type="button"
+              onClick={onQuickAction}
+              title={quickActionLabel}
+              aria-label={quickActionLabel}
+              style={{
+                backgroundImage:
+                  'linear-gradient(135deg, var(--sidebar-cta-from), var(--sidebar-cta-to))',
+                boxShadow: 'var(--sidebar-cta-shadow)',
+              }}
+              className="mx-auto flex h-12 w-12 cursor-pointer items-center justify-center rounded-[12px] text-white transition-transform hover:scale-105"
+            >
+              <Plus className="h-5 w-5" />
+            </button>
+            {onFoodOrderAction && (
+              <button
+                type="button"
+                onClick={onFoodOrderAction}
+                title="Food Order"
+                aria-label="Food Order"
+                className="mx-auto flex h-10 w-12 cursor-pointer items-center justify-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+              >
+                <UtensilsCrossed className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         ) : (
           <div
             className="glass-card card-gradient sidebar-quick-action-card rounded-[20px] border-[0.5px] p-4 text-center"
@@ -525,6 +541,25 @@ export function Sidebar({
               <Plus className="h-4 w-4" />
               {quickActionLabel}
             </button>
+            {onFoodOrderAction && (
+              <>
+                <div
+                  className="my-3 h-px w-full opacity-80"
+                  style={{
+                    background:
+                      'radial-gradient(circle at center, var(--sidebar-divider) 0%, transparent 80%)',
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={onFoodOrderAction}
+                  className="flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+                >
+                  <UtensilsCrossed className="h-4 w-4" />
+                  Food Order
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
