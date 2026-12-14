@@ -17,8 +17,10 @@ interface CinemaSeatMapProps {
 
 const seatStyles: Record<SeatStatus, string> = {
   free: 'border-[var(--color-success)] bg-[var(--color-success-soft)] text-[var(--color-success)]',
+  // booked:
+  //   'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]',
   booked:
-    'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]',
+    'border-[var(--color-primary)] bg-[var(--color-danger-bg)] text-[var(--color-primary)]',
   held: 'border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--color-warning)]',
   blocked:
     'border-[var(--border-strong)] bg-[#ffd1d3] dark:bg-[#ffd1d3]/50 text-[var(--text-muted)]',
@@ -165,7 +167,7 @@ export function CinemaSeatMap({
                 </div>
 
                 {/* North, South, West, East Seats */}
-                {table.seats.map((seat) => {
+                {/* {table.seats.map((seat) => {
                   const pos =
                     seat.wind === 'North'
                       ? 'top-0 left-1/2 -translate-x-1/2'
@@ -187,7 +189,56 @@ export function CinemaSeatMap({
                       </span>
                     </div>
                   );
-                })}
+                })} */}
+                {table.seats.map((seat) => {
+                console.log(table.name, table.seats);
+
+  const pos =
+    seat.wind === 'North'
+      ? 'top-0 left-1/2 -translate-x-1/2'
+      : seat.wind === 'South'
+      ? 'bottom-0 left-1/2 -translate-x-1/2'
+      : seat.wind === 'West'
+      ? '-left-3 top-1/2 -translate-y-1/2'
+      : '-right-3 top-1/2 -translate-y-1/2';
+
+  const isBooked = seat.status === 'booked';
+  const skillLabel = seat.playerSkill ?? table.skillLevel;
+
+  return (
+    <div
+      key={seat.id}
+      title={
+        isBooked
+          ? `${seat.wind}: ${seat.playerName ?? 'Booked'}${skillLabel ? ` (${skillLabel})` : ''}`
+          : `${seat.wind}: ${seat.playerName ?? seat.status}`
+      }
+      className={`absolute ${pos} flex h-8 w-16 flex-col items-center justify-center rounded-[var(--radius-sm)] border px-1 text-[10px] font-semibold leading-tight ${seatStyles[seat.status]}`}
+    >
+      {isBooked ? (
+        <>
+          <span className="w-full truncate text-center">
+            {seat.playerName ?? 'Booked'}
+          </span>
+          {skillLabel && (
+            <span className="w-full truncate text-center text-[8px] font-normal opacity-85">
+              {skillLabel}
+            </span>
+          )}
+        </>
+      ) : (
+        <>
+          <span>{seat.wind[0]}</span>
+          <span className="max-w-[54px] truncate text-[9px] font-normal">
+            {seat.playerName ?? seat.status}
+          </span>
+        </>
+      )}
+    </div>
+  );
+})}
+
+
               </div>
 
               {table.maintenanceReason && (

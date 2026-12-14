@@ -466,7 +466,7 @@ function FoodOrderForm({
 
               <FormField
                 label="Table (For Reference)"
-                hint="No seat check required — just for order delivery reference."
+                // hint="No seat check required — just for order delivery reference."
               >
                 <Dropdown
                   fullWidth

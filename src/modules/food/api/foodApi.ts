@@ -157,12 +157,32 @@ export const foodApi = baseApi.injectEndpoints({
         limit: number;
         search?: string;
         customerProfileId?: string;
+        paymentStatus?: FoodPaymentStatus;
+        createdAtFrom?: string;
+        createdAtBefore?: string;
       }
     >({
-      query: ({ page, limit, search, customerProfileId, ...scope }) => ({
+      query: ({
+        page,
+        limit,
+        search,
+        customerProfileId,
+        paymentStatus,
+        createdAtFrom,
+        createdAtBefore,
+        ...scope
+      }) => ({
         url: orders,
         headers: storeHeaders(scope),
-        params: { page, limit, search, customerProfileId },
+        params: {
+          page,
+          limit,
+          search,
+          customerProfileId,
+          paymentStatus,
+          createdAtFrom,
+          createdAtBefore,
+        },
       }),
       providesTags: (_, __, scope) => ordersTag(scope),
     }),

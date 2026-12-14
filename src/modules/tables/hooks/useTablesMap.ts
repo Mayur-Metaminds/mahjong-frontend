@@ -175,12 +175,16 @@ export function useTablesMap(
           (table.status === 'in-use' || table.status === 'reserved'
             ? 'private'
             : undefined)),
-    seats: table.seats.map(({ position, status }) => ({
-      id: `${table.id}:${position}`,
-      wind: winds[position],
-      seatNumber: positions[position],
-      status,
-    })),
+    seats: table.seats.map(
+      ({ position, status, playerName, playerSkillLevelName }) => ({
+        id: `${table.id}:${position}`,
+        wind: winds[position],
+        seatNumber: positions[position],
+        status,
+        playerName: playerName ?? undefined,
+        playerSkill: playerSkillLevelName ?? undefined,
+      }),
+    ),
   }));
   const selectedTable =
     visibleTables.find(

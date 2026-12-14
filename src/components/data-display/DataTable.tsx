@@ -40,6 +40,12 @@ export interface DataTableFilter<T> {
   label: string;
   options: Array<{ label: string; value: string }>;
   predicate: (row: T, selectedValue: string) => boolean;
+  onChange?: (selectedValue: string) => void;
+  renderControl?: (
+    selectedValue: string,
+    onChange: (selectedValue: string) => void,
+  ) => ReactNode;
+  showInToolbar?: boolean;
 }
 
 export interface DataTablePagination {
@@ -220,6 +226,7 @@ export function DataTable<T>({
   const handleFilterChange = (filterKey: string, val: string) => {
     setActiveFilters((prev) => ({ ...prev, [filterKey]: val }));
     setPage(1);
+    filters?.find((filter) => filter.key === filterKey)?.onChange?.(val);
   };
 
   const goToPage = (nextPage: number) => {
@@ -242,7 +249,11 @@ export function DataTable<T>({
   const pageNumbers = getPageNumbers(currentPage, totalPages);
 
   const cellPad = dense ? 'px-3 py-2' : 'px-4 py-3';
-  const showToolbar = hasSearch || (filters && filters.length > 0) || toolbarRight;
+  const toolbarFilters = filters?.filter(
+    (filter) => filter.showInToolbar !== false,
+  );
+  const showToolbar =
+    hasSearch || (toolbarFilters && toolbarFilters.length > 0) || toolbarRight;
 
   return (
     <PageEntrance>
@@ -264,7 +275,7 @@ export function DataTable<T>({
               </div>
             )}
 
-            {filters?.map((f) => (
+            {toolbarFilters?.map((f) => (
               <Dropdown
                 key={f.key}
                 ariaLabel={f.label}
@@ -282,56 +293,102 @@ export function DataTable<T>({
         </div>
       )}
 
-      {pagedRows.length === 0 ? (
-        <div className="p-6">
-          <EmptyState title={emptyTitle} description={emptyDescription} />
-        </div>
-      ) : (
-        <div
-          className={`overflow-x-auto ${
-            stickyHeader ? `overflow-y-auto ${maxHeightClass}` : ''
-          }`}
-        >
-          <table className="w-full border-collapse text-sm">
-            <thead
-              className={
-                stickyHeader
-                  ? 'sticky top-0 z-20 shadow-[0_1px_0_0_var(--table-border)]'
-                  : ''
-              }
-            >
-              <tr className="border-b border-[var(--table-border)] bg-[var(--table-header-bg)]">
-                {columns.map((col) => {
-                  const stickyCls =
-                    col.sticky === 'left'
-                      ? 'sticky left-0 z-30 bg-[var(--table-header-bg)] shadow-[2px_0_6px_-2px_rgba(0,0,0,0.12)]'
-                      : col.sticky === 'right'
-                        ? 'sticky right-0 z-30 bg-[var(--table-header-bg)] shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.12)]'
-                        : '';
-                  return (
-                    <th
-                      key={col.key}
-                      className={`${cellPad} text-xs font-semibold tracking-wide whitespace-nowrap text-[var(--text-muted)] uppercase ${alignClasses[col.align ?? 'left']} ${stickyCls} ${col.className ?? ''}`}
-                    >
-                      {col.sortValue ? (
-                        <button
-                          type="button"
-                          onClick={() => handleSort(col.key)}
-                          className="inline-flex cursor-pointer items-center gap-1 hover:text-[var(--text-primary)]"
-                        >
+      <div
+        className={`overflow-x-auto ${
+          stickyHeader ? `overflow-y-auto ${maxHeightClass}` : ''
+        }`}
+      >
+        <table className="w-full border-collapse text-sm">
+          <thead
+            className={
+              stickyHeader
+                // ? 'sticky top-0 z-20 shadow-[0_1px_0_0_var(--table-border)]'
+                ? 'sticky top-0 z-20 bg-[var(--bg-surface)] shadow-[0_1px_0_0_var(--table-border)]'
+                : ''
+            }
+          >
+            <tr className="border-b border-[var(--table-border)] bg-[var(--table-header-bg)]">
+              {columns.map((col) => {
+                const columnFilter = filters?.find(
+                  (filter) => filter.key === col.key,
+                );
+                const stickyCls =
+                  col.sticky === 'left'
+                    ? 'sticky left-0 z-30 bg-[var(--table-header-bg)] shadow-[2px_0_6px_-2px_rgba(0,0,0,0.12)]'
+                    : col.sticky === 'right'
+                      ? 'sticky right-0 z-30 bg-[var(--table-header-bg)] shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.12)]'
+                      : '';
+                return (
+                  <th
+                    key={col.key}
+                    className={`${cellPad} text-xs font-semibold tracking-wide whitespace-nowrap text-[var(--text-muted)] uppercase ${alignClasses[col.align ?? 'left']} ${stickyCls} ${col.className ?? ''}`}
+                  >
+                    {col.sortValue && !columnFilter ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSort(col.key)}
+                        className="inline-flex cursor-pointer items-center gap-1 hover:text-[var(--text-primary)]"
+                      >
+                        <span>{col.header}</span>
+                        {/* <ArrowUpDown className="h-3 w-3" /> */}
+                      </button>
+                    ) : col.sortValue || columnFilter ? (
+                      <div className="inline-flex items-center gap-1">
+                        {col.sortValue ? (
+                          <button
+                            type="button"
+                            onClick={() => handleSort(col.key)}
+                            className="inline-flex cursor-pointer items-center gap-1 hover:text-[var(--text-primary)]"
+                          >
+                            {col.header}
+                          </button>
+                        ) : (
                           <span>{col.header}</span>
-                          <ArrowUpDown className="h-3 w-3" />
-                        </button>
-                      ) : (
-                        col.header
-                      )}
-                    </th>
-                  );
-                })}
+                        )}
+                        {columnFilter &&
+                          (columnFilter.renderControl ? (
+                            columnFilter.renderControl(
+                              activeFilters[columnFilter.key] ?? 'all',
+                              (value) =>
+                                handleFilterChange(columnFilter.key, value),
+                            )
+                          ) : (
+                            <Dropdown
+                              ariaLabel={`Filter ${columnFilter.label}`}
+                              value={activeFilters[columnFilter.key] ?? 'all'}
+                              onChange={(value) =>
+                                handleFilterChange(columnFilter.key, value)
+                              }
+                              options={[
+                                {
+                                  label: `All ${columnFilter.label}`,
+                                  value: 'all',
+                                },
+                                ...columnFilter.options,
+                              ]}
+                              triggerIcon={<ArrowUpDown className="h-3 w-3" />}
+                              iconOnly
+                              className="gap-0"
+                            />
+                          ))}
+                      </div>
+                    ) : (
+                      col.header
+                    )}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--table-border)]">
+            {pagedRows.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length} className="p-6">
+                  <EmptyState title={emptyTitle} description={emptyDescription} />
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--table-border)]">
-              {pagedRows.map((row, idx) => {
+            ) : (
+              pagedRows.map((row, idx) => {
                 const isHighlighted = highlightRow?.(row) ?? false;
                 const rowBg = isHighlighted
                   ? 'bg-[var(--table-row-selected)]'
@@ -383,11 +440,11 @@ export function DataTable<T>({
                     })}
                   </tr>
                 );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
 
       {/* Pagination Footer */}
       {paginated && totalItems > 0 && (

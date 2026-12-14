@@ -3,16 +3,42 @@ import toast from 'react-hot-toast';
 import { useSubmissionKey } from '@/lib/http/submissionKey';
 import type { StoreScope } from '@/modules/session/tenantApi';
 import { toFoodOrder } from '@/utils/data/food/foodData';
-import { foodApi, type FoodPaymentInput } from '../api/foodApi';
+import {
+  foodApi,
+  type FoodPaymentInput,
+  type FoodPaymentStatus,
+} from '../api/foodApi';
 import { useFoodScope } from './useFoodScope';
 
 const pageSize = 10;
 
+function getLocalDayRange(date: string) {
+  const [year, month, day] = date.split('-').map(Number);
+  const from = new Date(year, month - 1, day);
+  const before = new Date(year, month - 1, day + 1);
+  return { createdAtFrom: from.toISOString(), createdAtBefore: before.toISOString() };
+}
+
 export function useFoodOrders() {
   const { scope, ready, allows } = useFoodScope();
-  const [{ page, search }, setFilters] = useState({ page: 1, search: '' });
+  const [{ page, search, paymentStatus, createdAtDate }, setFilters] = useState<{
+    page: number;
+    search: string;
+    paymentStatus: FoodPaymentStatus | 'all';
+    createdAtDate: string | 'all';
+  }>({ page: 1, search: '', paymentStatus: 'all', createdAtDate: 'all' });
+  const dateRange =
+    createdAtDate === 'all' ? undefined : getLocalDayRange(createdAtDate);
   const query = foodApi.useFoodOrdersQuery(
-    { ...scope, page, limit: pageSize, search: search || undefined },
+    {
+      ...scope,
+      page,
+      limit: pageSize,
+      search: search || undefined,
+      paymentStatus: paymentStatus === 'all' ? undefined : paymentStatus,
+      createdAtFrom: dateRange?.createdAtFrom,
+      createdAtBefore: dateRange?.createdAtBefore,
+    },
     { skip: !ready },
   );
   const payment = useFoodOrderPayment(
@@ -27,9 +53,19 @@ export function useFoodOrders() {
       pageSize,
       totalPages: query.currentData?.meta.totalPages ?? 0,
       totalItems: query.currentData?.meta.total,
-      onPageChange: (next: number) => setFilters({ page: next, search }),
+      onPageChange: (next: number) =>
+        setFilters((prev) => ({ ...prev, page: next })),
     },
-    setSearch: (next: string) => setFilters({ page: 1, search: next.trim() }),
+    setSearch: (next: string) =>
+      setFilters((prev) => ({ ...prev, page: 1, search: next.trim() })),
+    setPaymentStatus: (next: FoodPaymentStatus | 'all') =>
+      setFilters((prev) => ({ ...prev, page: 1, paymentStatus: next })),
+    setCreatedAtDate: (next: string) =>
+      setFilters((prev) => ({
+        ...prev,
+        page: 1,
+        createdAtDate: next || 'all',
+      })),
     ...payment,
     loading: query.isFetching && !query.currentData,
     failed: query.isError,
