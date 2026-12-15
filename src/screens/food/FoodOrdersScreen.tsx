@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Plus, UtensilsCrossed, X } from 'lucide-react';
+import { useState } from 'react';
+import { Plus, Download, UtensilsCrossed, X } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -19,38 +19,27 @@ export default function FoodOrdersScreen() {
   const vm = useFoodOrders();
   const [posOpen, setPosOpen] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string>();
-  const [totalSort, setTotalSort] = useState<
-    'none' | 'low_to_high' | 'high_to_low'
-  >('none');
 
   const settleTarget =
     vm.orders.find(({ id }) => id === selectedOrderId) ?? null;
 
-  const sortedOrders = useMemo(() => {
-    if (totalSort === 'none') return vm.orders;
-
-    return [...vm.orders].sort((a, b) => {
-      const diff = a.totalAmountInr - b.totalAmountInr;
-      return totalSort === 'low_to_high' ? diff : -diff;
-    });
-  }, [vm.orders, totalSort]);
-
   const columns: DataTableColumn<FoodOrder>[] = [
-    {
-      key: 'ref',
-      header: 'Order Ref',
-      sortValue: (o) => o.orderRef,
-      render: (o) => (
-        <div className="flex items-center gap-2">
-          <UtensilsCrossed className="h-3.5 w-3.5 text-[var(--icon-accent)]" />
-          <span className="typo-mono font-semibold">{o.orderRef}</span>
-        </div>
-      ),
-    },
+    // {
+    //   key: 'ref',
+    //   header: 'Order Ref',
+    //   sortValue: (o) => o.orderRef,
+    //   render: (o) => (
+    //     <div className="flex items-center gap-2">
+    //       <UtensilsCrossed className="h-3.5 w-3.5 text-[var(--icon-accent)]" />
+    //       <span className="typo-mono font-semibold">{o.orderRef}</span>
+    //     </div>
+    //   ),
+    // },
     {
       key: 'table',
       header: 'Table (Ref)',
       sortValue: (o) => o.tableName,
+      className: 'w-[22%]',
       render: (o) => (
         <div>
           <p className="font-medium">{o.tableName}</p>
@@ -65,6 +54,7 @@ export default function FoodOrdersScreen() {
     {
       key: 'items',
       header: 'Items',
+      className: 'w-[30%]',
       render: (o) => (
         <p className="max-w-xs truncate text-xs text-[var(--text-secondary)]">
           {o.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
@@ -75,6 +65,7 @@ export default function FoodOrdersScreen() {
       key: 'total',
       header: 'Total',
       sortValue: (o) => o.totalAmountInr,
+      className: 'w-[12%]',
       render: (o) => (
         <span className="typo-mono font-semibold">₹{o.totalAmountInr}</span>
       ),
@@ -83,6 +74,7 @@ export default function FoodOrdersScreen() {
       key: 'payment',
       header: 'Payment',
       sortValue: (o) => o.paymentStatus,
+      className: 'w-[16%]',
       render: (o) => (
         <Badge tone={o.paymentStatus === 'Paid' ? 'success' : 'warning'}>
           {o.paymentStatus === 'Paid'
@@ -94,6 +86,7 @@ export default function FoodOrdersScreen() {
     {
       key: 'createdAtDate',
       header: 'Date',
+      className: 'w-[10%]',
       render: (o) => (
         <span className="typo-mono text-xs text-[var(--text-secondary)]">
           {new Date(o.createdAt).toLocaleDateString()}
@@ -103,6 +96,7 @@ export default function FoodOrdersScreen() {
     {
       key: 'createdAtTime',
       header: 'Time',
+      className: 'w-[10%]',
       render: (o) => (
         <span className="typo-mono text-xs text-[var(--text-secondary)]">
           {new Date(o.createdAt).toLocaleTimeString()}
@@ -115,10 +109,11 @@ export default function FoodOrdersScreen() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      {/* <PageHeader
         title="Food & Beverage Orders"
         subtitle="Place table food orders and track Paid or To Be Paid status."
         actions={
+
           <Button
             size="sm"
             disabled={!vm.canCreate}
@@ -128,11 +123,42 @@ export default function FoodOrdersScreen() {
             Food Order
           </Button>
         }
+      /> */}
+            <PageHeader
+        title="Food & Beverage Orders"
+        subtitle="Place table food orders and track Paid or To Be Paid status."
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={vm.exporting || vm.loading}
+              onClick={vm.exportOrdersCsv}
+            >
+              <Download className="h-3.5 w-3.5" />
+              {vm.exporting ? 'Exporting…' : 'Export CSV'}
+            </Button>
+            <Button
+              size="sm"
+              disabled={!vm.canCreate}
+              onClick={() => setPosOpen(true)}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Food Order
+            </Button>
+          </div>
+        }
       />
 
+
+       <div
+        className={`transition-opacity duration-200 ease-out ${
+          vm.loading ? 'pointer-events-none opacity-60' : 'opacity-100'
+        }`}
+      >
       <DataTable
         columns={columns}
-        data={sortedOrders}
+        data={vm.orders}
         serverPagination={vm.pagination}
         emptyTitle={
           vm.loading
@@ -154,33 +180,8 @@ export default function FoodOrdersScreen() {
               { label: 'Paid by Cash', value: 'cash' },
               { label: 'To Be Paid', value: 'to_be_paid' },
             ],
-            predicate: (order, value) => {
-              if (value === 'to_be_paid') {
-                return order.paymentStatus === 'To Be Paid';
-              }
-              if (value === 'paid') {
-                return order.paymentStatus === 'Paid';
-              }
-              if (order.paymentStatus !== 'Paid') return false;
-
-              const method = (order.paymentMethod ?? 'Cash').toLowerCase();
-              return method === value;
-            },
-            onChange: (value) => {
-              if (value === 'to_be_paid') {
-                vm.setPaymentStatus('to_be_paid');
-              } else if (
-                value === 'paid' ||
-                value === 'card' ||
-                value === 'upi' ||
-                value === 'cash'
-              ) {
-                // Fetch all 'paid' rows from server so client predicate can filter by Card/UPI/Cash
-                vm.setPaymentStatus('paid');
-              } else {
-                vm.setPaymentStatus('all');
-              }
-            },
+            predicate: () => true,
+            onChange: vm.setPaymentFilter,
             showInToolbar: false,
           },
           {
@@ -192,52 +193,42 @@ export default function FoodOrdersScreen() {
             ],
             predicate: () => true,
             onChange: (value) =>
-              setTotalSort(
-                value === 'low_to_high' || value === 'high_to_low'
-                  ? value
-                  : 'none',
+              vm.setTotalSort(
+                value === 'low_to_high'
+                  ? 'asc'
+                  : value === 'high_to_low'
+                    ? 'desc'
+                    : 'none',
               ),
             showInToolbar: false,
           },
           {
-            key: 'table',
-            label: 'Table',
-            options: [
-              { label: 'Counter / Walk In', value: 'counter-walk-in' },
-              { label: 'Table 01', value: 'table-01' },
-              { label: 'Table 02', value: 'table-02' },
-              { label: 'Table 03', value: 'table-03' },
-              { label: 'Table 04', value: 'table-04' },
-              { label: 'Table 05', value: 'table-05' },
-              { label: 'Table 06', value: 'table-06' },
-              { label: 'VIP Amber', value: 'vip-amber' },
-              { label: 'VIP Jade', value: 'vip-jade' },
-              { label: 'VIP Ruby', value: 'vip-ruby' },
-              { label: 'VIP Sapphire', value: 'vip-sapphire' },
-            ],
-            predicate: (order, value) => {
-              const normalizedTable = (order.tableName ?? '')
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, '-')
-                .replace(/^-|-$/g, '');
-
-              return normalizedTable === value;
-            },
-            showInToolbar: false,
+          key: 'table',
+          label: 'Table',
+          options: [
+            { label: 'Counter / Walk In', value: 'counter' },
+            ...vm.tables.map(({ id, name }) => ({ label: name, value: id })),
+          ],
+          predicate: (o, value) => {
+            if (!value || value === 'all') return true;
+            const orderTable = (o.tableName ?? '').trim().toLowerCase();
+            if (value === 'counter') {
+              return (
+                orderTable.includes('counter') || orderTable.includes('walk')
+              );
+            }
+            const selected = vm.tables.find((t) => t.id === value);
+            if (!selected) return true;
+            return orderTable === selected.name.trim().toLowerCase();
           },
+          onChange: vm.setTableFilter,
+          showInToolbar: false,
+        },
           {
             key: 'createdAtDate',
             label: 'Date',
             options: [],
-            predicate: (order, value) => {
-              const date = new Date(order.createdAt);
-              const localDate = [
-                date.getFullYear(),
-                String(date.getMonth() + 1).padStart(2, '0'),
-                String(date.getDate()).padStart(2, '0'),
-              ].join('-');
-              return localDate === value;
-            },
+            predicate: () => true,
             onChange: vm.setCreatedAtDate,
             renderControl: (value, onChange) => (
               <div className="inline-flex items-center gap-1">
@@ -268,6 +259,7 @@ export default function FoodOrdersScreen() {
         searchPlaceholder="Search order ref, table, or customer..."
         onSearchChange={vm.setSearch}
       />
+      </div>
 
       <FoodOrderPosModal open={posOpen} onClose={() => setPosOpen(false)} />
 

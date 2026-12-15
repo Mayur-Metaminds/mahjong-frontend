@@ -158,8 +158,11 @@ export const foodApi = baseApi.injectEndpoints({
         search?: string;
         customerProfileId?: string;
         paymentStatus?: FoodPaymentStatus;
+        paymentMethod?: FoodPaymentMethod;
         createdAtFrom?: string;
         createdAtBefore?: string;
+        counterOnly?: boolean;
+        totalSort?: 'asc' | 'desc';
       }
     >({
       query: ({
@@ -168,8 +171,11 @@ export const foodApi = baseApi.injectEndpoints({
         search,
         customerProfileId,
         paymentStatus,
+        paymentMethod,
         createdAtFrom,
         createdAtBefore,
+        counterOnly,
+        totalSort,
         ...scope
       }) => ({
         url: orders,
@@ -180,8 +186,11 @@ export const foodApi = baseApi.injectEndpoints({
           search,
           customerProfileId,
           paymentStatus,
+          paymentMethod,
           createdAtFrom,
           createdAtBefore,
+          counterOnly,
+          totalSort,
         },
       }),
       providesTags: (_, __, scope) => ordersTag(scope),

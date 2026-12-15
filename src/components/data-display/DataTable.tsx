@@ -298,7 +298,7 @@ export function DataTable<T>({
           stickyHeader ? `overflow-y-auto ${maxHeightClass}` : ''
         }`}
       >
-        <table className="w-full border-collapse text-sm">
+        <table className="w-full table-fixed border-collapse text-sm">
           <thead
             className={
               stickyHeader

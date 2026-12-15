@@ -75,7 +75,7 @@ export function DashboardLayout() {
   return (
     <div className="flex min-h-full gap-4 p-3 text-[var(--text-primary)]">
       {/* Collapsible Glassmorphic Sidebar */}
-      <div className="hidden md:sticky md:top-3 md:block md:h-[calc(100vh-1.5rem)] md:self-start">
+      <div className="relative z-50 hidden md:sticky md:top-3 md:block md:h-[calc(100vh-1.5rem)] md:self-start">
         <Sidebar
           collapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
