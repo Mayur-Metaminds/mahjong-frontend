@@ -243,15 +243,6 @@ export default function BookingDetailScreen() {
           successfulMethods.length > 0
             ? successfulMethods.join(' + ')
             : (raw.paymentMethod ?? '—');
-        const refs = [
-          ...new Set(
-            allPayments
-              .map((p) => p.paymentRef || p.providerLinkId)
-              .filter(Boolean),
-          ),
-        ];
-        const refSummary =
-          refs.length > 0 ? refs.join(', ') : (raw.paymentRef ?? '—');
         const paidInr =
           (record.paidAmountMinorUnits ?? raw.paidAmountMinorUnits ?? 0) / 100;
         const remainingMinor =
@@ -270,7 +261,7 @@ export default function BookingDetailScreen() {
               <Badge tone={paymentTone}>{record.paymentStatus}</Badge>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
               <div>
                 <p className="typo-caption">Total Amount</p>
                 <p className="mt-0.5 text-sm font-semibold text-[var(--text-primary)]">
@@ -290,12 +281,6 @@ export default function BookingDetailScreen() {
                 <p className="typo-caption">Payment Methods</p>
                 <p className="mt-0.5 font-medium text-[var(--text-primary)]">
                   {methodSummary}
-                </p>
-              </div>
-              <div>
-                <p className="typo-caption">UTR / References</p>
-                <p className="mt-0.5 typo-mono break-all text-[var(--text-primary)]">
-                  {refSummary}
                 </p>
               </div>
             </div>
