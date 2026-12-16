@@ -1,6 +1,8 @@
 import { baseApi, type Page } from '@/lib/http/baseApi';
 import { storeHeaders, type StoreScope } from '@/modules/session/tenantApi';
 
+import type { PaymentTransaction } from '@/components/payments/paymentTypes';
+
 export type Wind = 'east' | 'south' | 'west' | 'north';
 export interface TableAvailability {
   areaId: string | null;
@@ -57,6 +59,9 @@ export interface Booking {
   status:
     'held' | 'confirmed' | 'checked-in' | 'completed' | 'cancelled' | 'no-show';
   paymentStatus: string | null;
+  payments?: PaymentTransaction[];
+  paidAmountMinorUnits?: number;
+  remainingAmountMinorUnits?: number;
   amountMinorUnits: number | null;
 }
 export type BookingAction =

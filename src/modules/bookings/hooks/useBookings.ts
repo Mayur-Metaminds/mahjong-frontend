@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
+import type { PaymentInput } from '@/components/payments/paymentTypes';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { useTenantAccess } from '@/modules/access/hooks/useTenantAccess';
 import { useSubmissionKey } from '@/lib/http/submissionKey';
@@ -123,18 +124,23 @@ export function useBookings({
       paymentStatus:
         row.paymentStatus === 'successful'
           ? 'Successful'
-          : row.paymentStatus === 'pending'
-            ? 'Pending'
-            : row.paymentStatus === 'refund_pending'
-              ? 'Refund pending'
-              : row.paymentStatus === 'refunded'
-                ? 'Refunded'
-                : row.paymentStatus === 'cancelled'
-                  ? 'Cancelled'
-                  : '—',
+          : row.paymentStatus === 'partially_paid'
+            ? 'Partially paid'
+            : row.paymentStatus === 'pending'
+              ? 'Pending'
+              : row.paymentStatus === 'refund_pending'
+                ? 'Refund pending'
+                : row.paymentStatus === 'refunded'
+                  ? 'Refunded'
+                  : row.paymentStatus === 'cancelled'
+                    ? 'Cancelled'
+                    : '—',
       paymentMode: row.paymentMode ?? undefined,
       paymentMethod: row.paymentMethod ?? undefined,
       paymentRef: row.paymentRef ?? undefined,
+      payments: row.payments,
+      paidAmountMinorUnits: row.paidAmountMinorUnits,
+      remainingAmountMinorUnits: row.remainingAmountMinorUnits,
       status: status[row.status],
     }))
     .filter(
@@ -231,44 +237,42 @@ export function useBookings({
         dispatch(openBookingModal());
       }
     },
-    recordPayment: (input: {
+    recordPayment: async ({
+      bookingId,
+      skipConfirm,
+      ...data
+    }: PaymentInput & {
       bookingId: string;
-      paymentMethod: 'UPI' | 'NetBanking' | 'Card' | 'Cash' | 'Wallet';
-      paymentRef?: string;
       skipConfirm?: boolean;
     }) => {
       if (
         saving.isLoading ||
-        input.paymentMethod === 'Wallet' ||
         !access.allows('recordPayment', 'Payment', 'store')
       )
-        return;
-      if (
-        !input.skipConfirm &&
-        !window.confirm(
-          `Record this payment as received via ${input.paymentMethod}?`,
-        )
-      )
-        return;
-      const data = {
-        paymentMethod: input.paymentMethod,
-        ...(input.paymentRef ? { paymentRef: input.paymentRef } : {}),
-      };
-      void change({
-        scope,
-        id: input.bookingId,
-        action: 'record-payment',
-        data,
-        key: submission.for({ id: input.bookingId, data }),
-      })
-        .unwrap()
-        .then(() => {
-          submission.clear();
-          toast.success('Payment recorded');
-        })
-        .catch((error: { message?: string }) =>
-          toast.error(error.message ?? 'Payment failed'),
+        return false;
+      if (!skipConfirm && !window.confirm('Record this booking payment?'))
+        return false;
+      try {
+        const booking = await change({
+          scope,
+          id: bookingId,
+          action: 'record-payment',
+          data,
+          key: submission.for({ id: bookingId, data }),
+        }).unwrap();
+        submission.clear();
+        toast.success(
+          booking.paymentStatus === 'partially_paid'
+            ? 'Partial payment recorded'
+            : 'Payment recorded',
         );
+        return true;
+      } catch (error) {
+        toast.error(
+          (error as { message?: string }).message ?? 'Payment failed',
+        );
+        return false;
+      }
     },
     cancelBooking: (bookingId: string, overrideReason?: string) => {
       if (saving.isLoading || !access.allows('cancel', 'Booking', 'store'))
@@ -311,9 +315,13 @@ export function useBookings({
         key: submission.for({ id: bookingId, action: 'record-refund', data }),
       })
         .unwrap()
-        .then(() => {
+        .then((booking) => {
           submission.clear();
-          toast.success('Refund marked as completed');
+          toast.success(
+            booking.paymentStatus === 'refunded'
+              ? 'Refund marked as completed'
+              : 'Manual refund recorded',
+          );
         })
         .catch((error: { message?: string }) =>
           toast.error(error.message ?? 'Refund update failed'),

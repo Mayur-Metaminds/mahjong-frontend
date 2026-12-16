@@ -7,7 +7,8 @@ export type {
   FoodCategoryRecord,
   FoodPaymentMethod,
 } from '@/modules/food/api/foodApi';
-export type FoodPaymentStatus = 'Paid' | 'To Be Paid';
+export type FoodPaymentStatus =
+  'Paid' | 'To Be Paid' | 'Partially paid' | 'Refunded';
 
 export function toFoodMenuItem(item: FoodMenuItemRecord) {
   return {
@@ -34,12 +35,32 @@ export interface FoodOrderItem {
 }
 
 export function toFoodOrder(order: FoodOrderRecord) {
-  const paymentStatus: FoodPaymentStatus =
-    order.paymentStatus === 'paid' ? 'Paid' : 'To Be Paid';
+  const statusLabels: Record<
+    FoodOrderRecord['paymentStatus'],
+    FoodPaymentStatus
+  > = {
+    paid: 'Paid',
+    to_be_paid: 'To Be Paid',
+    partially_paid: 'Partially paid',
+    refunded: 'Refunded',
+  };
+  const payments = order.payments ?? [];
+  const captured = payments.filter(
+    (row) => row.direction === 'payment' && row.status === 'successful',
+  );
+  const paymentSummary =
+    captured.length > 1
+      ? captured
+          .map((part) => `${part.method} ₹${part.amountMinorUnits / 100}`)
+          .join(' + ')
+      : (captured[0]?.method ?? order.paymentMethod ?? '—');
+
   return {
     ...order,
-    paymentStatus,
+    paymentStatus: statusLabels[order.paymentStatus],
     totalAmountInr: order.totalAmountMinorUnits / 100,
+    payments,
+    paymentSummary,
     items: order.items.map((item) => ({
       menuItemId: item.menuItemId,
       name: item.itemName,

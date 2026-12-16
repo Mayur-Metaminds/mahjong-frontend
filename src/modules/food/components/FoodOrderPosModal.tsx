@@ -22,12 +22,17 @@ import { useSubmissionKey } from '@/lib/http/submissionKey';
 import { customersApi } from '@/modules/customers/api/customersApi';
 import type {
   FoodOrderItem,
-  FoodPaymentMethod,
   FoodPaymentStatus,
 } from '@/utils/data/food/foodData';
 import { toFoodMenuItem } from '@/utils/data/food/foodData';
 import { foodApi, type FoodOrderInput } from '../api/foodApi';
 import { useFoodScope } from '../hooks/useFoodScope';
+import {
+  createDefaultPaymentParts,
+  PaymentPartsEditor,
+  validateAndBuildPayments,
+  type PaymentPartDraft,
+} from '@/components/payments/PaymentPartsEditor';
 
 interface FoodOrderPosModalProps {
   open: boolean;
@@ -97,8 +102,9 @@ function FoodOrderForm({
   const [customerPhone, setCustomerPhone] = useState('');
   const [paymentChoice, setPaymentStatus] = useState<FoodPaymentStatus>('Paid');
   const paymentStatus = canRecord ? paymentChoice : 'To Be Paid';
-  const [paymentMethod, setPaymentMethod] = useState<FoodPaymentMethod>('Cash');
-  const [paymentRef, setPaymentRef] = useState('');
+  const [paymentParts, setPaymentParts] = useState<PaymentPartDraft[]>(() =>
+    createDefaultPaymentParts('Cash'),
+  );
   const [customerPopupOpen, setCustomerPopupOpen] = useState(false);
   const [newCustName, setNewCustName] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
@@ -245,6 +251,21 @@ function FoodOrderForm({
       toast.error('Enter a valid phone number or leave it blank');
       return;
     }
+    let paymentPayload: Pick<
+      FoodOrderInput,
+      'paymentMethod' | 'paymentRef' | 'payments'
+    > = {};
+    if (paymentStatus === 'Paid') {
+      const validated = validateAndBuildPayments(
+        paymentParts,
+        Math.round(grandTotal * 100),
+      );
+      if (!validated.ok) {
+        toast.error(validated.error);
+        return;
+      }
+      paymentPayload = validated.data;
+    }
     const data: FoodOrderInput = {
       tableId: tableId === 'counter' ? undefined : tableId,
       customerProfileId,
@@ -255,11 +276,7 @@ function FoodOrderForm({
         quantity,
       })),
       paymentStatus: paymentStatus === 'Paid' ? 'paid' : 'to_be_paid',
-      paymentMethod: paymentStatus === 'Paid' ? paymentMethod : undefined,
-      paymentRef:
-        paymentStatus === 'Paid' && paymentMethod !== 'Cash'
-          ? paymentRef.trim() || undefined
-          : undefined,
+      ...paymentPayload,
     };
     try {
       const order = await createOrder({
@@ -546,33 +563,16 @@ function FoodOrderForm({
                     ]}
                   />
                 </FormField>
-
-                {paymentStatus === 'Paid' && (
-                  <FormField label="Paid By">
-                    <Dropdown
-                      fullWidth
-                      value={paymentMethod}
-                      onChange={(v) => setPaymentMethod(v as FoodPaymentMethod)}
-                      options={[
-                        { label: 'Cash', value: 'Cash' },
-                        { label: 'UPI', value: 'UPI' },
-                        { label: 'Card', value: 'Card' },
-                      ]}
-                    />
-                  </FormField>
-                )}
               </div>
 
-              {paymentStatus === 'Paid' && paymentMethod !== 'Cash' && (
-                <FormField label="UTR / Slip Reference (Optional)">
-                  <Input
-                    type="text"
-                    placeholder="e.g. UTR123456"
-                    maxLength={80}
-                    value={paymentRef}
-                    onChange={(e) => setPaymentRef(e.target.value)}
-                  />
-                </FormField>
+              {paymentStatus === 'Paid' && (
+                <PaymentPartsEditor
+                  totalInr={grandTotal}
+                  parts={paymentParts}
+                  onChange={setPaymentParts}
+                  disabled={ordering.isLoading}
+                  label="Paid By"
+                />
               )}
             </div>
 

@@ -1,23 +1,17 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import {
-  ArrowLeft,
-  CheckCircle2,
-  CreditCard,
-  RotateCcw,
-  User,
-  XCircle,
-} from 'lucide-react';
+import { ArrowLeft, CreditCard, RotateCcw, User, XCircle } from 'lucide-react';
 import {
   Badge,
   Button,
   Card,
-  Dropdown,
   FormField,
   Input,
   PageHeader,
   PageSkeleton,
 } from '@/components';
+import { PaymentSettlement } from '@/components/payments/PaymentSettlement';
+import { PaymentTimeline } from '@/components/payments/PaymentTimeline';
 import { useBookings } from '@/modules/bookings';
 
 export default function BookingDetailScreen() {
@@ -25,10 +19,6 @@ export default function BookingDetailScreen() {
   const navigate = useNavigate();
   const vm = useBookings({ bookingId });
 
-  const [paymentMethod, setPaymentMethod] = useState<
-    'UPI' | 'NetBanking' | 'Card' | 'Cash'
-  >('UPI');
-  const [paymentRef, setPaymentRef] = useState('');
   const [cancelReason, setCancelReason] = useState('');
   const [refundReason, setRefundReason] = useState(
     'Refund issued at parlor counter',
@@ -66,7 +56,9 @@ export default function BookingDetailScreen() {
   const isCancelled = raw.status === 'cancelled';
   const isCompleted = raw.status === 'completed' || raw.status === 'no-show';
   const isPaid = record.paymentStatus === 'Successful';
-  const isPendingPayment = record.paymentStatus === 'Pending';
+  const isPendingPayment = ['Pending', 'Partially paid'].includes(
+    record.paymentStatus,
+  );
   const isRefundPending = record.paymentStatus === 'Refund pending';
   const isRefunded = record.paymentStatus === 'Refunded';
 
@@ -235,56 +227,26 @@ export default function BookingDetailScreen() {
           </div>
         </div>
 
-        {!isCancelled && isPendingPayment && (
-          <div className="space-y-3 border-t border-[var(--border-default)] pt-4">
-            <p className="typo-label text-[var(--color-primary)]">
-              Record Payment
-            </p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <FormField label="Payment Method">
-                <Dropdown
-                  fullWidth
-                  value={paymentMethod}
-                  onChange={(v) =>
-                    setPaymentMethod(
-                      v as 'UPI' | 'NetBanking' | 'Card' | 'Cash',
-                    )
-                  }
-                  options={[
-                    { label: 'UPI', value: 'UPI' },
-                    { label: 'NetBanking', value: 'NetBanking' },
-                    { label: 'Card', value: 'Card' },
-                    { label: 'Cash', value: 'Cash' },
-                  ]}
-                />
-              </FormField>
-              <FormField label="UTR / Reference (Optional)">
-                <Input
-                  type="text"
-                  placeholder="e.g. UTR123456"
-                  value={paymentRef}
-                  onChange={(e) => setPaymentRef(e.target.value)}
-                />
-              </FormField>
-              <div className="flex items-end">
-                <Button
-                  disabled={vm.busy}
-                  onClick={() =>
-                    vm.recordPayment({
-                      bookingId: raw.id,
-                      paymentMethod,
-                      paymentRef: paymentRef.trim() || undefined,
-                      skipConfirm: true,
-                    })
-                  }
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Mark as Paid
-                </Button>
-              </div>
-            </div>
-          </div>
-        )}
+        <PaymentTimeline payments={raw.payments} />
+        {(raw.status === 'confirmed' || raw.status === 'checked-in') &&
+          isPendingPayment && (
+            <PaymentSettlement
+              target="bookings"
+              id={raw.id}
+              remainingAmountMinorUnits={
+                raw.remainingAmountMinorUnits ?? raw.amountMinorUnits ?? 0
+              }
+              payments={raw.payments}
+              busy={vm.busy}
+              onRecord={(data) =>
+                vm.recordPayment({
+                  ...data,
+                  bookingId: raw.id,
+                  skipConfirm: true,
+                })
+              }
+            />
+          )}
 
         {isCancelled && isRefundPending && (
           <div className="space-y-3 border-t border-[var(--border-default)] pt-4">
