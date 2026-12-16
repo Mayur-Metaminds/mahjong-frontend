@@ -114,20 +114,39 @@ async function fetchAll<T>(
 
 export const foodApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    foodCategories: build.query<
-      FoodCategoryRecord[],
-      StoreScope & { activeOnly?: boolean }
-    >({
-      queryFn: ({ activeOnly, ...scope }, _api, _options, request) =>
-        fetchAll<FoodCategoryRecord>((page) =>
-          request({
-            url: categories,
-            headers: storeHeaders(scope),
-            params: { activeOnly, page, limit: 100 },
-          }),
-        ),
-      providesTags: (_, __, scope) => catalogTag(scope),
-    }),
+
+foodCategories: build.query<
+  FoodCategoryRecord[],
+  StoreScope & {
+    activeOnly?: boolean;
+    name?: string;
+    menuItemCountSort?: 'asc' | 'desc';
+    sortOrderSort?: 'asc' | 'desc';
+  }
+>({
+  queryFn: (
+    { activeOnly, name, menuItemCountSort, sortOrderSort, ...scope },
+    _api,
+    _options,
+    request,
+  ) =>
+    fetchAll<FoodCategoryRecord>((page) =>
+      request({
+        url: categories,
+        headers: storeHeaders(scope),
+        params: {
+          activeOnly,
+          name,
+          menuItemCountSort,
+          sortOrderSort,
+          page,
+          limit: 100,
+        },
+      }),
+    ),
+  providesTags: (_, __, scope) => catalogTag(scope),
+}),
+
     // foodMenu: build.query<
     //   FoodMenuItemRecord[],
     //   StoreScope & { availableOnly?: boolean }

@@ -14,6 +14,48 @@ export default function FoodCategoriesScreen() {
   const vm = useFoodCategories();
   const filters: DataTableFilter<FoodCategoryRecord>[] = [
   {
+    key: 'name',
+    label: 'Category',
+    value: vm.name ?? 'all',
+    options: [
+      { label: 'Snacks', value: 'Snacks' },
+      { label: 'Beverages', value: 'Beverages' },
+      { label: 'Meals', value: 'Meals' },
+      { label: 'Desserts', value: 'Desserts' },
+    ],
+    showInToolbar: false,
+    onChange: (value) =>
+      vm.setName(value === 'all' ? undefined : value),
+  },
+  {
+    key: 'items',
+    label: 'Menu Items',
+    value: vm.menuItemCountSort ?? 'all',
+    options: [
+      { label: 'Low to High', value: 'asc' },
+      { label: 'High to Low', value: 'desc' },
+    ],
+    showInToolbar: false,
+    onChange: (value) =>
+      vm.setMenuItemCountSort(
+        value === 'all' ? undefined : (value as 'asc' | 'desc'),
+      ),
+  },
+  {
+    key: 'sortOrder',
+    label: 'Order',
+    value: vm.sortOrderSort ?? 'all',
+    options: [
+      { label: 'Low to High', value: 'asc' },
+      { label: 'High to Low', value: 'desc' },
+    ],
+    showInToolbar: false,
+    onChange: (value) =>
+      vm.setSortOrderSort(
+        value === 'all' ? undefined : (value as 'asc' | 'desc'),
+      ),
+  },
+  {
     key: 'status',
     label: 'Menu Visibility',
     value:
@@ -23,17 +65,14 @@ export default function FoodCategoriesScreen() {
           ? 'active'
           : 'hidden',
     options: [
-      { label: 'All', value: 'all' },
       { label: 'Active', value: 'active' },
       { label: 'Hidden', value: 'hidden' },
     ],
-    predicate: () => true,
     showInToolbar: false,
-    onChange: (value:string) => {
+    onChange: (value) =>
       vm.setActiveOnly(
         value === 'all' ? undefined : value === 'active',
-      );
-    },
+      ),
   },
 ];
 
@@ -41,7 +80,7 @@ export default function FoodCategoriesScreen() {
     {
       key: 'name',
       header: 'Category',
-      sortValue: (c) => c.name,
+      // sortValue: (c) => c.name,
       render: (c) => (
         <div className="flex items-start gap-2.5">
           <Tag className="mt-0.5 h-4 w-4 shrink-0 text-[var(--icon-accent)]" />
@@ -57,13 +96,12 @@ export default function FoodCategoriesScreen() {
     {
   key: 'items',
   header: 'Menu Items',
-  sortValue: (c) => c.menuItemCount,
   render: (c) => <Badge tone="neutral">{c.menuItemCount} item(s)</Badge>,
 },
     {
       key: 'sortOrder',
       header: 'Order',
-      sortValue: (c) => c.sortOrder,
+      // sortValue: (c) => c.sortOrder,
       render: (c) => <span className="typo-mono text-xs">{c.sortOrder}</span>,
     },
     {

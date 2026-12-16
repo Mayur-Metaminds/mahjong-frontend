@@ -11,8 +11,23 @@ export function useFoodCategories() {
   const { scope, ready, allows } = useFoodScope();
   const [activeOnly, setActiveOnly] = useState<boolean | undefined>(undefined);
   // const query = foodApi.useFoodCategoriesQuery(scope, { skip: !ready });
-  const query = foodApi.useFoodCategoriesQuery(
-  { ...scope, activeOnly },
+  //filter
+
+const [name, setName] = useState<string | undefined>();
+const [menuItemCountSort, setMenuItemCountSort] = useState<
+  'asc' | 'desc' | undefined
+>();
+const [sortOrderSort, setSortOrderSort] = useState<
+  'asc' | 'desc' | undefined
+>();
+const query = foodApi.useFoodCategoriesQuery(
+  {
+    ...scope,
+    activeOnly,
+    name,
+    menuItemCountSort,
+    sortOrderSort,
+  },
   { skip: !ready },
 );
   const categories = query.currentData ?? [];
@@ -22,6 +37,8 @@ export function useFoodCategories() {
   const [editingCategory, setEditingCategory] =
     useState<FoodCategoryRecord | null>(null);
   const busy = saving.isLoading || deleting.isLoading;
+
+
 
   const closeModal = () => {
     setModalOpen(false);
@@ -92,6 +109,14 @@ export function useFoodCategories() {
     closeModal,
     saveCategory,
     removeCategory,
+    //filter
+   // Filters
+name,
+setName,
+menuItemCountSort,
+setMenuItemCountSort,
+sortOrderSort,
+setSortOrderSort,
     toggleActive,
     loading: query.isFetching && !query.currentData,
     failed: query.isError,

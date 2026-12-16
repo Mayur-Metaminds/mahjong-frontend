@@ -215,67 +215,88 @@ export function DataTable<T>({
   //   columns,
   // ]);
 
+  // const filtered = useMemo(() => {
+  //   const trimmed = query.trim().toLowerCase();
+
+  //   const searched =
+  //     !trimmed || onSearchChange
+  //       ? data
+  //       : data.filter((row) => {
+  //         if (searchFilter) return searchFilter(row, trimmed);
+
+  //         if (searchKeys) {
+  //           return searchKeys.some((k) =>
+  //             String(row[k] ?? '')
+  //               .toLowerCase()
+  //               .includes(trimmed),
+  //           );
+  //         }
+
+  //         return true;
+  //       });
+
+  //   const afterFilters =
+  //     filters && filters.length > 0
+  //       ? searched.filter((row) =>
+  //           filters.every((filter) => {
+  //             if (!filter.predicate) return true;
+  //             const selected =
+  //               activeFilters[filter.key] ?? filter.value ?? 'all';
+  //             return (
+  //               selected === 'all' ||
+  //               filter.predicate(row, selected)
+  //             );
+  //           }),
+  //         )
+  //       : searched;
+
+  //   if (!sortKey) return afterFilters;
+
+  //   const col = columns.find((c) => c.key === sortKey);
+  //   if (!col?.sortValue) return afterFilters;
+
+  //   return [...afterFilters].sort((a, b) => {
+  //     const av = col.sortValue!(a);
+  //     const bv = col.sortValue!(b);
+
+  //     if (av === bv) return 0;
+
+  //     const cmp = av > bv ? 1 : -1;
+  //     return sortDir === 'asc' ? cmp : -cmp;
+  //   });
+  // }, [
+  //   data,
+  //   query,
+  //   searchFilter,
+  //   searchKeys,
+  //   onSearchChange,
+  //   filters,
+  //   activeFilters,
+  //   sortKey,
+  //   sortDir,
+  //   columns,
+  // ]);
   const filtered = useMemo(() => {
-    const trimmed = query.trim().toLowerCase();
+  const trimmed = query.trim().toLowerCase();
 
-    const searched =
-      !trimmed || onSearchChange
-        ? data
-        : data.filter((row) => {
-          if (searchFilter) return searchFilter(row, trimmed);
+  if (!trimmed || onSearchChange) {
+    return data;
+  }
 
-          if (searchKeys) {
-            return searchKeys.some((k) =>
-              String(row[k] ?? '')
-                .toLowerCase()
-                .includes(trimmed),
-            );
-          }
+  return data.filter((row) => {
+    if (searchFilter) return searchFilter(row, trimmed);
 
-          return true;
-        });
+    if (searchKeys) {
+      return searchKeys.some((key) =>
+        String(row[key] ?? '')
+          .toLowerCase()
+          .includes(trimmed),
+      );
+    }
 
-    const afterFilters =
-      filters && filters.length > 0
-        ? searched.filter((row) =>
-            filters.every((filter) => {
-              if (!filter.predicate) return true;
-              const selected =
-                activeFilters[filter.key] ?? filter.value ?? 'all';
-              return (
-                selected === 'all' ||
-                filter.predicate(row, selected)
-              );
-            }),
-          )
-        : searched;
-
-    if (!sortKey) return afterFilters;
-
-    const col = columns.find((c) => c.key === sortKey);
-    if (!col?.sortValue) return afterFilters;
-
-    return [...afterFilters].sort((a, b) => {
-      const av = col.sortValue!(a);
-      const bv = col.sortValue!(b);
-
-      if (av === bv) return 0;
-
-      const cmp = av > bv ? 1 : -1;
-      return sortDir === 'asc' ? cmp : -cmp;
-    });
-  }, [
-    data,
-    query,
-    searchFilter,
-    searchKeys,
-    onSearchChange,
-    filters,
-    activeFilters,
-    sortKey,
-    sortDir,
-    columns,
-  ]);
+    return true;
+  });
+}, [data, query, searchFilter, searchKeys, onSearchChange]);
 
   const totalItems = serverPagination?.totalItems ?? filtered.length;
   const totalPages = serverPagination
@@ -390,7 +411,8 @@ export function DataTable<T>({
                     key={f.key}
                     ariaLabel={f.label}
                     // value={activeFilters[f.key] ?? 'all'}
-                    value={f.value ?? 'all'}
+                    // value={f.value ?? 'all'}
+                    value={activeFilters[f.key] ?? f.value ?? 'all'}
                     onChange={(val) => handleFilterChange(f.key, val)}
                     options={[
                       { label: `All ${f.label}`, value: 'all' },
@@ -465,7 +487,12 @@ export function DataTable<T>({
                               ) : (
                                 <Dropdown
                                   ariaLabel={`Filter ${columnFilter.label}`}
-                                  value={columnFilter.value ?? 'all'}
+                                  // value={columnFilter.value ?? 'all'}
+                                  value={
+  activeFilters[columnFilter.key] ??
+  columnFilter.value ??
+  'all'
+}
                                   onChange={(value) =>
                                     handleFilterChange(columnFilter.key, value)
                                   }
