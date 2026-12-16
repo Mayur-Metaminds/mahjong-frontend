@@ -1,17 +1,17 @@
-import { useState } from 'react';
-import { Badge, Button, Dropdown, FormField, Input, Modal } from '@/components';
-import type { FoodOrder, FoodPaymentMethod } from '@/utils/data/food/foodData';
+import { Badge, Button, Modal } from '@/components';
+import { PaymentSettlement } from '@/components/payments/PaymentSettlement';
+import { PaymentTimeline } from '@/components/payments/PaymentTimeline';
+import type { FoodOrder } from '@/utils/data/food/foodData';
+import type { FoodPaymentInput } from '../api/foodApi';
 
 interface SettleOrderPaymentModalProps {
   order: FoodOrder | null;
   onClose: () => void;
   busy: boolean;
   canSettle: boolean;
-  onConfirm: (payload: {
-    orderId: string;
-    paymentMethod: FoodPaymentMethod;
-    paymentRef?: string;
-  }) => Promise<boolean>;
+  onConfirm: (
+    payload: FoodPaymentInput & { orderId: string },
+  ) => Promise<boolean>;
 }
 
 export function SettleOrderPaymentModal({
@@ -21,12 +21,13 @@ export function SettleOrderPaymentModal({
   busy,
   canSettle,
 }: SettleOrderPaymentModalProps) {
-  const [paymentMethod, setPaymentMethod] = useState<FoodPaymentMethod>('UPI');
-  const [paymentRef, setPaymentRef] = useState('');
-
   if (!order) return null;
 
   const isPaid = order.paymentStatus === 'Paid';
+  const canRecord =
+    canSettle &&
+    (order.paymentStatus === 'To Be Paid' ||
+      order.paymentStatus === 'Partially paid');
 
   return (
     <Modal
@@ -42,8 +43,13 @@ export function SettleOrderPaymentModal({
             <p className="typo-caption">Payment Status</p>
             <p className="mt-0.5 font-semibold text-[var(--text-primary)]">
               ₹{order.totalAmountInr}
-              {order.paymentMethod ? ` • ${order.paymentMethod}` : ''}
-              {order.paymentRef ? ` (${order.paymentRef})` : ''}
+              {isPaid ? ` • ${order.paymentSummary}` : ''}
+              {!isPaid && order.paymentMethod
+                ? ` • ${order.paymentMethod}`
+                : ''}
+              {order.payments.length <= 1 && order.paymentRef
+                ? ` (${order.paymentRef})`
+                : ''}
             </p>
           </div>
           <Badge tone={isPaid ? 'success' : 'warning'}>
@@ -67,70 +73,31 @@ export function SettleOrderPaymentModal({
           ))}
         </div>
 
-        {!isPaid && canSettle ? (
-          <>
-            <FormField label="Payment Method" required>
-              <Dropdown
-                fullWidth
-                value={paymentMethod}
-                onChange={(v) => setPaymentMethod(v as FoodPaymentMethod)}
-                options={[
-                  { label: 'UPI', value: 'UPI' },
-                  { label: 'Cash', value: 'Cash' },
-                  { label: 'Card', value: 'Card' },
-                ]}
-              />
-            </FormField>
-
-            {paymentMethod !== 'Cash' && (
-              <FormField label="UTR / Slip Reference (Optional)">
-                <Input
-                  type="text"
-                  placeholder="e.g. UTR123456"
-                  maxLength={80}
-                  value={paymentRef}
-                  onChange={(e) => setPaymentRef(e.target.value)}
-                />
-              </FormField>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={busy}
-                onClick={onClose}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                disabled={busy}
-                onClick={async () => {
-                  const saved = await onConfirm({
-                    orderId: order.id,
-                    paymentMethod,
-                    paymentRef: paymentRef.trim() || undefined,
-                  });
-                  if (saved) onClose();
-                }}
-              >
-                Mark Paid (₹{order.totalAmountInr})
-              </Button>
-            </div>
-          </>
-        ) : (
-          <div className="flex justify-end pt-2">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={busy}
-              onClick={onClose}
-            >
-              Close
-            </Button>
-          </div>
+        <PaymentTimeline payments={order.payments} />
+        {canRecord && (
+          <PaymentSettlement
+            target="food-orders"
+            id={order.id}
+            remainingAmountMinorUnits={
+              order.remainingAmountMinorUnits ?? order.totalAmountMinorUnits
+            }
+            payments={order.payments}
+            busy={busy}
+            onRecord={async (data) => {
+              if (await onConfirm({ ...data, orderId: order.id })) onClose();
+            }}
+          />
         )}
+        <div className="flex justify-end pt-2">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busy}
+            onClick={onClose}
+          >
+            Close
+          </Button>
+        </div>
       </div>
     </Modal>
   );

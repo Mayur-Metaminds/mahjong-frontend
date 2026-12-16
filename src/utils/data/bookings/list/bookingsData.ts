@@ -1,9 +1,12 @@
+import type { PaymentTransaction } from '@/components/payments/paymentTypes';
+
 export type MahjongFormat = 'American' | 'Singaporean' | 'Hong Kong';
 export type SkillLevel = 'Beginner' | 'Intermediate' | 'Advanced';
 export type BookingFlowType = 'private' | 'open_host' | 'open_join';
 export type PaymentStatus =
   | 'Successful'
   | 'Pending'
+  | 'Partially paid'
   | 'Failed'
   | 'Refund pending'
   | 'Refunded'
@@ -35,6 +38,9 @@ export interface BookingRecord {
   paymentMode?: 'pay_now' | 'pay_later' | 'upi_link';
   paymentMethod?: 'UPI' | 'NetBanking' | 'Card' | 'Cash' | 'Wallet';
   paymentRef?: string;
+  payments?: PaymentTransaction[];
+  paidAmountMinorUnits?: number;
+  remainingAmountMinorUnits?: number;
   status: BookingStatus;
   whatsappInviteUrl?: string;
 }

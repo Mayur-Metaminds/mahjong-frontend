@@ -143,6 +143,7 @@ export default function ManagementBookingsScreen() {
             r.paymentStatus === 'Successful' || r.paymentStatus === 'Refunded'
               ? 'success'
               : r.paymentStatus === 'Pending' ||
+                  r.paymentStatus === 'Partially paid' ||
                   r.paymentStatus === 'Refund pending'
                 ? 'warning'
                 : 'danger'
@@ -704,7 +705,8 @@ export default function ManagementBookingsScreen() {
           rowKey={(r) => r.id}
           stickyHeader
           highlightRow={(r) =>
-            r.status !== 'Cancelled' && r.paymentStatus === 'Pending'
+            r.status !== 'Cancelled' &&
+            ['Pending', 'Partially paid'].includes(r.paymentStatus)
           }
           rowClassName={(r) =>
             r.status === 'Cancelled'
@@ -795,7 +797,8 @@ export default function ManagementBookingsScreen() {
       />
 
       <RecordPaymentModal
-        booking={paymentTarget}
+        key={paymentTarget?.id}
+        booking={records.find(({ id }) => id === paymentTarget?.id) ?? null}
         busy={busy}
         onClose={() => setPaymentTarget(null)}
         onConfirm={(input) => recordPayment({ ...input, skipConfirm: true })}

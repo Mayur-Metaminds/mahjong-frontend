@@ -2,8 +2,15 @@ import { baseApi, type Page } from '@/lib/http/baseApi';
 import type { ApiError } from '@/lib/http/axiosClient';
 import { storeHeaders, type StoreScope } from '@/modules/session/tenantApi';
 
-export type FoodPaymentMethod = 'Cash' | 'UPI' | 'Card';
-export type FoodPaymentStatus = 'paid' | 'to_be_paid';
+import type {
+  PaymentInput,
+  PaymentMethod,
+  PaymentTransaction,
+} from '@/components/payments/paymentTypes';
+
+export type FoodPaymentMethod = PaymentMethod;
+export type FoodPaymentStatus =
+  'paid' | 'to_be_paid' | 'partially_paid' | 'refunded';
 
 export interface FoodCategoryRecord {
   id: string;
@@ -57,26 +64,24 @@ export interface FoodOrderRecord {
   paymentStatus: FoodPaymentStatus;
   paymentMethod: FoodPaymentMethod | null;
   paymentRef: string | null;
+  payments: PaymentTransaction[];
+  paidAmountMinorUnits?: number;
+  remainingAmountMinorUnits?: number;
   paymentProvider: string;
   paidAt: string | null;
   createdAt: string;
 }
 
-export interface FoodOrderInput {
+export interface FoodOrderInput extends PaymentInput {
   tableId?: string;
   customerProfileId?: string;
   customerName?: string;
   customerPhone?: string;
   items: OrderLine[];
-  paymentStatus: FoodPaymentStatus;
-  paymentMethod?: FoodPaymentMethod;
-  paymentRef?: string;
+  paymentStatus: 'paid' | 'to_be_paid';
 }
 
-export interface FoodPaymentInput {
-  paymentMethod: FoodPaymentMethod;
-  paymentRef?: string;
-}
+export type FoodPaymentInput = PaymentInput;
 
 type Scope = { scope: StoreScope };
 type Mutation<T> = Scope & { id?: string; data: Partial<T> };

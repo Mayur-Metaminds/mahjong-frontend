@@ -187,7 +187,7 @@ export function BookingOperations({
                   item.status.some((value) => value === row.status) &&
                   allows(item.action, item.resource) &&
                   (item.id !== 'record-payment' ||
-                    row.paymentStatus === 'pending') &&
+                    ['pending', 'partially_paid'].includes(row.paymentStatus ?? '')) &&
                   (item.id !== 'record-refund' ||
                     row.paymentStatus === 'refund_pending'),
               )

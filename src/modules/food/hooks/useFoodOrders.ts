@@ -47,14 +47,23 @@ export function useFoodOrderPayment(scope: StoreScope, canSettle: boolean) {
   }: FoodPaymentInput & { orderId: string }) => {
     if (!canSettle || recording.isLoading) return false;
     try {
-      await record({
+      const updated = await record({
         scope,
         id: orderId,
         data,
         key: key.for({ scope, orderId, data }),
       }).unwrap();
       key.clear();
-      toast.success(`Order marked Paid (${data.paymentMethod})`);
+      const summary = data.payments?.length
+        ? data.payments
+            .map((p) => `${p.method} ₹${p.amountMinorUnits / 100}`)
+            .join(' + ')
+        : (data.paymentMethod ?? 'Paid');
+      toast.success(
+        updated.paymentStatus === 'paid'
+          ? `Order marked Paid (${summary})`
+          : 'Partial payment recorded',
+      );
       return true;
     } catch (error) {
       toast.error(

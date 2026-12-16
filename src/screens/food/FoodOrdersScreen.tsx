@@ -71,8 +71,10 @@ export default function FoodOrdersScreen() {
       render: (o) => (
         <Badge tone={o.paymentStatus === 'Paid' ? 'success' : 'warning'}>
           {o.paymentStatus === 'Paid'
-            ? `Paid • ${o.paymentMethod ?? 'Cash'}`
-            : 'To Be Paid'}
+            ? `Paid • ${o.paymentSummary}`
+            : o.paymentStatus === 'Partially paid'
+              ? `Partially paid • ₹${(o.paidAmountMinorUnits ?? 0) / 100}`
+              : o.paymentStatus}
         </Badge>
       ),
     },

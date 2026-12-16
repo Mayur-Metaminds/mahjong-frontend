@@ -178,6 +178,7 @@ export default function BookingsScreen() {
             r.paymentStatus === 'Successful' || r.paymentStatus === 'Refunded'
               ? 'success'
               : r.paymentStatus === 'Pending' ||
+                  r.paymentStatus === 'Partially paid' ||
                   r.paymentStatus === 'Refund pending'
                 ? 'warning'
                 : 'danger'
@@ -256,55 +257,57 @@ export default function BookingsScreen() {
       {/* Bigger Table View (Cinema Seat Map) + Table Management */}
       <PageEntrance>
         <SlideUpItem delay={0.5}>
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="typo-h3">Floor Tables ({visibleTables.length})</h2>
-            <p className="typo-caption">
-              Click any table to view/allot seats, or use the edit icon to
-              update table details.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <DateTimeButton
-              mode="date"
-              size="sm"
-              color="primary"
-              value={selectedDate}
-              onChange={setSelectedDate}
-            />
-            {slots.map((slot) => (
-              <button
-                key={slot.id}
-                type="button"
-                onClick={() => setSlot(slot.id)}
-                className={`cursor-pointer rounded-[var(--radius-md)] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                  selectedSlotId === slot.id
-                    ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
-                    : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {slot.start}–{slot.end}
-              </button>
-            ))}
-          </div>
-        </div>
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="typo-h3">
+                  Floor Tables ({visibleTables.length})
+                </h2>
+                <p className="typo-caption">
+                  Click any table to view/allot seats, or use the edit icon to
+                  update table details.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <DateTimeButton
+                  mode="date"
+                  size="sm"
+                  color="primary"
+                  value={selectedDate}
+                  onChange={setSelectedDate}
+                />
+                {slots.map((slot) => (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    onClick={() => setSlot(slot.id)}
+                    className={`cursor-pointer rounded-[var(--radius-md)] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                      selectedSlotId === slot.id
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                        : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {slot.start}–{slot.end}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        <CinemaSeatMap
-          slots={slots}
-          tables={visibleTables}
-          onSelectTable={(id) => {
-            const table = visibleTables.find((t) => t.id === id);
-            if (table) openModalForTable(table, selectedDate, selectedSlotId);
-          }}
-          onEditTable={openEditTable}
-        />
-      </Card>
-      </SlideUpItem>
+            <CinemaSeatMap
+              slots={slots}
+              tables={visibleTables}
+              onSelectTable={(id) => {
+                const table = visibleTables.find((t) => t.id === id);
+                if (table)
+                  openModalForTable(table, selectedDate, selectedSlotId);
+              }}
+              onEditTable={openEditTable}
+            />
+          </Card>
+        </SlideUpItem>
       </PageEntrance>
 
       {/* Unified Tabs + Inline Filter Toolbar */}
-
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs
@@ -394,7 +397,6 @@ export default function BookingsScreen() {
           />
         </div>
       </div>
-      
 
       {activeTab === 'all' && (
         <DataTable
@@ -403,7 +405,8 @@ export default function BookingsScreen() {
           rowKey={(r) => r.id}
           stickyHeader
           highlightRow={(r) =>
-            r.status !== 'Cancelled' && r.paymentStatus === 'Pending'
+            r.status !== 'Cancelled' &&
+            ['Pending', 'Partially paid'].includes(r.paymentStatus)
           }
           rowClassName={(r) =>
             r.status === 'Cancelled'
@@ -515,7 +518,8 @@ export default function BookingsScreen() {
       />
 
       <RecordPaymentModal
-        booking={paymentTarget}
+        key={paymentTarget?.id}
+        booking={records.find(({ id }) => id === paymentTarget?.id) ?? null}
         busy={busy}
         onClose={() => setPaymentTarget(null)}
         onConfirm={(input) => recordPayment({ ...input, skipConfirm: true })}

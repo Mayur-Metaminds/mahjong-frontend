@@ -22,6 +22,12 @@ import {
   PhoneInput,
   isValidTenDigitPhone,
 } from '@/components';
+import {
+  createDefaultPaymentParts,
+  PaymentPartsEditor,
+  validateAndBuildPayments,
+} from '@/components/payments/PaymentPartsEditor';
+import type { PaymentInput } from '@/components/payments/paymentTypes';
 import type { BookingFlowType } from '@/utils/data/bookings/list/bookingsData';
 
 interface BookingFlowModalProps {
@@ -54,7 +60,7 @@ export function BookingFlowModal({
 }: BookingFlowModalProps) {
   const [date, setDate] = useState(initialDate ?? '');
   const [slotId, setSlotId] = useState(initialSlot ?? '');
-  const [flow, setFlow] = useState<BookingFlowType>(initialFlow ?? 'open_join');
+  const [flow, setFlow] = useState<BookingFlowType>(initialFlow ?? 'open_host');
   const [tableId, setTableId] = useState(preferredTable ?? '');
   const [seatCount, setSeatCount] = useState<string>(
     String(initialSeats?.length || 1),
@@ -80,10 +86,9 @@ export function BookingFlowModal({
   const [paymentMode, setPaymentMode] = useState<'pay_now' | 'pay_later'>(
     'pay_now',
   );
-  const [paymentMethod, setPaymentMethod] = useState<
-    'UPI' | 'NetBanking' | 'Card' | 'Cash'
-  >('UPI');
-  const [paymentRef, setPaymentRef] = useState('');
+  const [paymentParts, setPaymentParts] = useState(() =>
+    createDefaultPaymentParts('UPI'),
+  );
 
   // Nested Quick Add Customer popup state
   const [customerPopupOpen, setCustomerPopupOpen] = useState(false);
@@ -314,15 +319,19 @@ export function BookingFlowModal({
   const handleSubmit = async (lockSeats = false) => {
     if (busy) return;
 
-    const payment = {
-      paymentMode,
-      ...(paymentMode === 'pay_now'
-        ? {
-            paymentMethod,
-            ...(paymentRef.trim() ? { paymentRef: paymentRef.trim() } : {}),
-          }
-        : {}),
-    };
+    let paymentData: PaymentInput = {};
+    if (!lockSeats && paymentMode === 'pay_now') {
+      const validated = validateAndBuildPayments(
+        paymentParts,
+        hold?.amountMinorUnits ?? quote.currentData?.amountMinorUnits ?? 0,
+      );
+      if (!validated.ok) {
+        toast.error(validated.error);
+        return;
+      }
+      paymentData = validated.data;
+    }
+    const payment = { paymentMode, ...paymentData };
     if (hold) {
       try {
         await submitBooking({
@@ -619,7 +628,9 @@ export function BookingFlowModal({
                     onChange={handleSelectTable}
                     placeholder={
                       requestedTable?.name ??
-                      'No tables available for this flow'
+                      (flow === 'open_join'
+                        ? 'No open tables to join yet — switch to Host Table'
+                        : 'No tables available for this flow')
                     }
                     options={availableTables.map((t) => {
                       const free = t.seats.filter(
@@ -781,33 +792,18 @@ export function BookingFlowModal({
               </FormField>
 
               {paymentMode === 'pay_now' && (
-                <>
-                  <FormField label="Payment Method">
-                    <Dropdown
-                      fullWidth
-                      value={paymentMethod}
-                      onChange={(v) =>
-                        setPaymentMethod(
-                          v as 'UPI' | 'NetBanking' | 'Card' | 'Cash',
-                        )
-                      }
-                      options={[
-                        { label: 'UPI', value: 'UPI' },
-                        { label: 'NetBanking', value: 'NetBanking' },
-                        { label: 'Card', value: 'Card' },
-                        { label: 'Cash', value: 'Cash' },
-                      ]}
-                    />
-                  </FormField>
-                  <FormField label="UTR / Reference (Optional)">
-                    <Input
-                      type="text"
-                      placeholder="e.g. UTR123456"
-                      value={paymentRef}
-                      onChange={(e) => setPaymentRef(e.target.value)}
-                    />
-                  </FormField>
-                </>
+                <div className="sm:col-span-2">
+                  <PaymentPartsEditor
+                    totalInr={
+                      (hold?.amountMinorUnits ??
+                        quote.currentData?.amountMinorUnits ??
+                        0) / 100
+                    }
+                    parts={paymentParts}
+                    onChange={setPaymentParts}
+                    disabled={busy}
+                  />
+                </div>
               )}
             </div>
           </div>

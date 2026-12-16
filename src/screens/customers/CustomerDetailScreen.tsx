@@ -91,7 +91,13 @@ const foodColumns: DataTableColumn<FoodOrderRecord>[] = [
     header: 'Payment',
     render: (order) => (
       <Badge tone={order.paymentStatus === 'paid' ? 'success' : 'warning'}>
-        {order.paymentStatus === 'paid' ? 'Paid' : 'To be paid'}
+        {order.paymentStatus === 'paid'
+          ? 'Paid'
+          : order.paymentStatus === 'partially_paid'
+            ? `Partially paid · ${formatPrice(order.paidAmountMinorUnits ?? 0)}`
+            : order.paymentStatus === 'refunded'
+              ? 'Refunded'
+              : 'To be paid'}
       </Badge>
     ),
   },
