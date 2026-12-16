@@ -567,7 +567,7 @@ export function DataTable<T>({
                           return (
                             <td
                               key={col.key}
-                              className={`${cellPad} text-[var(--text-primary)] ${alignClasses[col.align ?? 'center']} ${stickyCellCls} ${col.className ?? ''}`}
+                              className={`${cellPad} text-[var(--text-primary)] ${alignClasses[col.align ?? 'left']} ${stickyCellCls} ${col.className ?? ''}`}
                             >
                               {content}
                             </td>
