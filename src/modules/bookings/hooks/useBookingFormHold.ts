@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from 'react-redux';
 import toast from 'react-hot-toast';
 import { useAppDispatch } from '@/app/hooks';
@@ -21,122 +21,155 @@ export interface BookingFormHold {
 export function useBookingFormHold(confirming: boolean) {
   const store = useStore<RootState>();
   const dispatch = useAppDispatch();
-  const current = useRef<BookingFormHold | null>(null);
-  const [hold, setHold] = useState<BookingFormHold | null>(null);
-  const [release, releasing] = bookingsApi.useManageFormHoldMutation();
+  const current = useRef<BookingFormHold[]>([]);
+  const leaving = useRef(false);
+  const expirations = useRef(new Map<string, number>());
+  const [holds, setHolds] = useState<BookingFormHold[]>([]);
+  const [isReleasing, setIsReleasing] = useState(false);
 
-  function start(next: BookingFormHold) {
-    current.current = next;
-    setHold(next);
-  }
-
-  function clear() {
-    current.current = null;
-    setHold(null);
-  }
-
-  useEffect(() => {
-    const releaseOnLeave = () => {
-      const pending = current.current;
+  const releaseOnLeave = useCallback(
+    (hold: BookingFormHold) => {
       const session = store.getState().session;
-      if (
-        !pending ||
-        !session.tokens ||
-        session.sessionId !== pending.scope.sessionId
-      )
-        return;
+      if (!session.tokens || session.sessionId !== hold.scope.sessionId) return;
       void fetch(
-        axiosClient.getUri({
-          url: `/store/bookings/${pending.id}/release-hold`,
-        }),
+        axiosClient.getUri({ url: `/store/bookings/${hold.id}/release-hold` }),
         {
           method: 'POST',
           keepalive: true,
           headers: {
-            ...storeHeaders(pending.scope),
+            ...storeHeaders(hold.scope),
             Authorization: `Bearer ${session.tokens.accessToken}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ token: pending.token }),
+          body: JSON.stringify({ token: hold.token }),
         },
       ).catch(() => undefined);
-    };
+    },
+    [store],
+  );
+
+  function start(next: BookingFormHold) {
+    if (leaving.current) {
+      releaseOnLeave(next);
+      return;
+    }
+    expirations.current.set(next.id, Date.parse(next.expiresAt));
+    current.current = [...current.current, next];
+    setHolds(current.current);
+  }
+
+  function clear(id?: string) {
+    if (id) expirations.current.delete(id);
+    else expirations.current.clear();
+    current.current = id
+      ? current.current.filter((entry) => entry.id !== id)
+      : [];
+    setHolds(current.current);
+  }
+
+  useEffect(() => {
+    leaving.current = false;
     const handlePageHide = () => {
-      releaseOnLeave();
+      current.current.forEach(releaseOnLeave);
       clear();
     };
     window.addEventListener('pagehide', handlePageHide);
     return () => {
+      leaving.current = true;
       window.removeEventListener('pagehide', handlePageHide);
-      releaseOnLeave();
+      current.current.forEach(releaseOnLeave);
     };
-  }, [store]);
+  }, [releaseOnLeave]);
 
   useEffect(() => {
-    if (!hold || confirming || releasing.isLoading) return;
-    let pending = false;
+    if (!holds.length || confirming || isReleasing) return;
     let stopped = false;
-    let expiresAt = Date.parse(hold.expiresAt);
-    const timer = window.setInterval(() => {
-      if (pending || current.current !== hold) return;
-      pending = true;
-      void dispatch(
-        bookingsApi.endpoints.manageFormHold.initiate(
-          {
-            id: hold.id,
-            scope: hold.scope,
-            token: hold.token,
-            operation: 'renew',
-          },
-          { track: false },
-        ),
-      )
-        .unwrap()
-        .then((result) => {
-          if (result) expiresAt = Date.parse(result.holdExpiresAt);
-        })
-        .catch((error: ApiError) => {
-          if (stopped || current.current !== hold) return;
-          if (
-            [403, 404, 409].includes(error.statusCode) ||
-            Date.now() >= expiresAt
-          ) {
-            clear();
-            toast.error(
-              'Your seat lock ended. Refresh availability and lock the seats again.',
-            );
-          }
-        })
-        .finally(() => {
-          pending = false;
-        });
-    }, 8_000);
+    const timers = holds.map((hold) => {
+      let pending = false;
+      return window.setInterval(() => {
+        if (pending || !current.current.includes(hold)) return;
+        pending = true;
+        void dispatch(
+          bookingsApi.endpoints.manageFormHold.initiate(
+            {
+              id: hold.id,
+              scope: hold.scope,
+              token: hold.token,
+              operation: 'renew',
+            },
+            { track: false },
+          ),
+        )
+          .unwrap()
+          .then((result) => {
+            if (result && current.current.includes(hold))
+              expirations.current.set(
+                hold.id,
+                Date.parse(result.holdExpiresAt),
+              );
+          })
+          .catch((error: ApiError) => {
+            if (stopped || !current.current.includes(hold)) return;
+            if (
+              [403, 404, 409].includes(error.statusCode) ||
+              Date.now() >=
+                (expirations.current.get(hold.id) ?? Date.parse(hold.expiresAt))
+            ) {
+              clear(hold.id);
+              toast.error(`The seat lock for ${hold.tableName} ended.`);
+            }
+          })
+          .finally(() => {
+            pending = false;
+          });
+      }, 8_000);
+    });
     return () => {
       stopped = true;
-      window.clearInterval(timer);
+      timers.forEach((timer) => window.clearInterval(timer));
     };
-  }, [hold, confirming, releasing.isLoading, dispatch]);
+  }, [holds, confirming, isReleasing, dispatch]);
 
   async function releaseSeats() {
-    const pending = current.current;
-    if (!pending) return true;
+    if (!current.current.length) return true;
+    setIsReleasing(true);
     try {
-      await release({
-        id: pending.id,
-        scope: pending.scope,
-        token: pending.token,
-        operation: 'release',
-      }).unwrap();
-      if (current.current === pending) clear();
-      return true;
-    } catch (error) {
-      toast.error(
-        (error as ApiError).message ||
-          'Could not release the seats. The lock expires automatically.',
+      const settled = await Promise.allSettled(
+        current.current.map(async (hold) => {
+          await dispatch(
+            bookingsApi.endpoints.manageFormHold.initiate(
+              {
+                id: hold.id,
+                scope: hold.scope,
+                token: hold.token,
+                operation: 'release',
+              },
+              { track: false },
+            ),
+          ).unwrap();
+          clear(hold.id);
+        }),
       );
-      return false;
+      const failure = settled.find(({ status }) => status === 'rejected');
+      if (failure?.status === 'rejected') {
+        toast.error(
+          (failure.reason as ApiError).message ||
+            'Could not release the seats. The locks expire automatically.',
+        );
+        return false;
+      }
+      return true;
+    } finally {
+      setIsReleasing(false);
     }
   }
 
-  return { hold, start, clear, releaseSeats, isReleasing: releasing.isLoading };
+  return {
+    hold: holds[0] ?? null,
+    holds,
+    start,
+    clear,
+    releaseSeats,
+    isReleasing,
+  };
 }

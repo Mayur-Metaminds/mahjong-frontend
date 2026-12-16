@@ -37,7 +37,28 @@ export interface TableSlotBooking {
   paymentStatus: 'paid' | 'not_paid' | null;
 }
 
+export interface BookingGroup {
+  id: string;
+  bookedSeatCount: number;
+  amountMinorUnits: string;
+  paidAmountMinorUnits: string;
+  bookings: {
+    id: string;
+    ref: string | null;
+    tableId: string;
+    bookingFlow: Booking['bookingFlow'];
+    bookedSeatCount: number;
+    reservedSeatCount: number;
+    paidAmountMinorUnits: number;
+    paymentStatus: Booking['paymentStatus'];
+    status: Booking['status'];
+    payments?: PaymentTransaction[];
+  }[];
+}
+
 export interface Booking {
+  group?: BookingGroup;
+  bookedSeatCount: number;
   bookingFlow: 'private' | 'host' | 'join' | null;
   gameFormatId: string | null;
   skillLevelId: string | null;
@@ -60,7 +81,7 @@ export interface Booking {
     'held' | 'confirmed' | 'checked-in' | 'completed' | 'cancelled' | 'no-show';
   paymentStatus: string | null;
   payments?: PaymentTransaction[];
-  paidAmountMinorUnits?: number;
+  paidAmountMinorUnits: number;
   remainingAmountMinorUnits?: number;
   amountMinorUnits: number | null;
 }
@@ -79,7 +100,29 @@ export type Option = {
   name: string;
   isActive?: boolean;
   isPrivateLounge?: boolean;
+  seatsPerTable?: number;
 };
+
+type BookingQuote = { amountMinorUnits: number };
+type QuoteTable = {
+  tableId: string;
+  bookingMode: 'private' | 'host' | 'join';
+  seatCount?: number;
+};
+type QuoteScope = StoreScope & { date: string; slotId: string };
+
+const quoteRequest = ({
+  date,
+  slotId,
+  tableId,
+  bookingMode,
+  seatCount,
+  ...scope
+}: QuoteScope & QuoteTable) => ({
+  url: '/store/pricing/quote',
+  headers: storeHeaders(scope),
+  params: { date, slotId, tableId, bookingMode, seatCount },
+});
 
 const bookingTags = (scope: StoreScope) => [
   { type: 'Bookings' as const, id: scope.storeId },
@@ -224,9 +267,11 @@ export const bookingsApi = baseApi.injectEndpoints({
         toDate?: string;
         slotId?: string;
         customerProfileId?: string;
+        view?: 'group' | 'table';
       }
     >({
       query: ({
+        view,
         page,
         limit,
         formatId,
@@ -248,6 +293,7 @@ export const bookingsApi = baseApi.injectEndpoints({
           toDate,
           slotId,
           customerProfileId,
+          view,
         },
       }),
       providesTags: (_, __, scope) => [{ type: 'Bookings', id: scope.storeId }],
@@ -259,21 +305,26 @@ export const bookingsApi = baseApi.injectEndpoints({
       }),
       providesTags: (_, __, scope) => bookingTags(scope),
     }),
-    quote: build.query<
-      { amountMinorUnits: number },
-      StoreScope & {
-        date: string;
-        slotId: string;
-        tableId: string;
-        bookingMode: 'private' | 'host' | 'join';
-        seatCount?: number;
-      }
+    groupQuote: build.query<
+      BookingQuote[],
+      QuoteScope & { tables: QuoteTable[] }
     >({
-      query: ({ date, slotId, tableId, bookingMode, seatCount, ...scope }) => ({
-        url: '/store/pricing/quote',
-        headers: storeHeaders(scope),
-        params: { date, slotId, tableId, bookingMode, seatCount },
-      }),
+      async queryFn({ tables, ...scope }, _api, _extra, baseQuery) {
+        const amounts = await Promise.all(
+          tables.map((table) =>
+            baseQuery(quoteRequest({ ...scope, ...table })),
+          ),
+        );
+        const failure = amounts.find((result) => result.error);
+        if (failure?.error) return { error: failure.error };
+        return { data: amounts.map(({ data }) => data as BookingQuote) };
+      },
+      providesTags: (_, __, scope) => [
+        { type: 'Tables', id: scope.organizationId },
+      ],
+    }),
+    quote: build.query<BookingQuote, QuoteScope & QuoteTable>({
+      query: quoteRequest,
       providesTags: (_, __, scope) => [
         { type: 'Tables', id: scope.organizationId },
       ],

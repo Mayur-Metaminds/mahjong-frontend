@@ -1,3 +1,4 @@
+import { Users } from 'lucide-react';
 import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
 import { useStorePath } from '@/modules/session/storePath';
 import { TableBookingDetailsModal } from '@/modules/bookings/components/TableBookingDetailsModal';
@@ -40,6 +41,7 @@ export default function BookingsScreen() {
     null,
   );
   const [foodOrderOpen, setFoodOrderOpen] = useState(false);
+  const [groupBookingOpen, setGroupBookingOpen] = useState(false);
   const foodEnabled = useStoreFeatures().enabled('food_pos_enabled');
   const workspace = useTablesMap(chosenDate);
   const selectedDate = workspace.date;
@@ -105,6 +107,7 @@ export default function BookingsScreen() {
     busy,
     joinWaitlist,
   } = useBookings({
+    view: activeTab === 'open' ? 'table' : undefined,
     fromDate:
       datePreset === 'custom' ? rangeFromDate : workspace.date || undefined,
     toDate:
@@ -120,7 +123,7 @@ export default function BookingsScreen() {
 
   const filteredBookingRecords = records;
 
-  const columns: DataTableColumn<BookingRecord>[] = [
+  const columns: DataTableColumn<(typeof records)[number]>[] = [
     {
       key: 'ref',
       header: 'Ref',
@@ -133,16 +136,13 @@ export default function BookingsScreen() {
       header: 'Player / Host',
       sortValue: (r) => r.hostName,
       render: (r) => {
-        const count =
-          r.seatNumbers && r.seatNumbers.length > 0
-            ? r.seatNumbers.length
-            : r.seatsBooked;
+        const count = r.seatsBooked;
         const seatLabel = `${count} ${count === 1 ? 'Seat' : 'Seats'}`;
         return (
           <div>
             <p className="font-medium">{r.hostName}</p>
             <p className="typo-caption">
-              {r.flow === 'private' ? 'Private Table' : 'Open Table'} •{' '}
+              {r.group ? 'Group Booking' : r.flow === 'private' ? 'Private Table' : 'Open Table'} •{' '}
               {r.tableName} • {seatLabel}
             </p>
           </div>
@@ -168,8 +168,8 @@ export default function BookingsScreen() {
       key: 'seats',
       header: 'Seats',
       render: (r) => (
-        <Badge tone={r.seatsBooked >= r.maxSeats ? 'primary' : 'success'}>
-          {r.seatsBooked} / {r.maxSeats}
+        <Badge tone="success">
+          {r.seatsBooked}
         </Badge>
       ),
     },
@@ -188,7 +188,7 @@ export default function BookingsScreen() {
                 : 'danger'
           }
         >
-          ₹{r.amountInr} • {r.paymentStatus}
+          {r.paymentAmountLabel} • {r.paymentStatus}
         </Badge>
       ),
     },
@@ -255,6 +255,10 @@ export default function BookingsScreen() {
             <Button size="sm" onClick={openModal}>
               <Plus className="h-3.5 w-3.5" />
               New Booking
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => setGroupBookingOpen(true)}>
+              <Users className="h-4 w-4" aria-hidden="true" />
+              Multi-Table / Group Booking
             </Button>
           </div>
         }
@@ -505,7 +509,12 @@ export default function BookingsScreen() {
         />
       )}
 
-      {modalOpen && (
+      {groupBookingOpen && (
+        <BookingFlowModal multiTable open onClose={() => setGroupBookingOpen(false)}
+          initialDate={workspace.date} initialSlot={workspace.selectedSlotId} />
+      )}
+
+      {modalOpen && !groupBookingOpen && (
         <BookingFlowModal
           open
           onClose={closeModal}

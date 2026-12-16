@@ -24,8 +24,14 @@ export default function BookingDetailScreen() {
     'Refund issued at parlor counter',
   );
 
-  const raw = vm.rawBookings.find((b) => b.id === bookingId);
-  const record = vm.records.find((r) => r.id === bookingId);
+  const record = vm.records.find(
+    (r) =>
+      r.id === bookingId ||
+      r.group?.bookings.some((entry) => entry.id === bookingId),
+  );
+  const raw = vm.rawBookings.find(
+    (b) => b.id === (record?.id ?? bookingId),
+  );
 
   if (vm.isLoading) {
     return <PageSkeleton />;
@@ -188,55 +194,120 @@ export default function BookingDetailScreen() {
             <div>
               <dt className="typo-caption">Seats Booked</dt>
               <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                {record.seatsBooked} seat(s) (
-                {raw.seatPositions.map((w) => w.toUpperCase()).join(', ')})
+                {record.group
+                  ? `${record.seatsBooked} seat(s) across ${record.group.bookings.length} tables`
+                  : `${record.seatsBooked} seat(s) (${raw.seatPositions.map((w) => w.toUpperCase()).join(', ')})`}
               </dd>
             </div>
           </dl>
+          {record.group && (
+            <div className="space-y-1.5 border-t border-[var(--border-default)] pt-3 text-xs">
+              <p className="typo-caption">Tables in this Group Booking</p>
+              <div className="space-y-1">
+                {record.group.bookings.map((entry) => {
+                  const tableLabel =
+                    vm.tables.find((t) => t.id === entry.tableId)?.name ??
+                    entry.tableId;
+                  return (
+                    <div
+                      key={entry.id}
+                      className="flex items-center justify-between rounded-[var(--radius-sm)] bg-[var(--bg-muted)]/40 px-2.5 py-1.5"
+                    >
+                      <span className="font-medium text-[var(--text-primary)]">
+                        {tableLabel}
+                      </span>
+                      <span className="typo-caption">
+                        {entry.bookedSeatCount} seat(s) • ₹
+                        {entry.paidAmountMinorUnits / 100} paid
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </Card>
       </div>
 
       {/* Payment & Refund Section */}
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CreditCard className="h-4 w-4 text-[var(--icon-accent)]" />
-            <h3 className="typo-h3">Payment &amp; Refund Status</h3>
-          </div>
-          <Badge tone={paymentTone}>{record.paymentStatus}</Badge>
-        </div>
+      {(() => {
+        const allPayments = record.payments ?? raw.payments ?? [];
+        const successfulMethods = [
+          ...new Set(
+            allPayments
+              .filter((p) => p.direction !== 'refund' && p.method)
+              .map((p) => p.method),
+          ),
+        ];
+        const methodSummary =
+          successfulMethods.length > 0
+            ? successfulMethods.join(' + ')
+            : (raw.paymentMethod ?? '—');
+        const refs = [
+          ...new Set(
+            allPayments
+              .map((p) => p.paymentRef || p.providerLinkId)
+              .filter(Boolean),
+          ),
+        ];
+        const refSummary =
+          refs.length > 0 ? refs.join(', ') : (raw.paymentRef ?? '—');
+        const paidInr =
+          (record.paidAmountMinorUnits ?? raw.paidAmountMinorUnits ?? 0) / 100;
+        const remainingMinor =
+          record.remainingAmountMinorUnits ??
+          raw.remainingAmountMinorUnits ??
+          raw.amountMinorUnits ??
+          0;
 
-        <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-          <div>
-            <p className="typo-caption">Total Amount</p>
-            <p className="mt-0.5 text-sm font-semibold text-[var(--text-primary)]">
-              ₹{record.amountInr}
-            </p>
-          </div>
-          <div>
-            <p className="typo-caption">Payment Method</p>
-            <p className="mt-0.5 font-medium text-[var(--text-primary)]">
-              {raw.paymentMethod ?? '—'}
-            </p>
-          </div>
-          <div>
-            <p className="typo-caption">UTR / Reference</p>
-            <p className="mt-0.5 typo-mono text-[var(--text-primary)]">
-              {raw.paymentRef ?? '—'}
-            </p>
-          </div>
-        </div>
+        return (
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-[var(--icon-accent)]" />
+                <h3 className="typo-h3">Payment &amp; Refund Status</h3>
+              </div>
+              <Badge tone={paymentTone}>{record.paymentStatus}</Badge>
+            </div>
 
-        <PaymentTimeline payments={raw.payments} />
-        {(raw.status === 'confirmed' || raw.status === 'checked-in') &&
-          isPendingPayment && (
-            <PaymentSettlement
+            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-4">
+              <div>
+                <p className="typo-caption">Total Amount</p>
+                <p className="mt-0.5 text-sm font-semibold text-[var(--text-primary)]">
+                  ₹{record.amountInr}
+                </p>
+              </div>
+              <div>
+                <p className="typo-caption">Paid / Remaining</p>
+                <p className="mt-0.5 font-medium text-[var(--text-primary)]">
+                  ₹{paidInr}
+                  {remainingMinor > 0
+                    ? ` • ₹${remainingMinor / 100} due`
+                    : ' • Settled'}
+                </p>
+              </div>
+              <div>
+                <p className="typo-caption">Payment Methods</p>
+                <p className="mt-0.5 font-medium text-[var(--text-primary)]">
+                  {methodSummary}
+                </p>
+              </div>
+              <div>
+                <p className="typo-caption">UTR / References</p>
+                <p className="mt-0.5 typo-mono break-all text-[var(--text-primary)]">
+                  {refSummary}
+                </p>
+              </div>
+            </div>
+
+            <PaymentTimeline payments={allPayments} />
+            {(raw.status === 'confirmed' || raw.status === 'checked-in') &&
+              isPendingPayment && (
+                <PaymentSettlement
               target="bookings"
               id={raw.id}
-              remainingAmountMinorUnits={
-                raw.remainingAmountMinorUnits ?? raw.amountMinorUnits ?? 0
-              }
-              payments={raw.payments}
+              remainingAmountMinorUnits={remainingMinor}
+              payments={allPayments}
               busy={vm.busy}
               onRecord={(data) =>
                 vm.recordPayment({
@@ -276,7 +347,9 @@ export default function BookingDetailScreen() {
             </div>
           </div>
         )}
-      </Card>
+          </Card>
+        );
+      })()}
 
       {/* Cancel Booking */}
       {!isCancelled && !isCompleted && (

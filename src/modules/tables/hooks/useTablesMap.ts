@@ -289,6 +289,7 @@ export function useTablesMap(
     openBooking,
     canReadBooking: access.allows('read', 'Booking', 'store'),
     canCreateBooking: access.allows('create', 'Booking', 'store'),
+    canRecordPayment: access.allows('recordPayment', 'Payment', 'store'),
     canManageFormHold:
       access.allows('update', 'Booking', 'store') &&
       access.allows('cancel', 'Booking', 'store'),

@@ -211,7 +211,7 @@ function CustomerHistoryTabs({
   const foodOrdersPage = historyPage(params.get('foodPage'));
   const history = { ...scope, customerProfileId: customer.id, limit: pageSize };
   const bookings = bookingsApi.useBookingsQuery(
-    { ...history, page: bookingsPage },
+    { ...history, page: bookingsPage, view: 'table' },
     { skip: tab !== 'bookings' || !canReadBookings },
   );
   const foodOrders = foodApi.useFoodOrdersQuery(
