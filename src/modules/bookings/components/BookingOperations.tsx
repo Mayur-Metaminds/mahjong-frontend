@@ -114,6 +114,7 @@ export function BookingOperations({
   const key = useSubmissionKey();
   const query = bookingsApi.useBookingsQuery({
     ...scope,
+    view: 'table',
     page,
     fromDate: date || undefined,
     toDate: date || undefined,

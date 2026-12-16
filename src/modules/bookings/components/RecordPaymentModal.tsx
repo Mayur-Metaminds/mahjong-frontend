@@ -56,6 +56,27 @@ export function RecordPaymentModal({
         </div>
 
         <PaymentTimeline payments={booking.payments} />
+        {booking.group && (
+          <div className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] p-3 text-xs">
+            <p className="typo-caption">Tables in Group ({booking.group.bookings.length})</p>
+            <div className="space-y-1">
+              {booking.group.bookings.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-center justify-between text-[var(--text-primary)]"
+                >
+                  <span>
+                    {entry.ref ?? entry.id.slice(0, 8)} • {entry.bookedSeatCount}{' '}
+                    seat(s)
+                  </span>
+                  <span className="typo-mono font-medium">
+                    ₹{entry.paidAmountMinorUnits / 100}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {canRecord && (
           <PaymentSettlement
             target="bookings"

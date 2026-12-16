@@ -1,3 +1,4 @@
+import type { BookingGroup } from '@/modules/bookings/api/bookingsApi';
 import type { PaymentTransaction } from '@/components/payments/paymentTypes';
 
 export type MahjongFormat = 'American' | 'Singaporean' | 'Hong Kong';
@@ -22,6 +23,9 @@ export type BookingStatus =
   | 'No-show';
 
 export interface BookingRecord {
+  group?: Omit<BookingGroup, 'bookings'> & {
+    bookings: (BookingGroup['bookings'][number] & { tableName: string })[];
+  };
   id: string;
   ref: string;
   flow: BookingFlowType;

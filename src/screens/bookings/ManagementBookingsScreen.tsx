@@ -1,3 +1,4 @@
+import { Users } from 'lucide-react';
 import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
 import { useStorePath } from '@/modules/session/storePath';
 import { shouldShowTableBookings } from '@/utils/data/tables/inventory/tablesInventory';
@@ -34,7 +35,11 @@ export default function ManagementBookingsScreen() {
   const [paymentTarget, setPaymentTarget] = useState<BookingRecord | null>(
     null,
   );
+  const [activeTab, setActiveTab] = useState<
+    'tables' | 'all' | 'open' | 'waitlist'
+  >('tables');
   const [foodOrderOpen, setFoodOrderOpen] = useState(false);
+  const [groupBookingOpen, setGroupBookingOpen] = useState(false);
   const foodEnabled = useStoreFeatures().enabled('food_pos_enabled');
   const {
     records,
@@ -59,7 +64,7 @@ export default function ManagementBookingsScreen() {
     recordPayment,
     busy,
     joinWaitlist,
-  } = useBookings();
+  } = useBookings({ view: activeTab === 'open' ? 'table' : undefined });
 
   const [chosenFloorDate, setFloorDate] = useState<string>();
   const [floorSlotChoice, setFloorSlotId] = useState('');
@@ -81,11 +86,8 @@ export default function ManagementBookingsScreen() {
   const [openCloseFilter, setOpenCloseFilter] = useState<
     'All' | 'Free' | 'Open' | 'Private'
   >('All');
-  const [activeTab, setActiveTab] = useState<
-    'tables' | 'all' | 'open' | 'waitlist'
-  >('tables');
 
-  const columns: DataTableColumn<BookingRecord>[] = [
+  const columns: DataTableColumn<(typeof records)[number]>[] = [
     {
       key: 'ref',
       header: 'Ref',
@@ -98,16 +100,13 @@ export default function ManagementBookingsScreen() {
       header: 'Player / Host',
       sortValue: (r) => r.hostName,
       render: (r) => {
-        const count =
-          r.seatNumbers && r.seatNumbers.length > 0
-            ? r.seatNumbers.length
-            : r.seatsBooked;
+        const count = r.seatsBooked;
         const seatLabel = `${count} ${count === 1 ? 'Seat' : 'Seats'}`;
         return (
           <div>
             <p className="font-medium">{r.hostName}</p>
             <p className="typo-caption">
-              {r.flow === 'private' ? 'Private Table' : 'Open Table'} •{' '}
+              {r.group ? 'Group Booking' : r.flow === 'private' ? 'Private Table' : 'Open Table'} •{' '}
               {r.tableName} • {seatLabel}
             </p>
           </div>
@@ -133,8 +132,8 @@ export default function ManagementBookingsScreen() {
       key: 'seats',
       header: 'Seats',
       render: (r) => (
-        <Badge tone={r.seatsBooked >= r.maxSeats ? 'primary' : 'success'}>
-          {r.seatsBooked} / {r.maxSeats}
+        <Badge tone="success">
+          {r.seatsBooked}
         </Badge>
       ),
     },
@@ -153,7 +152,7 @@ export default function ManagementBookingsScreen() {
                 : 'danger'
           }
         >
-          ₹{r.amountInr} • {r.paymentStatus}
+          {r.paymentAmountLabel} • {r.paymentStatus}
         </Badge>
       ),
     },
@@ -192,7 +191,7 @@ export default function ManagementBookingsScreen() {
     },
   ];
 
-  const tableFilters: DataTableFilter<BookingRecord>[] = [
+  const tableFilters: DataTableFilter<(typeof records)[number]>[] = [
     {
       key: 'format',
       label: 'Formats',
@@ -223,6 +222,10 @@ export default function ManagementBookingsScreen() {
             <Button onClick={openModal}>
               <Plus className="h-4 w-4" />
               New Booking
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => setGroupBookingOpen(true)}>
+              <Users className="h-4 w-4" aria-hidden="true" />
+              Multi-Table / Group Booking
             </Button>
           </div>
         }
@@ -821,7 +824,12 @@ export default function ManagementBookingsScreen() {
         />
       )}
 
-      {modalOpen && (
+      {groupBookingOpen && (
+        <BookingFlowModal multiTable open onClose={() => setGroupBookingOpen(false)}
+          initialDate={workspace.date} initialSlot={workspace.selectedSlotId} />
+      )}
+
+      {modalOpen && !groupBookingOpen && (
         <BookingFlowModal
           open
           onClose={closeModal}
