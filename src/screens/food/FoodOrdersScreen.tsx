@@ -174,6 +174,7 @@ export default function FoodOrdersScreen() {
           {
             key: 'payment',
             label: 'Payment',
+            value: vm.paymentFilterValue,
             options: [
               { label: 'Paid', value: 'paid' },
               { label: 'Paid by Card', value: 'card' },
@@ -188,6 +189,7 @@ export default function FoodOrdersScreen() {
           {
             key: 'total',
             label: 'Total',
+            value: vm.totalSortValue,
             options: [
               { label: 'Low to High', value: 'low_to_high' },
               { label: 'High to Low', value: 'high_to_low' },
@@ -206,33 +208,36 @@ export default function FoodOrdersScreen() {
           {
           key: 'table',
           label: 'Table',
+          value: vm.tableFilterValue,
           options: [
             { label: 'Counter / Walk In', value: 'counter' },
             ...vm.tables.map(({ id, name }) => ({ label: name, value: id })),
           ],
-          predicate: (o, value) => {
-            if (!value || value === 'all') return true;
-            const orderTable = (o.tableName ?? '').trim().toLowerCase();
-            if (value === 'counter') {
-              return (
-                orderTable.includes('counter') || orderTable.includes('walk')
-              );
-            }
-            const selected = vm.tables.find((t) => t.id === value);
-            if (!selected) return true;
-            return orderTable === selected.name.trim().toLowerCase();
-          },
+          // predicate: (o, value) => {
+          //   if (!value || value === 'all') return true;
+          //   const orderTable = (o.tableName ?? '').trim().toLowerCase();
+          //   if (value === 'counter') {
+          //     return (
+          //       orderTable.includes('counter') || orderTable.includes('walk')
+          //     );
+          //   }
+          //   const selected = vm.tables.find((t) => t.id === value);
+          //   if (!selected) return true;
+          //   return orderTable === selected.name.trim().toLowerCase();
+          // },
+          predicate:()=>true,
           onChange: vm.setTableFilter,
           showInToolbar: false,
         },
           {
             key: 'createdAtDate',
             label: 'Date',
+            value: vm.createdAtDateValue,
             options: [],
             predicate: () => true,
             onChange: vm.setCreatedAtDate,
-            renderControl: (value, onChange) => (
-              <div className="inline-flex items-center gap-1">
+            renderControl: (value: string, onChange: (value: string) => void) => (
+                <div className="inline-flex items-center gap-1">
                 <DateTimeButton
                   mode="date"
                   size="sm"

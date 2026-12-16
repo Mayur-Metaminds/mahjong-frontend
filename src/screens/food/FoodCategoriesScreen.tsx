@@ -5,12 +5,37 @@ import {
   DataTable,
   PageHeader,
   type DataTableColumn,
+  type DataTableFilter,
 } from '@/components';
 import { CategoryModal, useFoodCategories } from '@/modules/food';
 import type { FoodCategoryRecord } from '@/utils/data/food/foodData';
 
 export default function FoodCategoriesScreen() {
   const vm = useFoodCategories();
+  const filters: DataTableFilter<FoodCategoryRecord>[] = [
+  {
+    key: 'status',
+    label: 'Menu Visibility',
+    value:
+      vm.activeOnly === undefined
+        ? 'all'
+        : vm.activeOnly
+          ? 'active'
+          : 'hidden',
+    options: [
+      { label: 'All', value: 'all' },
+      { label: 'Active', value: 'active' },
+      { label: 'Hidden', value: 'hidden' },
+    ],
+    predicate: () => true,
+    showInToolbar: false,
+    onChange: (value:string) => {
+      vm.setActiveOnly(
+        value === 'all' ? undefined : value === 'active',
+      );
+    },
+  },
+];
 
   const columns: DataTableColumn<FoodCategoryRecord>[] = [
     {
@@ -30,10 +55,11 @@ export default function FoodCategoriesScreen() {
       ),
     },
     {
-      key: 'items',
-      header: 'Menu Items',
-      render: (c) => <Badge tone="neutral">{c.menuItemCount} item(s)</Badge>,
-    },
+  key: 'items',
+  header: 'Menu Items',
+  sortValue: (c) => c.menuItemCount,
+  render: (c) => <Badge tone="neutral">{c.menuItemCount} item(s)</Badge>,
+},
     {
       key: 'sortOrder',
       header: 'Order',
@@ -106,6 +132,7 @@ export default function FoodCategoriesScreen() {
       <DataTable
         columns={columns}
         data={vm.categories}
+        filters={filters}
         emptyTitle={
           vm.loading
             ? 'Loading categories…'
