@@ -9,7 +9,27 @@ import { useFoodScope } from './useFoodScope';
 
 export function useFoodCategories() {
   const { scope, ready, allows } = useFoodScope();
-  const query = foodApi.useFoodCategoriesQuery(scope, { skip: !ready });
+  const [activeOnly, setActiveOnly] = useState<boolean | undefined>(undefined);
+  // const query = foodApi.useFoodCategoriesQuery(scope, { skip: !ready });
+  //filter
+
+const [name, setName] = useState<string | undefined>();
+const [menuItemCountSort, setMenuItemCountSort] = useState<
+  'asc' | 'desc' | undefined
+>();
+const [sortOrderSort, setSortOrderSort] = useState<
+  'asc' | 'desc' | undefined
+>();
+const query = foodApi.useFoodCategoriesQuery(
+  {
+    ...scope,
+    activeOnly,
+    name,
+    menuItemCountSort,
+    sortOrderSort,
+  },
+  { skip: !ready },
+);
   const categories = query.currentData ?? [];
   const [save, saving] = foodApi.useSaveFoodCategoryMutation();
   const [remove, deleting] = foodApi.useDeleteFoodCategoryMutation();
@@ -17,6 +37,8 @@ export function useFoodCategories() {
   const [editingCategory, setEditingCategory] =
     useState<FoodCategoryRecord | null>(null);
   const busy = saving.isLoading || deleting.isLoading;
+
+
 
   const closeModal = () => {
     setModalOpen(false);
@@ -79,12 +101,22 @@ export function useFoodCategories() {
 
   return {
     categories,
+    activeOnly,
+    setActiveOnly,
     modalOpen,
     editingCategory,
     busy,
     closeModal,
     saveCategory,
     removeCategory,
+    //filter
+   // Filters
+name,
+setName,
+menuItemCountSort,
+setMenuItemCountSort,
+sortOrderSort,
+setSortOrderSort,
     toggleActive,
     loading: query.isFetching && !query.currentData,
     failed: query.isError,

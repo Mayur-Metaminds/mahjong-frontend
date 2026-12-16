@@ -1,4 +1,4 @@
-import { Edit2, Plus, Trash2, UtensilsCrossed } from 'lucide-react';
+import { Edit2, Plus, Trash2, UtensilsCrossed, Download } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -49,8 +49,8 @@ export default function FoodMenuScreen() {
       key: 'amount',
       header: 'Amount',
       sortValue: (i) => i.amountInr,
-      render: (i) => (
-        <span className="typo-mono font-semibold">₹{i.amountInr}</span>
+      render: (item) => (
+        <span className="typo-mono font-semibold">₹{item.amountInr}</span>
       ),
     },
     {
@@ -101,7 +101,7 @@ export default function FoodMenuScreen() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      {/* <PageHeader
         title="Food & Beverage Menu"
         subtitle="Create, edit, and manage menu items, descriptions, categories, and pricing."
         actions={
@@ -114,9 +114,36 @@ export default function FoodMenuScreen() {
             Add Item
           </Button>
         }
-      />
+      /> */}
+      <PageHeader
+  title="Food & Beverage Menu"
+  subtitle="Create, edit, and manage menu items, descriptions, categories, and pricing."
+  actions={
+    <>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={vm.loading || vm.busy}
+        onClick={vm.exportMenuCsv}
+      >
+        <Download className="h-3.5 w-3.5" />
+        Export CSV
+      </Button>
 
-      <Tabs
+      <Button
+        size="sm"
+        disabled={!vm.canCreate || vm.busy}
+        onClick={vm.openCreate}
+      >
+        <Plus className="h-3.5 w-3.5" />
+        Add Item
+      </Button>
+    </>
+  }
+/>
+
+
+      {/* <Tabs
         value={vm.categoryFilter}
         onChange={vm.setCategoryFilter}
         options={[
@@ -127,11 +154,47 @@ export default function FoodMenuScreen() {
             badge: vm.menuItems.filter((i) => i.categoryId === c.id).length,
           })),
         ]}
-      />
+      /> */}
 
       <DataTable
         columns={columns}
         data={vm.visibleItems}
+        filters={[
+    {
+      key: 'category',
+      label: 'Category',
+      value: vm.categoryFilter,
+      onChange: vm.setCategoryFilter,
+      options: vm.categories.map((category) => ({
+        label: category.name,
+        value: category.id,
+      })),
+      showInToolbar: false,
+    },
+    {
+      key: 'amount',
+      label: 'Amount',
+      value: vm.amountSort,
+      onChange: (value) =>
+        vm.setAmountSort(value as 'asc' | 'desc' | 'all'),
+      options: [
+        { label: 'Low to High', value: 'asc' },
+        { label: 'High to Low', value: 'desc' },
+      ],
+      showInToolbar: false,
+    },
+    {
+      key: 'status',
+      label: 'Availability',
+      value: vm.availabilityFilter,
+      onChange: vm.setAvailabilityFilter,
+      options: [
+        { label: 'Available', value: 'available' },
+        { label: 'Unavailable', value: 'unavailable' },
+      ],
+      showInToolbar: false,
+    },
+  ]}
         emptyTitle={
           vm.loading
             ? 'Loading menu…'

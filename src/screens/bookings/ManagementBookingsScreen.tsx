@@ -7,7 +7,7 @@ import { TableActions } from '@/modules/tables/components/TableActions';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Copy, Edit2, Plus, UserPlus, UtensilsCrossed } from 'lucide-react';
+import { Copy, Edit2, Plus, UserPlus, UtensilsCrossed, Check } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -235,7 +235,35 @@ export default function ManagementBookingsScreen() {
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
+            <div className="flex flex-row gap-5">
             <h2 className="typo-h3">Quick Floor View (All 10 Tables)</h2>
+             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+    <div className="flex items-center gap-1.5">
+      <span className="h-3 w-3 rounded-sm bg-[var(--color-success)]" />
+      <span>Available</span>
+    </div>
+
+    <div className="flex items-center gap-1.5">
+      <span className="h-3 w-3 rounded-sm bg-[var(--color-danger-bg)]" />
+      <span>Booked</span>
+    </div>
+
+    {/* <div className="flex items-center gap-1.5">
+      <span className="h-3 w-3 rounded-sm bg-[var(--color-warning)]" />
+      <span>Held</span>
+    </div>
+
+    <div className="flex items-center gap-1.5">
+      <span className="h-3 w-3 rounded-sm bg-[var(--text-muted)]" />
+      <span>Blocked</span>
+    </div> */}
+
+    <div className="flex items-center gap-1.5">
+      <Check size={13} className="text-[var(--color-success)]" />
+      <span>Payment Successful</span>
+    </div>
+  </div>
+  </div>
             <p className="typo-caption">
               Filter by date and 3-hour slot — click any table to allot or
               block.
@@ -293,13 +321,59 @@ export default function ManagementBookingsScreen() {
                 : status === 'held'
                   ? 'border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--color-warning)]'
                   : status === 'booked'
-                    ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                    ? 'border-[var(--color-primary)] bg-[var(--color-danger-bg)] text-[var(--color-primary)]'
                     : 'border-[var(--border-strong)] bg-[var(--bg-muted)] text-[var(--text-muted)]';
 
             const north = seatByWind('North');
             const south = seatByWind('South');
             const west = seatByWind('West');
             const east = seatByWind('East');
+
+            const renderSeat = (
+  seat: (typeof table.seats)[number] | undefined,
+  direction: 'North' | 'South' | 'West' | 'East',
+) => {
+  const hasPlayer = seat?.status === 'booked' && seat.playerName;
+
+  const positionClass = {
+    North: 'top-0 left-1/2 -translate-x-1/2',
+    South: 'bottom-0 left-1/2 -translate-x-1/2',
+    West: 'left-0 top-1/2 -translate-y-1/2',
+    East: 'right-0 top-1/2 -translate-y-1/2',
+  }[direction];
+
+  return (
+    <div
+      title={
+        hasPlayer
+          ? `${seat.playerName} • ${seat.playerSkill ?? table.skillLevel ?? 'Skill not specified'}`
+          : `${direction}: ${seat?.status ?? 'Unknown'}`
+      }
+      className={`absolute ${positionClass} z-10 flex h-8 w-12 flex-col items-center justify-center overflow-hidden rounded-[4px] border text-center ${chairClass(seat?.status)}`}
+    >
+      {hasPlayer ? (
+        <>
+          <span className="w-full truncate px-0.5 text-[8px] font-bold leading-tight">
+            {seat.playerName}
+          </span>
+          <span className="w-full truncate px-0.5 text-[8px] leading-tight">
+            {seat.playerSkill ?? table.skillLevel ?? '—'}
+          </span>
+        </>
+      ) : (
+        <span className="text-[9px] font-bold">
+          {direction[0]}
+        </span>
+      )}
+
+        {seat?.paymentSuccessful && (
+    <span className="absolute right-0.5 top-1 text-[var(--color-success)]">
+      <Check size={10} strokeWidth={3} />
+    </span>
+  )}
+    </div>
+  );
+};
 
             return (
               <button
@@ -340,34 +414,46 @@ export default function ManagementBookingsScreen() {
                 </p>
 
                 {/* Top-down 4-seat floor-plan visual (symmetrical 96x96 geometry) */}
-                <div className="relative mx-auto mt-2 flex h-24 w-24 items-center justify-center">
+                <div className="relative mx-auto mt-2 flex h-34 w-34 items-center justify-center">
                   {/* Top / North Chair */}
                   <div
                     title={`North: ${north?.playerName ?? north?.status ?? ''}`}
-                    className={`absolute top-0.5 left-1/2 flex h-4 w-7 -translate-x-1/2 items-center justify-center rounded-t-[4px] rounded-b-[2px] border text-[9px] font-bold ${chairClass(north?.status)}`}
+                      className="absolute top-2 "
+
+                    // className={`absolute top-0.5 left-1/2 flex h-4 w-7 -translate-x-1/2 items-center justify-center rounded-t-[4px] rounded-b-[2px] border text-[9px] font-bold ${chairClass(north?.status)}`}
                   >
-                    N
+                    {/* N */}
+                    {renderSeat(north, 'North')}
                   </div>
                   {/* Bottom / South Chair */}
                   <div
                     title={`South: ${south?.playerName ?? south?.status ?? ''}`}
-                    className={`absolute bottom-0.5 left-1/2 flex h-4 w-7 -translate-x-1/2 items-center justify-center rounded-b-[4px] rounded-t-[2px] border text-[9px] font-bold ${chairClass(south?.status)}`}
+                    className="absolute bottom-2"
+                    // className={`absolute bottom-0.5 left-1/2 flex h-4 w-7 -translate-x-1/2 items-center justify-center rounded-b-[4px] rounded-t-[2px] border text-[9px] font-bold ${chairClass(south?.status)}`}
                   >
-                    S
+                    {/* S */}
+                    {renderSeat(south, 'South')}
+
                   </div>
                   {/* Left / West Chair */}
                   <div
                     title={`West: ${west?.playerName ?? west?.status ?? ''}`}
-                    className={`absolute left-0.5 top-1/2 flex h-7 w-4 -translate-y-1/2 items-center justify-center rounded-l-[4px] rounded-r-[2px] border text-[9px] font-bold ${chairClass(west?.status)}`}
+                      className="absolute -left-2 top-1/2 -translate-y-1/2"
+
+                    // className={`absolute left-0.5 top-1/2 flex h-7 w-4 -translate-y-1/2 items-center justify-center rounded-l-[4px] rounded-r-[2px] border text-[9px] font-bold ${chairClass(west?.status)}`}
                   >
-                    W
+                    {/* W */}
+                    {renderSeat(west, 'West')}
+
                   </div>
                   {/* Right / East Chair */}
                   <div
                     title={`East: ${east?.playerName ?? east?.status ?? ''}`}
-                    className={`absolute right-0.5 top-1/2 flex h-7 w-4 -translate-y-1/2 items-center justify-center rounded-r-[4px] rounded-l-[2px] border text-[9px] font-bold ${chairClass(east?.status)}`}
+  className="absolute -right-2 top-1/2 -translate-y-1/2"
+                    // className={`absolute right-0.5 top-1/2 flex h-7 w-4 -translate-y-1/2 items-center justify-center rounded-r-[4px] rounded-l-[2px] border text-[9px] font-bold ${chairClass(east?.status)}`}
                   >
-                    E
+                    {/* E */}
+                    {renderSeat(east, 'East')}
                   </div>
 
                   {/* Center Table Shape (Rounded Square for Normal, Diamond for VIP) */}
@@ -583,7 +669,7 @@ export default function ManagementBookingsScreen() {
                               : seat.status === 'held'
                                 ? 'bg-[var(--color-warning)]'
                                 : seat.status === 'booked'
-                                  ? 'bg-[var(--color-primary)]'
+                                  ? 'bg-[var(--color-danger-bg)]'
                                   : 'bg-[var(--text-muted)]'
                           }`}
                         />
@@ -694,16 +780,31 @@ export default function ManagementBookingsScreen() {
             },
           ];
 
+
           return (
-            <DataTable
-              columns={tableRowColumns}
-              data={prioritizedTables}
-              rowKey={(t) => `${t.id}:${t.slotId}`}
-              stickyHeader
-              pageSize={10}
-              searchPlaceholder="Search table name or format..."
-              searchKeys={['name', 'areaName', 'format']}
-            />
+
+              <DataTable
+    columns={tableRowColumns}
+    data={prioritizedTables}
+    rowKey={(t) => `${t.id}:${t.slotId}`}
+    stickyHeader
+    pageSize={10}
+    searchPlaceholder="Search table name or format..."
+    searchKeys={['name', 'areaName', 'format']}
+    toolbarRight={
+      <div className="flex flex-wrap items-center gap-4 text-xs">
+        <div className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-sm bg-[var(--color-success)]" />
+          <span className="text-[var(--text-secondary)]">Available</span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-sm bg-[var(--color-danger-bg)]" />
+          <span className="text-[var(--text-secondary)]">Booked</span>
+        </div>
+      </div>
+    }
+  />
           );
         })()}
 

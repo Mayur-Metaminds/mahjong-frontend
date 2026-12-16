@@ -227,6 +227,26 @@ export function useFoodOrders() {
         page: 1,
         createdAtDate: next || 'all',
       })),
+    paymentFilterValue:
+      paymentMethod === 'all'
+        ? paymentStatus === 'all'
+          ? 'all'
+          : paymentStatus === 'to_be_paid'
+            ? 'to_be_paid'
+            : 'paid'
+        : paymentMethod === 'Card'
+          ? 'card'
+          : paymentMethod === 'UPI'
+            ? 'upi'
+            : 'cash',
+    tableFilterValue: tableFilter,
+    totalSortValue:
+      totalSort === 'none'
+        ? 'all'
+        : totalSort === 'asc'
+          ? 'low_to_high'
+          : 'high_to_low',
+    createdAtDateValue: createdAtDate,
     tables: tablesQuery.currentData ?? [],
     ...payment,
     exporting,

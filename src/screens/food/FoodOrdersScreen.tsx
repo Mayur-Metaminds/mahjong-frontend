@@ -75,15 +75,42 @@ export default function FoodOrdersScreen() {
       header: 'Payment',
       sortValue: (o) => o.paymentStatus,
       className: 'w-[16%]',
-      render: (o) => (
-        <Badge tone={o.paymentStatus === 'Paid' ? 'success' : 'warning'}>
-          {o.paymentStatus === 'Paid'
-            ? `Paid • ${o.paymentSummary}`
+      // render: (o) => (
+      //   <Badge tone={o.paymentStatus === 'Paid' ? 'success' : 'warning'}>
+      //     {o.paymentStatus === 'Paid'
+      //       ? `Paid • ${o.paymentSummary}`
+      //       : o.paymentStatus === 'Partially paid'
+      //         ? `Partially paid • ₹${(o.paidAmountMinorUnits ?? 0) / 100}`
+      //         : o.paymentStatus}
+      //   </Badge>
+      // ),
+       render: (o) => (
+    <div className="flex flex-col items-start gap-1">
+      <Badge
+        tone={
+          o.paymentStatus === 'Paid'
+            ? 'success'
             : o.paymentStatus === 'Partially paid'
-              ? `Partially paid • ₹${(o.paidAmountMinorUnits ?? 0) / 100}`
-              : o.paymentStatus}
-        </Badge>
-      ),
+              ? 'warning'
+              : 'warning'
+        }
+      >
+        {o.paymentStatus}
+      </Badge>
+
+      {o.paymentStatus === 'Paid' && o.paymentSummary && (
+        <span className="text-[11px] leading-4 text-[var(--text-secondary)]">
+          {o.paymentSummary}
+        </span>
+      )}
+
+      {o.paymentStatus === 'Partially paid' && (
+        <span className="text-[11px] leading-4 text-[var(--text-secondary)]">
+          ₹{(o.paidAmountMinorUnits ?? 0) / 100} received
+        </span>
+      )}
+    </div>
+  ),
     },
     {
       key: 'createdAtDate',
@@ -174,6 +201,7 @@ export default function FoodOrdersScreen() {
           {
             key: 'payment',
             label: 'Payment',
+            value: vm.paymentFilterValue,
             options: [
               { label: 'Paid', value: 'paid' },
               { label: 'Paid by Card', value: 'card' },
@@ -188,6 +216,7 @@ export default function FoodOrdersScreen() {
           {
             key: 'total',
             label: 'Total',
+            value: vm.totalSortValue,
             options: [
               { label: 'Low to High', value: 'low_to_high' },
               { label: 'High to Low', value: 'high_to_low' },
@@ -206,33 +235,36 @@ export default function FoodOrdersScreen() {
           {
           key: 'table',
           label: 'Table',
+          value: vm.tableFilterValue,
           options: [
             { label: 'Counter / Walk In', value: 'counter' },
             ...vm.tables.map(({ id, name }) => ({ label: name, value: id })),
           ],
-          predicate: (o, value) => {
-            if (!value || value === 'all') return true;
-            const orderTable = (o.tableName ?? '').trim().toLowerCase();
-            if (value === 'counter') {
-              return (
-                orderTable.includes('counter') || orderTable.includes('walk')
-              );
-            }
-            const selected = vm.tables.find((t) => t.id === value);
-            if (!selected) return true;
-            return orderTable === selected.name.trim().toLowerCase();
-          },
+          // predicate: (o, value) => {
+          //   if (!value || value === 'all') return true;
+          //   const orderTable = (o.tableName ?? '').trim().toLowerCase();
+          //   if (value === 'counter') {
+          //     return (
+          //       orderTable.includes('counter') || orderTable.includes('walk')
+          //     );
+          //   }
+          //   const selected = vm.tables.find((t) => t.id === value);
+          //   if (!selected) return true;
+          //   return orderTable === selected.name.trim().toLowerCase();
+          // },
+          predicate:()=>true,
           onChange: vm.setTableFilter,
           showInToolbar: false,
         },
           {
             key: 'createdAtDate',
             label: 'Date',
+            value: vm.createdAtDateValue,
             options: [],
             predicate: () => true,
             onChange: vm.setCreatedAtDate,
-            renderControl: (value, onChange) => (
-              <div className="inline-flex items-center gap-1">
+            renderControl: (value: string, onChange: (value: string) => void) => (
+                <div className="inline-flex items-center gap-1">
                 <DateTimeButton
                   mode="date"
                   size="sm"

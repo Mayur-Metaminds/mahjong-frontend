@@ -114,34 +114,84 @@ async function fetchAll<T>(
 
 export const foodApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    foodCategories: build.query<
-      FoodCategoryRecord[],
-      StoreScope & { activeOnly?: boolean }
-    >({
-      queryFn: ({ activeOnly, ...scope }, _api, _options, request) =>
-        fetchAll<FoodCategoryRecord>((page) =>
-          request({
-            url: categories,
-            headers: storeHeaders(scope),
-            params: { activeOnly, page, limit: 100 },
-          }),
-        ),
-      providesTags: (_, __, scope) => catalogTag(scope),
-    }),
+
+foodCategories: build.query<
+  FoodCategoryRecord[],
+  StoreScope & {
+    activeOnly?: boolean;
+    name?: string;
+    menuItemCountSort?: 'asc' | 'desc';
+    sortOrderSort?: 'asc' | 'desc';
+  }
+>({
+  queryFn: (
+    { activeOnly, name, menuItemCountSort, sortOrderSort, ...scope },
+    _api,
+    _options,
+    request,
+  ) =>
+    fetchAll<FoodCategoryRecord>((page) =>
+      request({
+        url: categories,
+        headers: storeHeaders(scope),
+        params: {
+          activeOnly,
+          name,
+          menuItemCountSort,
+          sortOrderSort,
+          page,
+          limit: 100,
+        },
+      }),
+    ),
+  providesTags: (_, __, scope) => catalogTag(scope),
+}),
+
+    // foodMenu: build.query<
+    //   FoodMenuItemRecord[],
+    //   StoreScope & { availableOnly?: boolean }
+    // >({
+    //   queryFn: ({ availableOnly, ...scope }, _api, _options, request) =>
+    //     fetchAll<FoodMenuItemRecord>((page) =>
+    //       request({
+    //         url: menu,
+    //         headers: storeHeaders(scope),
+    //         params: { availableOnly, page, limit: 100 },
+    //       }),
+    //     ),
+    //   providesTags: (_, __, scope) => catalogTag(scope),
+    // }),
     foodMenu: build.query<
-      FoodMenuItemRecord[],
-      StoreScope & { availableOnly?: boolean }
-    >({
-      queryFn: ({ availableOnly, ...scope }, _api, _options, request) =>
-        fetchAll<FoodMenuItemRecord>((page) =>
-          request({
-            url: menu,
-            headers: storeHeaders(scope),
-            params: { availableOnly, page, limit: 100 },
-          }),
-        ),
-      providesTags: (_, __, scope) => catalogTag(scope),
-    }),
+  FoodMenuItemRecord[],
+  StoreScope & {
+    availableOnly?: boolean;
+    categoryId?: string;
+    isAvailable?: boolean;
+    amountSort?: 'asc' | 'desc';
+  }
+>({
+  queryFn: (
+    { availableOnly, categoryId, isAvailable, amountSort, ...scope },
+    _api,
+    _options,
+    request,
+  ) =>
+    fetchAll<FoodMenuItemRecord>((page) =>
+      request({
+        url: menu,
+        headers: storeHeaders(scope),
+        params: {
+          availableOnly,
+          categoryId,
+          isAvailable,
+          amountSort,
+          page,
+          limit: 100,
+        },
+      }),
+    ),
+  providesTags: (_, __, scope) => catalogTag(scope),
+}),
     foodOrderTables: build.query<{ id: string; name: string }[], StoreScope>({
       queryFn: (scope, _api, _options, request) =>
         fetchAll<{ id: string; name: string }>((page) =>
