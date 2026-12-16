@@ -25,16 +25,25 @@ export function PaymentTimeline({
               </span>
               <span>{formatPrice(payment.amountMinorUnits)}</span>
             </div>
-            <p className="typo-caption">
+            <p className="typo-caption mt-0.5">
               {[
                 payment.createdAt &&
                   new Date(payment.createdAt).toLocaleString('en-IN'),
                 payment.provider !== 'manual' && payment.provider,
-                payment.paymentRef || payment.providerLinkId,
               ]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
+            {(payment.paymentRef || payment.providerLinkId) && (
+              <p className="typo-caption typo-mono mt-0.5 text-[var(--text-secondary)]">
+                {[
+                  payment.paymentRef && `Ref: ${payment.paymentRef}`,
+                  payment.providerLinkId && `Link: ${payment.providerLinkId}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            )}
           </li>
         ))}
       </ul>
