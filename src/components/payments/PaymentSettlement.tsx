@@ -5,6 +5,7 @@ import { useAppDispatch } from '@/app/hooks';
 import { formatPrice } from '@/lib/formatPrice';
 import { useSubmissionKey } from '@/lib/http/submissionKey';
 import { baseApi } from '@/lib/http/baseApi';
+import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
 import { useTenantAccess } from '@/modules/access/hooks/useTenantAccess';
 import {
   createDefaultPaymentParts,
@@ -36,6 +37,7 @@ export function PaymentSettlement({
   onRecord,
 }: PaymentSettlementProps) {
   const access = useTenantAccess();
+  const canCreateLink = useStoreFeatures().enabled('online_payment_links_enabled');
   const dispatch = useAppDispatch();
   const scope = { ...access.scope, storeId: access.storeId ?? '' };
   const canRecord =
@@ -130,6 +132,7 @@ export function PaymentSettlement({
   if (!canRecord) return null;
 
   const generate = async () => {
+    if (!canCreateLink) return;
     const rupees = linkAmount.trim();
     const amountMinorUnits =
       retry?.amountMinorUnits ??
@@ -209,10 +212,10 @@ export function PaymentSettlement({
           </Button>
         </>
       )}
-      {(available > 0 || pending.length > 0 || selectedUrl || retry) && (
+      {((canCreateLink && (available > 0 || retry)) || pending.length > 0 || selectedUrl) && (
         <details className="space-y-2">
           <summary className="cursor-pointer text-sm">UPI Payment Link</summary>
-          {retry && (
+          {canCreateLink && retry && (
             <Button
               type="button"
               variant="secondary"
@@ -222,7 +225,7 @@ export function PaymentSettlement({
               Retry UPI Link · {formatPrice(retry.amountMinorUnits)}
             </Button>
           )}
-          {available > 0 && !retry && (
+          {canCreateLink && available > 0 && !retry && (
             <div className="flex flex-wrap items-end gap-2">
               <FormField label="Link amount (₹)">
                 <Input

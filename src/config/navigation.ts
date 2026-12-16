@@ -239,22 +239,6 @@ export const SIDEBAR_NAVIGATION: NavSection[] = [
   },
 ];
 
-export const SUPER_ADMIN_NAVIGATION: NavSection[] = [
-  {
-    id: 'platform',
-    title: 'Platform Admin',
-    items: [
-      {
-        id: 'super-admin-orgs',
-        label: 'Organizations',
-        to: '/super-admin/organizations',
-        icon: ShieldCheck,
-        permission: { action: 'create', subject: 'Organization' },
-      },
-    ],
-  },
-];
-
 export type PermissionChecker = (permission?: NavPermission) => boolean;
 
 const defaultAllowAll: PermissionChecker = () => true;

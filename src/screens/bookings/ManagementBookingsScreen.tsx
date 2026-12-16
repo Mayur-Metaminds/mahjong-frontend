@@ -1,3 +1,5 @@
+import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
+import { useStorePath } from '@/modules/session/storePath';
 import { shouldShowTableBookings } from '@/utils/data/tables/inventory/tablesInventory';
 import { TableBookingDetailsModal } from '@/modules/bookings/components/TableBookingDetailsModal';
 import { TableActions } from '@/modules/tables/components/TableActions';
@@ -28,10 +30,12 @@ import type { BookingRecord } from '@/utils/data/bookings/list/bookingsData';
 
 export default function ManagementBookingsScreen() {
   const navigate = useNavigate();
+  const path = useStorePath();
   const [paymentTarget, setPaymentTarget] = useState<BookingRecord | null>(
     null,
   );
   const [foodOrderOpen, setFoodOrderOpen] = useState(false);
+  const foodEnabled = useStoreFeatures().enabled('food_pos_enabled');
   const {
     records,
     formats,
@@ -165,7 +169,7 @@ export default function ManagementBookingsScreen() {
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => navigate(`/bookings/${r.id}`)}
+            onClick={() => navigate(path(`bookings/${r.id}`))}
           >
             <Edit2 className="h-3.5 w-3.5" />
             Edit
@@ -210,10 +214,12 @@ export default function ManagementBookingsScreen() {
         subtitle="Book private tables, host open tables, join existing seats, or manage waitlists."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" onClick={() => setFoodOrderOpen(true)}>
-              <UtensilsCrossed className="h-4 w-4" />
-              Food Order
-            </Button>
+            {foodEnabled && (
+              <Button variant="secondary" onClick={() => setFoodOrderOpen(true)}>
+                <UtensilsCrossed className="h-4 w-4" />
+                Food Order
+              </Button>
+            )}
             <Button onClick={openModal}>
               <Plus className="h-4 w-4" />
               New Booking
@@ -791,10 +797,12 @@ export default function ManagementBookingsScreen() {
         </div>
       )}
 
-      <FoodOrderPosModal
-        open={foodOrderOpen}
-        onClose={() => setFoodOrderOpen(false)}
-      />
+      {foodEnabled && (
+        <FoodOrderPosModal
+          open={foodOrderOpen}
+          onClose={() => setFoodOrderOpen(false)}
+        />
+      )}
 
       <RecordPaymentModal
         key={paymentTarget?.id}

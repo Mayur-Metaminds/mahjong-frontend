@@ -1,3 +1,4 @@
+import { useStorePath } from '@/modules/session/storePath';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -17,6 +18,7 @@ import type { EventStatus, ParlorEvent } from '@/utils/data/events/list/eventsDa
 
 export default function CreateEventScreen() {
   const navigate = useNavigate();
+  const path = useStorePath();
   const { submitCreateEvent } = useEvents();
   const tables = useAppSelector((state) =>
     state.tables.tables.filter((t) => t.slotId === 'slot-2'),
@@ -59,7 +61,7 @@ export default function CreateEventScreen() {
       tableNames:
         selectedTableNames.length > 0 ? selectedTableNames : undefined,
     });
-    navigate('/events');
+    navigate(path('events'));
   };
 
   return (
@@ -209,7 +211,7 @@ export default function CreateEventScreen() {
           <Button
             type="button"
             variant="secondary"
-            onClick={() => navigate('/events')}
+            onClick={() => navigate(path('events'))}
           >
             Cancel
           </Button>

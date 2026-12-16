@@ -9,10 +9,11 @@ declare module "axios" {
 }
 
 const configuredApi = new URL(
-  import.meta.env.VITE_API_URL ?? "http://localhost:3000/api/v1",
+  import.meta.env.VITE_API_URL ?? "http://localhost:3000",
   globalThis.location?.origin,
 );
-if (configuredApi.pathname === "/") configuredApi.pathname = "/api/v1";
+const basePath = configuredApi.pathname.replace(/(\/api(\/v\d+)?)?\/?$/, "");
+configuredApi.pathname = `${basePath}/api`;
 const apiUrl = configuredApi.toString().replace(/\/$/, "");
 
 export interface ApiError {
@@ -28,6 +29,18 @@ export const axiosClient = axios.create({
   headers: {
     "Content-Type": "application/json",
   },
+});
+
+axiosClient.interceptors.request.use((config) => {
+  if (
+    config.url &&
+    !/^https?:\/\//i.test(config.url) &&
+    !/^\/?v\d+\//.test(config.url)
+  ) {
+    const normalized = config.url.startsWith("/") ? config.url : `/${config.url}`;
+    config.url = `/v1${normalized}`;
+  }
+  return config;
 });
 
 type Session = {
@@ -55,6 +68,7 @@ function defaultTenantScope(path: string, audience: string | null) {
     path === "/organizations" ||
     path.startsWith("/organizations/") ||
     path.startsWith("/platform/") ||
+    path.startsWith("/super-admin/") ||
     path === "/auth/me"
   )
     return "none";

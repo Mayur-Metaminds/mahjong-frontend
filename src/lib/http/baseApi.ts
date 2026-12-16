@@ -33,6 +33,11 @@ export const baseApi = createApi({
   tagTypes: [
     "Invitations",
     "Stores",
+    "StoreFeatures",
+    "PlatformOrganizations",
+    "PlatformStore",
+    "PlatformNotifications",
+    "PlatformAudit",
     "Members",
     "Permissions",
     "Roles",

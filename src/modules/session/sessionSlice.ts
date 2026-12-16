@@ -7,6 +7,13 @@ export interface SessionTokens {
   refreshToken: string;
 }
 
+export interface AuthorizedStore {
+  id: string;
+  name: string;
+  slug: string;
+  organizationId: string;
+}
+
 export interface BrowserSession {
   tokens: SessionTokens;
   organizationId: string | null;
@@ -17,6 +24,7 @@ interface SessionState {
   tokens: SessionTokens | null;
   sessionId: string | null;
   platformPermissions: string[];
+  authorizedStores: AuthorizedStore[];
   organizationId: string | null;
   storeId: string | null;
   portalRole: PortalRole;
@@ -28,6 +36,7 @@ const initialState: SessionState = {
   tokens: null,
   sessionId: null,
   platformPermissions: [],
+  authorizedStores: [],
   organizationId: null,
   storeId: null,
   portalRole: "tenant",
@@ -47,6 +56,7 @@ const session = createSlice({
           portalRole?: PortalRole;
           userEmail?: string | null;
           platformPermissions: string[];
+          authorizedStores: AuthorizedStore[];
           organizationId?: string | null;
           storeId?: string | null;
         }
@@ -55,6 +65,7 @@ const session = createSlice({
       ...initialState,
       sessionId: action.payload.sessionId,
       platformPermissions: action.payload.platformPermissions,
+      authorizedStores: action.payload.authorizedStores,
       organizationId: action.payload.organizationId ?? null,
       storeId: action.payload.storeId ?? null,
       tokens: {
@@ -75,46 +86,19 @@ const session = createSlice({
     restoreFailed: (state) => {
       state.restoration = "failed";
     },
-    setPortalRole: (
-      state,
-      action: PayloadAction<{
-        portalRole: PortalRole;
-        userEmail?: string | null;
-      }>,
-    ) => {
-      state.portalRole = action.payload.portalRole;
-      if (action.payload.userEmail !== undefined) {
-        state.userEmail = action.payload.userEmail;
-      }
-    },
     tokensRotated: (state, action: PayloadAction<SessionTokens>) => {
       state.tokens = action.payload;
     },
     signedOut: () => initialState,
-    selectOrganization: (state, action: PayloadAction<string | null>) => {
-      if (state.organizationId === action.payload) return;
-      state.organizationId = action.payload;
-      state.storeId = null;
+    activateStore: (state, { payload }: PayloadAction<AuthorizedStore>) => {
+      state.organizationId = payload.organizationId;
+      state.storeId = payload.id;
     },
-    selectInitialOrganization: (
+    refreshAuthorizedStores: (
       state,
-      action: PayloadAction<{
-        accessToken: string;
-        organizationId: string | null;
-      }>,
+      { payload }: PayloadAction<{ sessionId: string; stores: AuthorizedStore[] }>,
     ) => {
-      if (
-        state.tokens?.accessToken === action.payload.accessToken &&
-        !state.organizationId
-      )
-        state.organizationId = action.payload.organizationId;
-    },
-    selectStore: (
-      state,
-      action: PayloadAction<{ organizationId: string; storeId: string | null }>,
-    ) => {
-      if (state.organizationId === action.payload.organizationId)
-        state.storeId = action.payload.storeId;
+      if (state.sessionId === payload.sessionId) state.authorizedStores = payload.stores;
     },
   },
 });
@@ -123,11 +107,9 @@ export const {
   signedIn,
   restoreStarted,
   restoreFailed,
-  setPortalRole,
   signedOut,
   tokensRotated,
-  selectOrganization,
-  selectInitialOrganization,
-  selectStore,
+  activateStore,
+  refreshAuthorizedStores,
 } = session.actions;
 export const sessionReducer = session.reducer;

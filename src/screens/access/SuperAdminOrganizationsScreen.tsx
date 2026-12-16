@@ -1,68 +1,108 @@
 import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Badge,
   Button,
-  DataTable,
-  FormField,
+  Dropdown,
   Input,
-  Modal,
   PageHeader,
   Tabs,
   type DataTableColumn,
-} from "@/components";
-import { useOrganizations } from "@/modules/access";
-import type { Invitation } from "@/modules/access/api/organizationsApi";
+} from '@/components';
+import { useOrganizations } from '@/modules/access';
+import type { Invitation } from '@/modules/access/api/organizationsApi';
+import { OwnerAccessModal } from '@/modules/platform/OwnerAccessModal';
+import { PlatformDataTable } from '@/modules/platform/PlatformDataTable';
+import {
+  platformApi,
+  type Organization,
+  type OrganizationStatus,
+} from '@/modules/platform/platformApi';
 
 const statusTone = {
-  pending: "warning",
-  accepted: "success",
-  cancelled: "neutral",
-  expired: "danger",
+  pending: 'warning',
+  accepted: 'success',
+  cancelled: 'neutral',
+  expired: 'danger',
 } as const;
+const orgColumns: DataTableColumn<Organization>[] = [
+  {
+    key: 'name',
+    header: 'Organization',
+    render: (row) => (
+      <Link className="font-semibold underline" to={row.id}>
+        {row.name}
+      </Link>
+    ),
+  },
+  {
+    key: 'status',
+    header: 'Status',
+    render: ({ status }) => (
+      <Badge tone={status === 'active' ? 'success' : 'warning'}>
+        {status === 'active' ? 'Active' : 'Suspended'}
+      </Badge>
+    ),
+  },
+];
 
 export default function SuperAdminOrganizationsScreen() {
-  const vm = useOrganizations();
-  const [tab, setTab] = useState('organizations');
-  const columns: DataTableColumn<Invitation>[] = [
-    { key: "name", header: "Organization", render: (row) => row.name },
+  const [params, setParams] = useSearchParams();
+  const tab =
+    params.get('tab') === 'invitations' ? 'invitations' : 'organizations';
+  const vm = useOrganizations(tab === 'invitations');
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [draft, setDraft] = useState('');
+  const status = params.get('status');
+  const organizations = platformApi.usePlatformOrganizationsQuery(
     {
-      key: "ownerEmail",
-      header: "Owner email",
-      render: (row) => row.ownerEmail,
+      page,
+      search: search || undefined,
+      status:
+        status === 'active' || status === 'archived'
+          ? (status as OrganizationStatus)
+          : undefined,
+    },
+    { skip: tab !== 'organizations', refetchOnMountOrArgChange: true },
+  );
+
+  const invitationColumns: DataTableColumn<Invitation>[] = [
+    { key: 'name', header: 'Organization', accessor: 'name' },
+    { key: 'ownerEmail', header: 'Owner email', accessor: 'ownerEmail' },
+    {
+      key: 'status',
+      header: 'Status',
+      render: ({ status }) => <Badge tone={statusTone[status]}>{status}</Badge>,
     },
     {
-      key: "status",
-      header: "Status",
-      render: (row) => (
-        <Badge tone={statusTone[row.status]}>{row.status}</Badge>
-      ),
+      key: 'expiresAt',
+      header: 'Expires',
+      render: ({ expiresAt }) => new Date(expiresAt).toLocaleString(),
     },
     {
-      key: "expiresAt",
-      header: "Expires",
-      render: (row) => new Date(row.expiresAt).toLocaleString(),
-    },
-    {
-      key: "actions",
-      header: "Actions",
+      key: 'actions',
+      header: 'Actions',
       render: (row) => (
         <div className="flex gap-2">
-          {["pending", "expired"].includes(row.status) && (
+          {['pending', 'expired'].includes(row.status) && (
             <Button
+              type="button"
               size="sm"
               variant="secondary"
               disabled={vm.busy}
-              onClick={() => void vm.changeInvitation(row.id, "resend")}
+              onClick={() => void vm.changeInvitation(row.id, 'resend')}
             >
               Resend
             </Button>
           )}
-          {row.status === "pending" && (
+          {row.status === 'pending' && (
             <Button
+              type="button"
               size="sm"
               variant="ghost"
               disabled={vm.busy}
-              onClick={() => void vm.changeInvitation(row.id, "cancel")}
+              onClick={() => void vm.changeInvitation(row.id, 'cancel')}
             >
               Cancel
             </Button>
@@ -71,116 +111,104 @@ export default function SuperAdminOrganizationsScreen() {
       ),
     },
   ];
-  const data = vm.query.currentData;
+
+  function changeFilter(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setPage(1);
+    setParams(next, { replace: true });
+  }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
-        title="Manage Organizations (SuperAdmin)"
+        title="Organizations"
         actions={
-          <div className="flex gap-2">
+          <>
             {vm.canRecover && (
               <Button
+                type="button"
                 variant="secondary"
-                onClick={() => vm.setModal("recover")}
+                onClick={() => vm.setModal('recover')}
               >
                 Recover owner access
               </Button>
             )}
-            <Button onClick={() => vm.setModal("invite")}>Invite owner</Button>
-          </div>
+            {vm.canInvite && (
+              <Button type="button" onClick={() => vm.setModal('invite')}>
+                Invite owner
+              </Button>
+            )}
+          </>
         }
       />
-      <Tabs value={tab} onChange={setTab} options={[
-        { id: 'organizations', label: 'Organizations' },
-        { id: 'invitations', label: 'Owner Invitations' },
-      ]} />
-      {tab === 'organizations' ? (
-        <DataTable
-          columns={columns.filter(({ key }) => key === 'name' || key === 'ownerEmail')}
-          data={(data?.items ?? []).filter(({ status }) => status === 'accepted')}
-          rowKey={(row) => row.id}
-          emptyTitle="No accepted invitations on this page"
-          emptyDescription="Organizations shown here come from accepted owner invitations."
-        />
-      ) : vm.query.isError ? (
-        <div role="alert">
-          <p>Could not load invitations.</p>
-          <Button onClick={() => void vm.query.refetch()}>Retry</Button>
-        </div>
-      ) : vm.query.isLoading ? (
-        <p role="status">Loading invitations…</p>
-      ) : (
-        <DataTable
-          columns={columns}
-          data={data?.items ?? []}
-          rowKey={(row) => row.id}
-          pageSize={20}
-        />
-      )}
-      {data && data.meta.totalPages > 1 && (
-        <div className="flex items-center gap-3">
-          <Button
-            size="sm"
-            disabled={vm.page <= 1 || vm.query.isFetching}
-            onClick={() => vm.setPage(vm.page - 1)}
-          >
-            Previous
-          </Button>
-          <span>
-            Page {vm.page} of {data.meta.totalPages}
-          </span>
-          <Button
-            size="sm"
-            disabled={vm.page >= data.meta.totalPages || vm.query.isFetching}
-            onClick={() => vm.setPage(vm.page + 1)}
-          >
-            Next
-          </Button>
-        </div>
-      )}
-      <Modal
-        open={!!vm.modal}
-        onClose={() => vm.setModal(null)}
-        title={
-          vm.modal === "recover"
-            ? "Recover owner access"
-            : "Invite organization owner"
+      <Tabs
+        value={tab}
+        onChange={(value) =>
+          changeFilter('tab', value === 'invitations' ? value : '')
         }
-      >
-        <form
-          key={vm.modal}
-          className="space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!vm.busy) void vm.submit(new FormData(event.currentTarget));
-          }}
-        >
-          {vm.modal === "invite" ? (
-            <FormField label="Organization name" required>
-              <Input name="name" required maxLength={120} />
-            </FormField>
-          ) : (
-            <FormField label="Verified organization ID" required>
-              <Input name="organizationId" required />
-            </FormField>
-          )}
-          <FormField
-            label={vm.modal === "invite" ? "Owner email" : "Replacement email"}
-            required
+        options={[
+          { id: 'organizations', label: 'Organizations' },
+          { id: 'invitations', label: 'Owner invitations' },
+        ]}
+      />
+      {tab === 'organizations' ? (
+        <>
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setSearch(draft.trim());
+              setPage(1);
+            }}
           >
-            <Input type="email" name="email" required maxLength={254} />
-          </FormField>
-          {vm.modal === "recover" && (
-            <FormField label="Independent verification reference" required>
-              <Input name="reason" required minLength={12} maxLength={500} />
-            </FormField>
-          )}
-          <Button type="submit" disabled={vm.busy}>
-            Send link
-          </Button>
-        </form>
-      </Modal>
+            <Input
+              fullWidth={false}
+              aria-label="Search organizations"
+              placeholder="Search by organization name"
+              value={draft}
+              maxLength={120}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                if (!event.target.value) {
+                  setSearch('');
+                  setPage(1);
+                }
+              }}
+            />
+            <Button type="submit" variant="secondary">
+              Search
+            </Button>
+            <Dropdown
+              ariaLabel="Organization status"
+              options={[
+                { label: 'All statuses', value: '' },
+                { label: 'Active', value: 'active' },
+                { label: 'Suspended', value: 'archived' },
+              ]}
+              value={status ?? ''}
+              onChange={(value) => changeFilter('status', value)}
+            />
+          </form>
+          <PlatformDataTable
+            columns={orgColumns}
+            query={organizations}
+            page={page}
+            setPage={setPage}
+            emptyTitle="No organizations found"
+          />
+        </>
+      ) : (
+        <PlatformDataTable
+          columns={invitationColumns}
+          query={vm.query}
+          page={vm.page}
+          setPage={vm.setPage}
+          emptyTitle="No owner invitations"
+        />
+      )}
+      <OwnerAccessModal vm={vm} />
     </div>
   );
 }
