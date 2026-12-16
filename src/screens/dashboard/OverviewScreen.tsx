@@ -1,3 +1,5 @@
+import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
+import { useStorePath } from '@/modules/session/storePath';
 import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UtensilsCrossed } from 'lucide-react';
@@ -12,7 +14,9 @@ const RevenueOccupancyChart = lazy(
 
 export default function OverviewScreen() {
   const navigate = useNavigate();
+  const path = useStorePath();
   const [foodOrderOpen, setFoodOrderOpen] = useState(false);
+  const foodEnabled = useStoreFeatures().enabled('food_pos_enabled');
 
   return (
     // <div className="space-y-6">
@@ -23,14 +27,16 @@ export default function OverviewScreen() {
         subtitle="Today's parlor occupancy, bookings, revenue, and table status."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => setFoodOrderOpen(true)}
-            >
-              <UtensilsCrossed className="h-4 w-4" />
-              Food Order
-            </Button>
-            <Button onClick={() => navigate('/bookings')}>+ New Booking</Button>
+            {foodEnabled && (
+              <Button
+                variant="secondary"
+                onClick={() => setFoodOrderOpen(true)}
+              >
+                <UtensilsCrossed className="h-4 w-4" />
+                Food Order
+              </Button>
+            )}
+            <Button onClick={() => navigate(path('bookings'))}>+ New Booking</Button>
           </div>
         }
       />
@@ -88,10 +94,12 @@ export default function OverviewScreen() {
       </ErrorBoundary>
       </SlideUpItem>
       </PageEntrance>
-      <FoodOrderPosModal
-        open={foodOrderOpen}
-        onClose={() => setFoodOrderOpen(false)}
-      />
+      {foodEnabled && (
+        <FoodOrderPosModal
+          open={foodOrderOpen}
+          onClose={() => setFoodOrderOpen(false)}
+        />
+      )}
     </div>
   );
 }

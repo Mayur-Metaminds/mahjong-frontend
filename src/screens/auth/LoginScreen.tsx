@@ -2,7 +2,7 @@ import { authenticate } from "@/modules/session/sessionApi";
 import { normalizeApiError } from "@/lib/http/axiosClient";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   Button,
@@ -21,7 +21,6 @@ interface LoginValues {
 }
 
 export default function LoginScreen() {
-  const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const [mode, setMode] = useState<"email" | "mobile">("email");
   const {
@@ -39,14 +38,6 @@ export default function LoginScreen() {
         values.password,
       );
       dispatch(signedIn(session));
-      navigate(
-        session.portalRole === "super_admin"
-          ? "/super-admin/organizations"
-          : "/",
-        {
-          replace: true,
-        },
-      );
     } catch (error) {
       toast.error(normalizeApiError(error).message);
     }

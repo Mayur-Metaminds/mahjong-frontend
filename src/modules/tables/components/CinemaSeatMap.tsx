@@ -64,7 +64,7 @@ export function CinemaSeatMap({
 }: CinemaSeatMapProps) {
   return (
     <PageEntrance>
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {tables.map((table, index) => {
         const freeCount = table.seats.filter((s) => s.status === 'free').length;
         const slot =
@@ -100,21 +100,24 @@ export function CinemaSeatMap({
               onClick={() => onSelectTable(table.id)}
               className="relative z-10 space-y-4"
             >
-              <div className="flex items-start justify-center gap-2">
-                <div>
-                  <div className="flex items-center gap-2 whitespace-nowrap">
-                    <h3 className="typo-h3">{table.name}</h3>
-                    {/* {isVip && <Badge tone="accent">VIP</Badge>} */}
-                    <Badge tone={isVip ? 'neutral' : 'hongKong'}>
-                      {table.format}
-                    </Badge>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="typo-h3 truncate">{table.name}</h3>
+                    {table.format &&
+                      table.format !== '-' &&
+                      table.format !== '—' && (
+                        <Badge tone={isVip ? 'neutral' : 'hongKong'}>
+                          {table.format}
+                        </Badge>
+                      )}
                   </div>
-                  <p className="typo-caption mt-2 flex items-center gap-1.5 whitespace-nowrap">
-                    <span>{table.areaName}</span>
+                  <p className="typo-caption mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="truncate">{table.areaName}</span>
                     {slot && (
                       <>
                         <span>•</span>
-                        <span className="inline-flex items-center gap-1">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
                           <Clock className="h-3 w-3" />
                           {slot.start}–{slot.end}
                         </span>
@@ -123,7 +126,7 @@ export function CinemaSeatMap({
                     {table.bookingRef ? ` • ${table.bookingRef}` : ''}
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
+                <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                   <Badge
                     tone={
                       table.bookingType === 'maintenance'

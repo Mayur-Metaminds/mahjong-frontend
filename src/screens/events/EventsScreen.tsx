@@ -1,3 +1,4 @@
+import { useStorePath } from '@/modules/session/storePath';
 import { Calendar, Plus, Ticket, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, Card, Drawer, PageHeader } from '@/components';
@@ -6,6 +7,7 @@ import { PageEntrance, SlideUpItem } from '@/components/animation/PageEntrance';
 
 export default function EventsScreen() {
   const navigate = useNavigate();
+  const path = useStorePath();
   const {
     events,
     publishedEvents,
@@ -34,7 +36,7 @@ export default function EventsScreen() {
               <Ticket className="h-4 w-4" />
               Book Event
             </Button>
-            <Button size="sm" onClick={() => navigate('/events/create')}>
+            <Button size="sm" onClick={() => navigate(path('events/create'))}>
               <Plus className="h-4 w-4" />
               Create Event
             </Button>

@@ -1,3 +1,4 @@
+import { useStorePath } from '@/modules/session/storePath';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
@@ -102,6 +103,7 @@ export function BookingOperations({
   scope: StoreScope;
   allows: (action: string, resource: string) => boolean;
 }) {
+  const path = useStorePath();
   const [page, setPage] = useState(1);
   const [date, setDate] = useState('');
   const [target, setTarget] = useState<{
@@ -208,7 +210,7 @@ export function BookingOperations({
       <PageHeader
         title="Store bookings"
         actions={
-          <Link className="typo-label underline" to="/tables">
+          <Link className="typo-label underline" to={path('tables')}>
             Open live floor
           </Link>
         }

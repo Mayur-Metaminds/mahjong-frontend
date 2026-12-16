@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Download, UtensilsCrossed, X } from 'lucide-react';
+import { Plus, Download, X } from 'lucide-react';
 import {
   Badge,
   Button,

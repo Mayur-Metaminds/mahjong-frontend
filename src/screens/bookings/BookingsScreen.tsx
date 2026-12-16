@@ -1,3 +1,5 @@
+import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
+import { useStorePath } from '@/modules/session/storePath';
 import { TableBookingDetailsModal } from '@/modules/bookings/components/TableBookingDetailsModal';
 import { TableActions } from '@/modules/tables/components/TableActions';
 import { useState } from 'react';
@@ -32,11 +34,13 @@ import { PageEntrance, SlideUpItem } from '@/components/animation/PageEntrance';
 
 export default function BookingsScreen() {
   const navigate = useNavigate();
+  const path = useStorePath();
   const [chosenDate, setSelectedDate] = useState<string>();
   const [paymentTarget, setPaymentTarget] = useState<BookingRecord | null>(
     null,
   );
   const [foodOrderOpen, setFoodOrderOpen] = useState(false);
+  const foodEnabled = useStoreFeatures().enabled('food_pos_enabled');
   const workspace = useTablesMap(chosenDate);
   const selectedDate = workspace.date;
   const {
@@ -200,7 +204,7 @@ export default function BookingsScreen() {
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => navigate(`/bookings/${r.id}`)}
+            onClick={() => navigate(path(`bookings/${r.id}`))}
           >
             <Edit2 className="h-3.5 w-3.5" />
             Edit
@@ -238,14 +242,16 @@ export default function BookingsScreen() {
               <Plus className="h-3.5 w-3.5" />
               Add Table
             </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setFoodOrderOpen(true)}
-            >
-              <UtensilsCrossed className="h-3.5 w-3.5" />
-              Food Order
-            </Button>
+            {foodEnabled && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setFoodOrderOpen(true)}
+              >
+                <UtensilsCrossed className="h-3.5 w-3.5" />
+                Food Order
+              </Button>
+            )}
             <Button size="sm" onClick={openModal}>
               <Plus className="h-3.5 w-3.5" />
               New Booking
@@ -512,10 +518,12 @@ export default function BookingsScreen() {
         />
       )}
 
-      <FoodOrderPosModal
-        open={foodOrderOpen}
-        onClose={() => setFoodOrderOpen(false)}
-      />
+      {foodEnabled && (
+        <FoodOrderPosModal
+          open={foodOrderOpen}
+          onClose={() => setFoodOrderOpen(false)}
+        />
+      )}
 
       <RecordPaymentModal
         key={paymentTarget?.id}

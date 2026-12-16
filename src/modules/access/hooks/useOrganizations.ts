@@ -3,14 +3,14 @@ import toast from "react-hot-toast";
 import { useAppSelector } from "@/app/hooks";
 import { organizationsApi } from "../api/organizationsApi";
 
-export function useOrganizations() {
+export function useOrganizations(loadInvitations = true) {
   const { sessionId, platformPermissions } = useAppSelector((s) => s.session);
   const canRecover = platformPermissions.includes("recoverOwner:Organization");
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState<"invite" | "recover" | null>(null);
   const query = organizationsApi.useInvitationsQuery(
     { sessionId: sessionId ?? "", page },
-    { skip: !sessionId },
+    { skip: !sessionId || !loadInvitations },
   );
   const [invite, sending] = organizationsApi.useInviteOwnerMutation();
   const [change, changing] = organizationsApi.useChangeInvitationMutation();
@@ -23,6 +23,7 @@ export function useOrganizations() {
     setModal,
     query,
     canRecover,
+    canInvite: platformPermissions.includes('create:Organization'),
     busy: sending.isLoading || changing.isLoading || recovering.isLoading,
     async submit(form: FormData) {
       try {

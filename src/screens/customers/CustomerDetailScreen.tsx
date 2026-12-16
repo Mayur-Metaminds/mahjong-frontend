@@ -1,3 +1,5 @@
+import { useStorePath } from '@/modules/session/storePath';
+import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
@@ -200,9 +202,11 @@ function CustomerHistoryTabs({
   canRecordPayment,
 }: CustomerHistoryTabsProps) {
   const navigate = useNavigate();
+  const path = useStorePath();
   const [params, setParams] = useSearchParams();
   const [selectedOrderId, setSelectedOrderId] = useState<string>();
-  const tab = params.get('tab') === 'food' ? 'food' : 'bookings';
+  const foodEnabled = useStoreFeatures().enabled('food_pos_enabled');
+  const tab = foodEnabled && params.get('tab') === 'food' ? 'food' : 'bookings';
   const bookingsPage = historyPage(params.get('bookingsPage'));
   const foodOrdersPage = historyPage(params.get('foodPage'));
   const history = { ...scope, customerProfileId: customer.id, limit: pageSize };
@@ -212,7 +216,7 @@ function CustomerHistoryTabs({
   );
   const foodOrders = foodApi.useFoodOrdersQuery(
     { ...history, page: foodOrdersPage },
-    { skip: tab !== 'food' || !canReadFoodOrders },
+    { skip: !foodEnabled || tab !== 'food' || !canReadFoodOrders },
   );
   const recordPayment = useFoodOrderPayment(
     scope,
@@ -239,7 +243,7 @@ function CustomerHistoryTabs({
       <Tabs
         options={[
           { id: 'bookings', label: 'Bookings' },
-          { id: 'food', label: 'Food Orders' },
+          ...(foodEnabled ? [{ id: 'food', label: 'Food Orders' }] as const : []),
         ]}
         value={tab}
         onChange={(value) => {
@@ -264,7 +268,7 @@ function CustomerHistoryTabs({
           failed={bookings.isError}
           page={bookingsPage}
           onPageChange={(page) => setHistoryPage('bookingsPage', page)}
-          onView={(booking) => navigate(`/bookings/${booking.id}`)}
+          onView={(booking) => navigate(path(`bookings/${booking.id}`))}
         />
       ) : (
         <CustomerHistory
@@ -300,6 +304,7 @@ function historyPage(value: string | null) {
 
 export default function CustomerDetailScreen() {
   const navigate = useNavigate();
+  const path = useStorePath();
   const { customerId = '' } = useParams<{ customerId: string }>();
   const access = useTenantAccess();
   const scope = { ...access.scope, storeId: access.storeId ?? '' };
@@ -327,7 +332,7 @@ export default function CustomerDetailScreen() {
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => navigate('/customers')}
+            onClick={() => navigate(path('customers'))}
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Customers

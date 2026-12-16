@@ -1,6 +1,7 @@
 import { baseApi } from "@/lib/http/baseApi";
 import { normalizeApiError } from "@/lib/http/axiosClient";
 import { listOrganizations, listStores, type TenantOption } from "./sessionApi";
+import type { AuthorizedStore } from './sessionSlice';
 
 export interface OrganizationScope {
   sessionId: string;
@@ -9,6 +10,17 @@ export interface OrganizationScope {
 export interface StoreScope extends OrganizationScope {
   storeId: string;
 }
+export type StoreFeatureKey =
+  | 'food_pos_enabled' | 'memberships_enabled' | 'notifications_enabled'
+  | 'online_payment_links_enabled' | 'client_web_booking_enabled' | 'split_booking_payments_enabled';
+
+export interface StoreFeature {
+  key: string;
+  label: string;
+  defaultEnabled: boolean;
+  enabled: boolean;
+}
+
 export interface Permission {
   action: string;
   resource: string;
@@ -33,7 +45,7 @@ export const tenantApi = baseApi.injectEndpoints({
         }
       },
     }),
-    stores: build.query<TenantOption[], OrganizationScope>({
+    stores: build.query<AuthorizedStore[], OrganizationScope>({
       async queryFn({ organizationId }, { signal }) {
         try {
           return { data: await listStores(organizationId, signal) };
@@ -60,8 +72,12 @@ export const tenantApi = baseApi.injectEndpoints({
         { type: "Permissions", id: scope.organizationId },
       ],
     }),
+    storeFeatures: build.query<{ flags: StoreFeature[] }, StoreScope>({
+      query: (scope) => ({ url: '/store/feature-flags', headers: storeHeaders(scope), tenantScope: 'store' }),
+      providesTags: (_, __, { storeId }) => [{ type: 'StoreFeatures', id: storeId }],
+    }),
     createStore: build.mutation<
-      TenantOption,
+      AuthorizedStore,
       OrganizationScope & { name: string }
     >({
       query: ({ name, ...scope }) => ({
