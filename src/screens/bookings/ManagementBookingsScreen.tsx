@@ -321,7 +321,7 @@ export default function ManagementBookingsScreen() {
                 : status === 'held'
                   ? 'border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--color-warning)]'
                   : status === 'booked'
-                    ? 'border-[var(--color-primary)] bg-[var(--color-danger-bg)] text-[var(--color-primary)]'
+                    ? 'border-[var(--color-primary)] bg-[var(--color-danger-bg)] text-[#000]'
                     : 'border-[var(--border-strong)] bg-[var(--bg-muted)] text-[var(--text-muted)]';
 
             const north = seatByWind('North');
@@ -342,6 +342,13 @@ export default function ManagementBookingsScreen() {
     East: 'right-0 top-1/2 -translate-y-1/2',
   }[direction];
 
+const checkPositionClass = {
+  North: '-top-3 left-1/2 -translate-x-1/2',
+  South: '-bottom-3 left-1/2 -translate-x-1/2',
+  West: 'top-1/2 -left-3 -translate-y-1/2',
+  East: 'top-1/2 -right-6 -translate-y-1/2',
+}[direction];
+
   return (
     <div
       title={
@@ -349,7 +356,7 @@ export default function ManagementBookingsScreen() {
           ? `${seat.playerName} • ${seat.playerSkill ?? table.skillLevel ?? 'Skill not specified'}`
           : `${direction}: ${seat?.status ?? 'Unknown'}`
       }
-      className={`absolute ${positionClass} z-10 flex h-8 w-12 flex-col items-center justify-center overflow-hidden rounded-[4px] border text-center ${chairClass(seat?.status)}`}
+      className={`absolute ${positionClass} z-10 flex h-8 w-12 flex-col items-center justify-center rounded-[4px] border text-center ${chairClass(seat?.status)}`}
     >
       {hasPlayer ? (
         <>
@@ -367,10 +374,12 @@ export default function ManagementBookingsScreen() {
       )}
 
         {seat?.paymentSuccessful && (
-    <span className="absolute right-0.5 top-1 text-[var(--color-success)]">
-      <Check size={10} strokeWidth={3} />
-    </span>
-  )}
+  <span
+    className={`absolute ${checkPositionClass} z-20 text-[var(--color-success)]`}
+  >
+    <Check size={12} strokeWidth={3} />
+  </span>
+)}
     </div>
   );
 };
