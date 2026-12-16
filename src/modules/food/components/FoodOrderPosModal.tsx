@@ -18,6 +18,7 @@ import {
   PhoneInput,
   isValidTenDigitPhone,
 } from '@/components';
+import { CustomerPhoneAutocomplete } from '@/components/forms/CustomerPhoneAutocomplete';
 import { useSubmissionKey } from '@/lib/http/submissionKey';
 import { customersApi } from '@/modules/customers/api/customersApi';
 import type {
@@ -498,8 +499,11 @@ function FoodOrderForm({
                 <FormField label="Phone (Optional)">
                   <div className="flex min-w-0 items-center gap-2">
                     <div className="min-w-0 flex-1">
-                      <PhoneInput
+                      <CustomerPhoneAutocomplete
+                        scope={scope}
+                        ready={ready}
                         value={customerPhone}
+                        selectedCustomerId={customerProfileId}
                         onChange={(next) => {
                           ++lookupVersion.current;
                           setCustomerProfileId(undefined);
@@ -507,6 +511,12 @@ function FoodOrderForm({
                           if (isValidTenDigitPhone(next)) {
                             void handlePhoneLookup(next);
                           }
+                        }}
+                        onSelectCustomer={(found) => {
+                          ++lookupVersion.current;
+                          setCustomerProfileId(found.id);
+                          setCustomerPhone(found.phone);
+                          setCustomerName(found.displayName);
                         }}
                       />
                     </div>

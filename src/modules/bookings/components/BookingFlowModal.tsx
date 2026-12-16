@@ -22,6 +22,7 @@ import {
   PhoneInput,
   isValidTenDigitPhone,
 } from '@/components';
+import { CustomerPhoneAutocomplete } from '@/components/forms/CustomerPhoneAutocomplete';
 import {
   createDefaultPaymentParts,
   PaymentPartsEditor,
@@ -88,6 +89,9 @@ export function BookingFlowModal({
   );
   const [paymentParts, setPaymentParts] = useState(() =>
     createDefaultPaymentParts('UPI'),
+  );
+  const [mismatchAgreedKey, setMismatchAgreedKey] = useState<string | null>(
+    null,
   );
 
   // Nested Quick Add Customer popup state
@@ -176,6 +180,24 @@ export function BookingFlowModal({
   ) {
     customerDifferences.push('difficulty');
   }
+  const hostedFormatName = hostedSession
+    ? (workspace.formats.find(({ id }) => id === hostedSession.gameFormatId)
+        ?.name ?? 'Unavailable')
+    : null;
+  const hostedLevelName = hostedSession
+    ? (workspace.levels.find(({ id }) => id === hostedSession.skillLevelId)
+        ?.name ?? 'Unavailable')
+    : null;
+  const currentMismatchKey =
+    hostedSession && customer
+      ? `${activeTable?.id ?? ''}:${customer.id}:${hostedSession.gameFormatId}:${hostedSession.skillLevelId}`
+      : null;
+  const agreedToMismatch = Boolean(
+    currentMismatchKey && mismatchAgreedKey === currentMismatchKey,
+  );
+  const needsMismatchConsent = customerDifferences.length > 0 && !agreedToMismatch;
+  const seatedPlayers =
+    (liveTable ?? activeTable)?.seats.filter((s) => s.status !== 'free') ?? [];
   const todayStr = new Intl.DateTimeFormat('en-CA').format(new Date());
   const isToday = !workspace.date || workspace.date === todayStr;
   const currentSlotId =
@@ -371,6 +393,12 @@ export function BookingFlowModal({
       toast.error('Player / Host Name is required');
       return;
     }
+    if (needsMismatchConsent) {
+      toast.error(
+        'Confirm that the customer agreed to play on this format and difficulty',
+      );
+      return;
+    }
     if (isAdvanceBooking && !isValidTenDigitPhone(phone)) {
       toast.error(
         '10-digit phone number is required for future slots or dates',
@@ -520,14 +548,22 @@ export function BookingFlowModal({
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <div className="min-w-0 flex-1">
-                      <PhoneInput
+                      <CustomerPhoneAutocomplete
+                        scope={scope}
+                        ready={ready}
                         value={phone}
+                        selectedCustomerId={customerId}
                         onChange={(next) => {
                           setPhone(next);
                           setCustomer(null);
                           if (isValidTenDigitPhone(next)) {
                             void handlePhoneLookup(next);
                           }
+                        }}
+                        onSelectCustomer={(found) => {
+                          setCustomer(found);
+                          setPhone(found.phone);
+                          setPlayerName(found.displayName);
                         }}
                       />
                     </div>
@@ -651,7 +687,95 @@ export function BookingFlowModal({
               </div>
             </div>
 
-            {/* 2. Game & Seats */}
+            {/* Current Table & Seated Players */}
+            {activeTable && (
+              <div className="space-y-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="typo-label text-[var(--color-primary)]">
+                    Current Table & Seated Players
+                  </p>
+                  <span className="typo-caption">
+                    {activeTable.name} ({activeTable.areaName})
+                  </span>
+                </div>
+
+                <div className="typo-caption grid grid-cols-1 gap-2 rounded-[var(--radius-sm)] bg-[var(--bg-surface)] px-3 py-2 sm:grid-cols-2">
+                  <div>
+                    <span className="text-[var(--text-muted)]">
+                      Table Format & Difficulty:{' '}
+                    </span>
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      {hostedSession
+                        ? `${hostedFormatName} • ${hostedLevelName}`
+                        : 'Open / Not hosted yet'}
+                    </span>
+                  </div>
+                  {customer && (
+                    <div>
+                      <span className="text-[var(--text-muted)]">
+                        Player Preferences:{' '}
+                      </span>
+                      <span className="font-semibold text-[var(--text-primary)]">
+                        {customer.preferredFormatId
+                          ? (workspace.formats.find(
+                              ({ id }) => id === customer.preferredFormatId,
+                            )?.name ?? 'Unavailable')
+                          : 'Not set'}{' '}
+                        •{' '}
+                        {customer.skillLevelId
+                          ? (workspace.levels.find(
+                              ({ id }) => id === customer.skillLevelId,
+                            )?.name ?? 'Unavailable')
+                          : 'Not set'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1.5 text-xs">
+                  <span className="text-[var(--text-muted)]">
+                    Seated Players:
+                  </span>
+                  {seatedPlayers.length > 0 ? (
+                    <div className="space-y-1">
+                      {seatedPlayers.map((seat) => {
+                        const seatWind =
+                          'position' in seat ? seat.position : seat.wind;
+                        const seatSkill =
+                          ('playerSkillLevelName' in seat
+                            ? seat.playerSkillLevelName
+                            : seat.playerSkill) ?? hostedLevelName;
+                        return (
+                          <div
+                            key={'id' in seat ? seat.id : seatWind}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-[var(--text-primary)]"
+                          >
+                            <span className="font-medium">
+                              {seatWind[0]}:{' '}
+                              {seat.playerName ??
+                                (seat.status === 'held'
+                                  ? 'Held'
+                                  : seat.status === 'blocked'
+                                    ? 'Blocked'
+                                    : 'Booked')}
+                            </span>
+                            <span className="typo-caption text-[var(--text-secondary)]">
+                              {hostedFormatName ?? '—'} • {seatSkill ?? '—'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-[var(--text-secondary)]">
+                      No players seated yet
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* 3. Game & Seats */}
             <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-3.5">
               <p className="typo-label text-[var(--color-primary)]">
                 3. Seats, Format & Difficulty
@@ -713,53 +837,16 @@ export function BookingFlowModal({
                   />
                 </FormField>
               </div>
-
-              {hostedSession && (
-                <div className="space-y-2">
-                  <div className="typo-caption space-y-1 rounded-[var(--radius-sm)] bg-[var(--bg-surface)] px-3 py-1.5">
-                    <p>
-                      Hosted table format & difficulty:{' '}
-                      <span className="font-semibold text-[var(--text-primary)]">
-                        {workspace.formats.find(
-                          ({ id }) => id === hostedSession.gameFormatId,
-                        )?.name ?? 'Unavailable'}{' '}
-                        •{' '}
-                        {workspace.levels.find(
-                          ({ id }) => id === hostedSession.skillLevelId,
-                        )?.name ?? 'Unavailable'}
-                      </span>
-                    </p>
-                    {customer && (
-                      <p>
-                        Customer preferences:{' '}
-                        <span className="font-semibold text-[var(--text-primary)]">
-                          {customer.preferredFormatId
-                            ? (workspace.formats.find(
-                                ({ id }) => id === customer.preferredFormatId,
-                              )?.name ?? 'Unavailable')
-                            : 'Not set'}{' '}
-                          •{' '}
-                          {customer.skillLevelId
-                            ? (workspace.levels.find(
-                                ({ id }) => id === customer.skillLevelId,
-                              )?.name ?? 'Unavailable')
-                            : 'Not set'}
-                        </span>
-                      </p>
-                    )}
-                  </div>
-                  {customerDifferences.length > 0 && (
-                    <div className="flex items-start gap-2 rounded-[var(--radius-sm)] border border-[var(--color-warning)]/40 bg-[var(--color-warning-soft)] px-3 py-2 text-xs text-[var(--color-warning)]">
-                      <AlertTriangle
-                        aria-hidden="true"
-                        className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                      />
-                      <span>
-                        Customer preferences differ from the hosted table for{' '}
-                        {customerDifferences.join(' and ')}.
-                      </span>
-                    </div>
-                  )}
+              {customerDifferences.length > 0 && (
+                <div className="flex items-start gap-2 rounded-[var(--radius-sm)] border border-[var(--color-warning)]/40 bg-[var(--color-warning-soft)] px-3 py-2 text-xs text-[var(--color-warning)]">
+                  <AlertTriangle
+                    aria-hidden="true"
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                  />
+                  <span>
+                    Customer preferences differ from the hosted table for{' '}
+                    {customerDifferences.join(' and ')}.
+                  </span>
                 </div>
               )}
             </div>
@@ -807,6 +894,25 @@ export function BookingFlowModal({
               )}
             </div>
           </div>
+
+          {customerDifferences.length > 0 && (
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-warning)]/40 bg-[var(--color-warning-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--text-primary)]">
+              <input
+                type="checkbox"
+                checked={agreedToMismatch}
+                onChange={(e) =>
+                  setMismatchAgreedKey(
+                    e.target.checked ? currentMismatchKey : null,
+                  )
+                }
+                className="h-3.5 w-3.5 rounded border-[var(--border-strong)] accent-[var(--color-primary)]"
+              />
+              <span>
+                Customer agreed to play on {hostedFormatName} ({hostedLevelName})
+                before confirming
+              </span>
+            </label>
+          )}
 
           {/* Summary & Actions */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2.5">
@@ -886,6 +992,7 @@ export function BookingFlowModal({
                 disabled={
                   busy ||
                   !canCreateBooking ||
+                  needsMismatchConsent ||
                   (!hold &&
                     (!canSelectSeats ||
                       !quote.currentData ||
