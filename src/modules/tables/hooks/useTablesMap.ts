@@ -176,13 +176,15 @@ export function useTablesMap(
             ? 'private'
             : undefined)),
     seats: table.seats.map(
-      ({ position, status, playerName, playerSkillLevelName }) => ({
+      ({ position, status, playerName, playerSkillLevelName, paymentStatus }) => ({
         id: `${table.id}:${position}`,
         wind: winds[position],
         seatNumber: positions[position],
         status,
         playerName: playerName ?? undefined,
         playerSkill: playerSkillLevelName ?? undefined,
+        paymentSuccessful: paymentStatus === 'paid',
+
       }),
     ),
   }));

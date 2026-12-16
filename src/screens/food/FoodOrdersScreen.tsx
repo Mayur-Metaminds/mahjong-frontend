@@ -75,15 +75,42 @@ export default function FoodOrdersScreen() {
       header: 'Payment',
       sortValue: (o) => o.paymentStatus,
       className: 'w-[16%]',
-      render: (o) => (
-        <Badge tone={o.paymentStatus === 'Paid' ? 'success' : 'warning'}>
-          {o.paymentStatus === 'Paid'
-            ? `Paid • ${o.paymentSummary}`
+      // render: (o) => (
+      //   <Badge tone={o.paymentStatus === 'Paid' ? 'success' : 'warning'}>
+      //     {o.paymentStatus === 'Paid'
+      //       ? `Paid • ${o.paymentSummary}`
+      //       : o.paymentStatus === 'Partially paid'
+      //         ? `Partially paid • ₹${(o.paidAmountMinorUnits ?? 0) / 100}`
+      //         : o.paymentStatus}
+      //   </Badge>
+      // ),
+       render: (o) => (
+    <div className="flex flex-col items-start gap-1">
+      <Badge
+        tone={
+          o.paymentStatus === 'Paid'
+            ? 'success'
             : o.paymentStatus === 'Partially paid'
-              ? `Partially paid • ₹${(o.paidAmountMinorUnits ?? 0) / 100}`
-              : o.paymentStatus}
-        </Badge>
-      ),
+              ? 'warning'
+              : 'warning'
+        }
+      >
+        {o.paymentStatus}
+      </Badge>
+
+      {o.paymentStatus === 'Paid' && o.paymentSummary && (
+        <span className="text-[11px] leading-4 text-[var(--text-secondary)]">
+          {o.paymentSummary}
+        </span>
+      )}
+
+      {o.paymentStatus === 'Partially paid' && (
+        <span className="text-[11px] leading-4 text-[var(--text-secondary)]">
+          ₹{(o.paidAmountMinorUnits ?? 0) / 100} received
+        </span>
+      )}
+    </div>
+  ),
     },
     {
       key: 'createdAtDate',

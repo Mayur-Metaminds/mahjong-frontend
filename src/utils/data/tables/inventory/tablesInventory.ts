@@ -23,6 +23,7 @@ export interface TableSeat {
   status: SeatStatus;
   playerName?: string;
   playerSkill?: string;
+  paymentSuccessful?:string;
 }
 
 export interface ParlorTable {

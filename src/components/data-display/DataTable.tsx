@@ -453,7 +453,7 @@ export function DataTable<T>({
                     return (
                       <th
                         key={col.key}
-                        className={`${cellPad} text-xs font-semibold tracking-wide whitespace-nowrap text-[var(--text-muted)] uppercase ${alignClasses[col.align ?? 'left']} ${stickyCls} ${col.className ?? ''}`}
+                        className={`${cellPad} text-xs font-semibold tracking-wide whitespace-nowrap text-[var(--text-muted)] uppercase ${alignClasses[col.align ?? 'center']} ${stickyCls} ${col.className ?? ''}`}
                       >
                         {col.sortValue && !columnFilter ? (
                           <button
@@ -567,7 +567,7 @@ export function DataTable<T>({
                           return (
                             <td
                               key={col.key}
-                              className={`${cellPad} text-[var(--text-primary)] ${alignClasses[col.align ?? 'left']} ${stickyCellCls} ${col.className ?? ''}`}
+                              className={`${cellPad} text-[var(--text-primary)] ${alignClasses[col.align ?? 'center']} ${stickyCellCls} ${col.className ?? ''}`}
                             >
                               {content}
                             </td>
