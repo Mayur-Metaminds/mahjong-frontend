@@ -85,7 +85,7 @@ export default function FoodCategoriesScreen() {
         <div className="flex items-start gap-2.5">
           <Tag className="mt-0.5 h-4 w-4 shrink-0 text-[var(--icon-accent)]" />
           <div>
-            <p className="font-medium !text-left">{c.name}</p>
+            <p className="font-medium">{c.name}</p>
             {c.description && (
               <p className="typo-caption max-w-md">{c.description}</p>
             )}
@@ -126,7 +126,7 @@ export default function FoodCategoriesScreen() {
       header: 'Actions',
       sticky: 'right',
       render: (c) => (
-        <div className="flex items-center justify-between mx-2">
+        <div className="flex items-center gap-2">
           <Button
             size="sm"
             variant="secondary"

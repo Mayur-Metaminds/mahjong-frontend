@@ -259,7 +259,9 @@ export default function ManagementBookingsScreen() {
     </div> */}
 
     <div className="flex items-center gap-1.5">
-      <Check size={13} className="text-[var(--color-success)]" />
+      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--color-success)] shadow-sm ring-1 ring-[var(--color-success)]/40">
+        <Check size={9} strokeWidth={3} />
+      </span>
       <span>Payment Successful</span>
     </div>
   </div>
@@ -321,7 +323,7 @@ export default function ManagementBookingsScreen() {
                 : status === 'held'
                   ? 'border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--color-warning)]'
                   : status === 'booked'
-                    ? 'border-[var(--color-primary)] bg-[var(--color-danger-bg)] text-[#000]'
+                    ? 'border-[var(--color-primary)] bg-[var(--color-danger-bg)] text-[var(--color-primary)]'
                     : 'border-[var(--border-strong)] bg-[var(--bg-muted)] text-[var(--text-muted)]';
 
             const north = seatByWind('North');
@@ -341,13 +343,6 @@ export default function ManagementBookingsScreen() {
     West: 'left-0 top-1/2 -translate-y-1/2',
     East: 'right-0 top-1/2 -translate-y-1/2',
   }[direction];
-
-const checkPositionClass = {
-  North: '-top-3 left-1/2 -translate-x-1/2',
-  South: '-bottom-3 left-1/2 -translate-x-1/2',
-  West: 'top-1/2 -left-3 -translate-y-1/2',
-  East: 'top-1/2 -right-6 -translate-y-1/2',
-}[direction];
 
   return (
     <div
@@ -374,12 +369,10 @@ const checkPositionClass = {
       )}
 
         {seat?.paymentSuccessful && (
-  <span
-    className={`absolute ${checkPositionClass} z-20 text-[var(--color-success)]`}
-  >
-    <Check size={12} strokeWidth={3} />
-  </span>
-)}
+          <span className="absolute -right-1.5 -top-1.5 z-20 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--color-success)] shadow-sm ring-1 ring-[var(--color-success)]/40">
+            <Check size={9} strokeWidth={3} />
+          </span>
+        )}
     </div>
   );
 };
