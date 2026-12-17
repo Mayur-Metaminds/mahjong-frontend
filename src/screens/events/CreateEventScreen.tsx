@@ -68,7 +68,7 @@ export default function CreateEventScreen() {
     <div className="space-y-6">
       <PageHeader
         title="Create Event"
-        subtitle="Set up a new workshop, social meetup, or Mahjong tournament."
+        subtitle="Set up a new workshop, social meetup, or Mahjerie tournament."
       />
 
       <Card className="max-w-3xl space-y-4">
@@ -76,7 +76,7 @@ export default function CreateEventScreen() {
           <FormField label="Event Title" required>
             <Input
               type="text"
-              placeholder="e.g. Weekend Mahjong Open"
+              placeholder="e.g. Weekend Mahjerie Open"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />

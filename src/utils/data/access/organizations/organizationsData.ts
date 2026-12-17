@@ -53,7 +53,7 @@ export const SEARCHABLE_OWNER_USERS: SearchableOwnerUser[] = [
 export const INITIAL_ORGANIZATIONS: OrganizationRecord[] = [
   {
     id: 'org-1',
-    name: 'Margaery Parlor Group',
+    name: 'Mahjerie Parlor Group',
     ownerUserId: '11111111-1111-4111-8111-111111111111',
     ownerEmail: 'aarav@mahjeri.com',
     storesCount: 2,

@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   LogOut,
   Radio,
-  ShieldCheck,
   Webhook,
 } from 'lucide-react';
 import { useAppSelector } from '@/app/hooks';
@@ -53,7 +52,13 @@ export default function PlatformLayout() {
             to="/platform-portal"
             className="flex items-center gap-2.5 font-semibold"
           >
-            <ShieldCheck className="h-5 w-5 text-[var(--color-primary)]" />
+            <span className="block h-7 w-7 overflow-hidden rounded-full">
+              <img
+                src="/assets/logo-m.png"
+                alt="Mahjerie"
+                className="h-full w-full scale-[1.18] object-cover"
+              />
+            </span>
             Platform owner
           </NavLink>
           <div className="flex items-center gap-3">
