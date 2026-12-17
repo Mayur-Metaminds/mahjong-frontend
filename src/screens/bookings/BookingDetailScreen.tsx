@@ -127,6 +127,13 @@ export default function BookingDetailScreen() {
         </Card>
       )}
 
+      {raw.notes && (
+        <Card className="space-y-2">
+          <h3 className="typo-h3">Booking notes</h3>
+          <p className="whitespace-pre-wrap text-sm">{raw.notes}</p>
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* Customer Details */}
         <Card className="space-y-4">

@@ -3,6 +3,12 @@ import { storeHeaders, type StoreScope } from '@/modules/session/tenantApi';
 
 import type { PaymentTransaction } from '@/components/payments/paymentTypes';
 
+export interface SeatPlayerInput {
+  customerProfileId?: string;
+  playerName?: string;
+  isGuest?: boolean;
+}
+
 export type Wind = 'east' | 'south' | 'west' | 'north';
 export interface TableAvailability {
   areaId: string | null;
@@ -57,6 +63,13 @@ export interface BookingGroup {
 }
 
 export interface Booking {
+  seatPlayers: {
+    position: Wind;
+    playerName: string;
+    customerProfileId: string | null;
+    isGuest: boolean;
+    playerSkillLevelName: string | null;
+  }[];
   group?: BookingGroup;
   bookedSeatCount: number;
   bookingFlow: 'private' | 'host' | 'join' | null;
@@ -72,6 +85,7 @@ export interface Booking {
   tableId: string;
   customerProfileId: string | null;
   customerName: string;
+  notes: string | null;
   customerPhone?: string | null;
   startsAt: string;
   holdExpiresAt?: string | null;

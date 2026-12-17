@@ -163,8 +163,10 @@ export function BookingForm({
           const form = new FormData(event.currentTarget);
           const method = form.get('method');
           const reference = String(form.get('reference') ?? '').trim();
+          const notes = String(form.get('notes') ?? '').trim();
           const data = {
             customerProfileId: customerId,
+            ...(notes && { notes }),
             ...(bookingMode !== 'private'
               ? { seatPositions: selectedSeats }
               : {}),
@@ -317,6 +319,11 @@ export function BookingForm({
             </FormField>
           </>
         )}
+        <label className="block space-y-1.5">
+          <span className="typo-label">Notes (optional)</span>
+          <textarea name="notes" maxLength={1000} rows={2}
+            className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-2.5 text-sm" />
+        </label>
         <Button type="submit" disabled={!canSubmit || saving.isLoading}>
           {hold ? 'Hold seats' : 'Confirm booking'}
         </Button>
