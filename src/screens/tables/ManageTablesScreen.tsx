@@ -14,6 +14,7 @@ import {
   useTablesMap,
 } from '@/modules/tables';
 import { type ParlorTable } from '@/utils/data/tables/inventory/tablesInventory';
+import { PageEntrance, SlideUpItem } from '@/components/animation/PageEntrance';
 
 export default function ManageTablesScreen() {
   const workspace = useTablesMap();
@@ -172,7 +173,9 @@ export default function ManageTablesScreen() {
       </div>
 
       {/* Playing Areas Filter Cards */}
+      <PageEntrance>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <SlideUpItem delay={0.5}>
         <Card
           className={`cursor-pointer transition-colors ${
             selectedArea === 'all' ? 'border-[var(--color-primary)]' : ''
@@ -183,7 +186,9 @@ export default function ManageTablesScreen() {
             <p className="typo-h2 mt-0.5">{areas.length} Areas</p>
           </div>
         </Card>
-        {areas.map((area) => (
+        </SlideUpItem>
+        {areas.map((area, index) => (
+          <SlideUpItem key={area.id} delay={0.5 + index * 0.1}>
           <Card
             key={area.id}
             className={`cursor-pointer transition-colors ${
@@ -195,8 +200,10 @@ export default function ManageTablesScreen() {
               <p className="typo-h2 mt-0.5">{area.name}</p>
             </div>
           </Card>
+          </SlideUpItem>
         ))}
       </div>
+      </PageEntrance>
 
       <DataTable
         columns={columns}

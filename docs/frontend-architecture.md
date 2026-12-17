@@ -64,39 +64,19 @@ Core Axios Client (src/lib/http/axiosClient.ts)
 
 ## 3. Layout Architecture & Configuration (`src/layouts/`)
 
-Layouts are configured in `src/app/router.tsx` as **parent route elements** wrapping child screens via React Router `<Outlet />`. Each layout composes guards, navigation chrome, and fault isolation:
+React Router composes each portal from a session gate, a route guard, and its own layout.
 
 ```text
-<GlobalErrorBoundary>                  # Level 3: App-wide crash catch-all
-  <RouterProvider>
-    ├── <AuthLayout />                 # Public/auth routes (/login, /accept-invite)
-    │
-    ├── <AuthGuard>                    # Verifies JWT session
-    │   └── <TenantGuard>              # Verifies active Organization / Store
-    │       ├── <DashboardLayout />    # Sidebar (CASL-filtered) + Org/Store Topbar
-    │       │     └── <ScreenErrorBoundary>   # Level 2: Isolates screen crashes
-    │       │           └── <Suspense fallback={<PageSkeleton />}>
-    │       │                 <Outlet />      # Active Screen renders here
-    │       │               </Suspense>
-    │       │         </ScreenErrorBoundary>
-    │       │
-    │       └── <OperationsLayout />   # Full-width front-desk / Cashier shell
-    │             └── <ScreenErrorBoundary>
-    │                   └── <Suspense fallback={<PageSkeleton />}>
-    │                         <Outlet />
-    │                       </Suspense>
-    │                 </ScreenErrorBoundary>
-    │
-    └── <StatusLayout />               # 403 Forbidden, 404 Not Found, Global Error
+/                       SessionGate → RootRedirect
+/login, /register       SessionGate → GuestGuard → AuthLayout
+/platform-portal/*      SessionGate → RequireSuperAdmin → PlatformLayout
+/:storeSlug/*           SessionGate → RequireStoreMember → DashboardLayout
+/select-store           SessionGate → StoreSelectionScreen
+/403, /404              StatusLayout
 ```
 
-1. **`AuthLayout`**: Centered card shell for unauthenticated routes (`/login`, `/forgot-password`, `/accept-invite`).
-2. **`DashboardLayout`**: Primary management shell for `OrgOwner`, `OrgAdmin`, and `StoreManager`:
-   - **Collapsible Sidebar**: Navigation links filtered by `@casl/react` (`<Can>`).
-   - **Top Bar**: **Organization Switcher** (`X-Organization-Id`), **Store Switcher** (`X-Store-Id`), **Theme Toggle** (Light/Dark/System), sign-in/sign-out controls.
-   - **Main Area**: Breadcrumbs + `<ScreenErrorBoundary>` + `<Suspense>` + `<Outlet />` (so a screen error never breaks the sidebar/topbar).
-3. **`OperationsLayout`**: Focused, full-width shell for front-desk / `Cashier` live table check-in, quick booking, and POS workflows with minimal chrome.
-4. **`StatusLayout`**: Clean fallback shell for `403 Forbidden`, `404 Not Found`, and global error recovery.
+The dashboard keeps the existing store sidebar, topbar, and quick actions. The platform layout has its own navigation for organizations, webhook monitoring, notification delivery status, and audit history. Both layouts load screens behind the matching guard and use a screen error boundary and a loading fallback. Account recovery and invitation links use `AuthLayout`.
+
 
 ---
 
@@ -207,13 +187,15 @@ src/modules/bookings/
 
 ## 6. Multi-Tenancy, Auth & RBAC Alignment with Backend
 
-1. **Tenant selection**
-   - `sessionSlice` keeps the signed-in session and the selected organization and store in memory. `TenantSwitcher` discovers accessible organizations through `GET /organizations` and stores through `GET /stores`. The switcher initially selects the first available organization and store. Changing organizations clears the previous store immediately and cancels the previous discovery request.
-   - The shared Axios interceptor reads the selection at request time. Within the configured `/api/v1` base it sends `Authorization: Bearer <accessToken>` on protected calls. It sends `X-Organization-Id` on `/organization` and `/stores` requests, and both tenant headers on `/store` requests when those selections exist. Discovery for `/organizations` and public auth calls omit tenant headers. Axios leaves unrelated URLs alone.
-   - Use `/organization/roles`, `/store/tables`, and similar relative paths in feature clients. Tenant IDs go in the headers. Keep resource IDs in URLs. Axios sends only the organization header for `GET /me/permissions?audience=customer`. Other feature clients can set `tenantScope: 'organization'` explicitly when they need that scope.
-2. **Current integration**
-   - Email/password sign-in, organization and store discovery, and sign-out use the backend. On reload, the current tab restores its token pair and tenant selection from session storage and revalidates them with the backend before rendering protected screens. Sign-out clears session storage and the API cache.
-   - Feature API clients should include the selected organization and store in cache keys once caching is added. The URL alone is shared across tenants.
+1. **Verified account identity and store choice**
+   - At sign-in and when restoring a session, the frontend reads authorized stores and slugs from `GET /auth/me` and platform permissions from a tenant-free `GET /me/permissions`. Private screens wait for these calls before rendering.
+   - The URL slug determines the active organization and store. The guard matches it against the account’s authorized stores and sets both UUIDs in Redux before it mounts a store screen. Session storage holds the token pair and last store as a landing preference.
+   - The store switcher preserves the current subpath and query when navigating to another authorized slug. New stores are checked through `/auth/me` before they become selectable. Accounts without stores land on `/select-store` for first-store setup.
+2. **API scope and capability checks**
+   - Axios sends bearer authentication and both tenant headers for store operations. Organization operations use the organization header. Platform operations omit both tenant headers. Scoped RTK Query keys include organization and store UUIDs.
+   - Store feature flags control Food POS routes and actions, the membership entry point, and payment-link creation. Existing payment links remain visible to staff with payment access. The backend enforces permissions and store feature restrictions independently.
+   - The platform portal uses platform APIs to inspect organizations, stores, staff, customers, webhook processing, and configuration audit history. Notification configuration is live. Delivery history and retry actions depend on the notification worker.
+
 
 ---
 

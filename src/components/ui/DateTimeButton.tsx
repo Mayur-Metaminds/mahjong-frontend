@@ -87,7 +87,8 @@ function parseParts(value: string, mode: DateTimeMode) {
 
 function formatDisplay(value: string, mode: DateTimeMode): string {
   if (!value) {
-    return mode === 'time' ? 'Select time' : mode === 'date' ? 'Select date' : 'Select date & time';
+    // return mode === 'time' ? 'Select time' : mode === 'date' ? 'Select date' : 'Select date & time';
+    return mode === 'time' ? 'Select time' : mode === 'date' ? '' : 'Select date & time';
   }
   const { dateStr, hour, minute } = parseParts(value, mode);
   if (mode === 'time') {
@@ -226,14 +227,16 @@ export function DateTimeButton({
 
   return (
     <div ref={containerRef} className={`relative inline-flex items-center gap-2 ${className}`}>
-      {label && <span className="typo-caption whitespace-nowrap">{label}</span>}
+      {label &&
+      <span className="typo-caption whitespace-nowrap">{label}</span>
+      }
 
       <button
         ref={triggerRef}
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setOpen((o) => !o)}
-        className={`inline-flex items-center gap-2 border font-medium whitespace-nowrap transition-colors focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] focus-visible:outline-none ${
+        className={`inline-flex items-center border font-medium whitespace-nowrap transition-colors focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] focus-visible:outline-none ${
           disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
         } ${colorClasses[color]} ${sizeClasses[size]}`}
       >

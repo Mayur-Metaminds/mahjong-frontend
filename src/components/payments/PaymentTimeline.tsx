@@ -1,0 +1,52 @@
+import { formatPrice } from '@/lib/formatPrice';
+import type { PaymentTransaction } from './paymentTypes';
+
+export function PaymentTimeline({
+  payments,
+}: {
+  payments?: PaymentTransaction[];
+}) {
+  if (!payments?.length) return null;
+  return (
+    <section className="space-y-2" aria-label="Payment history">
+      <h3 className="typo-label">Payment History</h3>
+      <ul className="space-y-1.5 text-xs">
+        {payments.map((payment) => (
+          <li
+            key={payment.id}
+            className="rounded-[var(--radius-md)] border border-[var(--border-default)] px-3 py-2"
+          >
+            <div className="flex justify-between gap-2">
+              <span>
+                {payment.direction === 'refund'
+                  ? 'Refund'
+                  : (payment.method ?? 'UPI link')}{' '}
+                · <span className="capitalize">{payment.status}</span>
+              </span>
+              <span>{formatPrice(payment.amountMinorUnits)}</span>
+            </div>
+            <p className="typo-caption mt-0.5">
+              {[
+                payment.createdAt &&
+                  new Date(payment.createdAt).toLocaleString('en-IN'),
+                payment.provider !== 'manual' && payment.provider,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            {(payment.paymentRef || payment.providerLinkId) && (
+              <p className="typo-caption typo-mono mt-0.5 text-[var(--text-secondary)]">
+                {[
+                  payment.paymentRef && `Ref: ${payment.paymentRef}`,
+                  payment.providerLinkId && `Link: ${payment.providerLinkId}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

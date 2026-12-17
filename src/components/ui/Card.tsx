@@ -7,10 +7,13 @@ interface CardProps {
 
 export function Card({ children, className = '' }: CardProps) {
   return (
+
     <div
-      className={`rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--bg-card)] p-5 shadow-[var(--shadow-sm)] ${className}`}
+      className={`glass-card card-gradient rounded-[var(--radius-lg)] border border-[#2c1440] bg-[var(--bg-card)] p-5 shadow-[var(--shadow-sm)] ${className}`}
     >
       {children}
     </div>
+
+
   );
 }

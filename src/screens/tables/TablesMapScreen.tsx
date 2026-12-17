@@ -40,7 +40,7 @@ export default function TablesMapScreen() {
             <Badge tone="success">{stats.free} Free</Badge>
             <Badge tone="primary">{stats.booked} Booked</Badge>
             <Badge tone="warning">{stats.held} Held</Badge>
-            <Badge tone="neutral">{stats.blocked} Blocked</Badge>
+            <Badge tone="danger">{stats.blocked} Blocked</Badge>
           </div>
         }
       />

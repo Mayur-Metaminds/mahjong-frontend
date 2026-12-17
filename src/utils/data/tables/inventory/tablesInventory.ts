@@ -1,6 +1,8 @@
 export type SeatStatus = 'free' | 'booked' | 'held' | 'blocked';
 export type PlayingAreaId = string;
 
+export type SkillLevel = 'Beginner' | 'Intermediate' | 'Advanced';
+
 export interface PlayingArea {
   id: PlayingAreaId;
   isPrivateLounge?: boolean;
@@ -20,6 +22,8 @@ export interface TableSeat {
   wind: 'East' | 'South' | 'West' | 'North';
   status: SeatStatus;
   playerName?: string;
+  playerSkill?: string;
+  paymentSuccessful?:string;
 }
 
 export interface ParlorTable {

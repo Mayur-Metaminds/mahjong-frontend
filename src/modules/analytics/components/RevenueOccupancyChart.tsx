@@ -28,7 +28,7 @@ export default function RevenueOccupancyChart() {
         stroke: { curve: 'smooth', width: 2.5 },
         fill: {
           type: 'gradient',
-          gradient: { opacityFrom: 0.35, opacityTo: 0.04 },
+          gradient: { opacityFrom: 0.7, opacityTo: 0.02 },
         },
         grid: { borderColor: palette.gridColor },
         xaxis: {

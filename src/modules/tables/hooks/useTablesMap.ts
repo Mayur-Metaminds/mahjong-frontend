@@ -175,12 +175,18 @@ export function useTablesMap(
           (table.status === 'in-use' || table.status === 'reserved'
             ? 'private'
             : undefined)),
-    seats: table.seats.map(({ position, status }) => ({
-      id: `${table.id}:${position}`,
-      wind: winds[position],
-      seatNumber: positions[position],
-      status,
-    })),
+    seats: table.seats.map(
+      ({ position, status, playerName, playerSkillLevelName, paymentStatus }) => ({
+        id: `${table.id}:${position}`,
+        wind: winds[position],
+        seatNumber: positions[position],
+        status,
+        playerName: playerName ?? undefined,
+        playerSkill: playerSkillLevelName ?? undefined,
+        paymentSuccessful: paymentStatus === 'paid',
+
+      }),
+    ),
   }));
   const selectedTable =
     visibleTables.find(
@@ -283,6 +289,7 @@ export function useTablesMap(
     openBooking,
     canReadBooking: access.allows('read', 'Booking', 'store'),
     canCreateBooking: access.allows('create', 'Booking', 'store'),
+    canRecordPayment: access.allows('recordPayment', 'Payment', 'store'),
     canManageFormHold:
       access.allows('update', 'Booking', 'store') &&
       access.allows('cancel', 'Booking', 'store'),

@@ -1,3 +1,4 @@
+import { useStorePath } from '@/modules/session/storePath';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
@@ -102,6 +103,7 @@ export function BookingOperations({
   scope: StoreScope;
   allows: (action: string, resource: string) => boolean;
 }) {
+  const path = useStorePath();
   const [page, setPage] = useState(1);
   const [date, setDate] = useState('');
   const [target, setTarget] = useState<{
@@ -112,6 +114,7 @@ export function BookingOperations({
   const key = useSubmissionKey();
   const query = bookingsApi.useBookingsQuery({
     ...scope,
+    view: 'table',
     page,
     fromDate: date || undefined,
     toDate: date || undefined,
@@ -187,7 +190,7 @@ export function BookingOperations({
                   item.status.some((value) => value === row.status) &&
                   allows(item.action, item.resource) &&
                   (item.id !== 'record-payment' ||
-                    row.paymentStatus === 'pending') &&
+                    ['pending', 'partially_paid'].includes(row.paymentStatus ?? '')) &&
                   (item.id !== 'record-refund' ||
                     row.paymentStatus === 'refund_pending'),
               )
@@ -208,7 +211,7 @@ export function BookingOperations({
       <PageHeader
         title="Store bookings"
         actions={
-          <Link className="typo-label underline" to="/tables">
+          <Link className="typo-label underline" to={path('tables')}>
             Open live floor
           </Link>
         }

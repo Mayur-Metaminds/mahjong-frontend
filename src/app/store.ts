@@ -1,8 +1,9 @@
 import { setupListeners } from "@reduxjs/toolkit/query";
-import { configureStore, createListenerMiddleware } from "@reduxjs/toolkit";
+import { combineReducers, configureStore, createListenerMiddleware } from "@reduxjs/toolkit";
 import { baseApi } from "@/lib/http/baseApi";
 import { bindHttpSession, normalizeApiError } from "@/lib/http/axiosClient";
 import {
+  activateStore,
   restoreFailed,
   restoreStarted,
   sessionReducer,
@@ -16,8 +17,6 @@ import {
 } from "@/modules/session/browserSession";
 import {
   getSessionIdentity,
-  listOrganizations,
-  listStores,
   nextSessionId,
 } from "@/modules/session/sessionApi";
 import { themeReducer } from "@/lib/theme/themeSlice";
@@ -35,10 +34,7 @@ const initialSession = savedSession
     )
   : undefined;
 
-export const store = configureStore({
-  devTools: import.meta.env.DEV,
-  preloadedState: initialSession ? { session: initialSession } : undefined,
-  reducer: {
+const rootReducer = combineReducers({
     [baseApi.reducerPath]: baseApi.reducer,
     session: sessionReducer,
     theme: themeReducer,
@@ -46,6 +42,17 @@ export const store = configureStore({
     bookings: bookingsReducer,
     games: gamesReducer,
     events: eventsReducer,
+});
+
+export const store = configureStore({
+  devTools: import.meta.env.DEV,
+  preloadedState: initialSession ? { session: initialSession } : undefined,
+  reducer: (state: Partial<ReturnType<typeof rootReducer>> | undefined, action) => {
+    if (state && (signedIn.match(action) || signedOut.match(action) || (activateStore.match(action) && state.session?.storeId !== action.payload.id))) {
+      const { session, theme, api } = state;
+      return rootReducer({ session, theme, api }, action);
+    }
+    return rootReducer(state, action);
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware()
@@ -103,25 +110,9 @@ export async function restoreBrowserSession() {
   }
   try {
     const identity = await getSessionIdentity(undefined, signal);
-    let organizationId: string | null = null;
-    let storeId: string | null = null;
-    if (identity.portalRole === "tenant" && saved.organizationId) {
-      const organizations = await listOrganizations(signal);
-      if (organizations.some(({ id }) => id === saved.organizationId)) {
-        organizationId = saved.organizationId;
-        if (saved.storeId) {
-          try {
-            const stores = await listStores(organizationId, signal);
-            if (stores.some(({ id }) => id === saved.storeId))
-              storeId = saved.storeId;
-          } catch (error) {
-            const { statusCode } = normalizeApiError(error);
-            if (statusCode !== 403 && statusCode !== 404) throw error;
-            organizationId = null;
-          }
-        }
-      }
-    }
+    const previousStore = identity.portalRole === 'tenant'
+      ? identity.authorizedStores.find((store) => store.id === saved.storeId && store.organizationId === saved.organizationId)
+      : undefined;
 
     const current = store.getState().session;
     if (!signal.aborted && current.sessionId === sessionId && current.tokens) {
@@ -130,8 +121,8 @@ export async function restoreBrowserSession() {
           ...current.tokens,
           ...identity,
           sessionId,
-          organizationId,
-          storeId,
+          organizationId: previousStore?.organizationId ?? null,
+          storeId: previousStore?.id ?? null,
         }),
       );
     }

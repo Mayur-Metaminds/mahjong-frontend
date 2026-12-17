@@ -10,6 +10,7 @@ import {
   Table2,
   Ticket,
   Users,
+  UtensilsCrossed,
 } from 'lucide-react';
 
 export interface NavPermission {
@@ -155,6 +156,32 @@ export const SIDEBAR_NAVIGATION: NavSection[] = [
         ],
       },
       {
+        id: 'food',
+        label: 'Food',
+        icon: UtensilsCrossed,
+        children: [
+          {
+            id: 'food-orders',
+            label: 'Food Orders',
+            to: '/food/orders',
+            permission: { action: 'read', subject: 'FoodOrder' },
+            end: true,
+          },
+          {
+            id: 'food-menu',
+            label: 'Menu Items',
+            to: '/food/menu',
+            permission: { action: 'read', subject: 'FoodMenuItem' },
+          },
+          {
+            id: 'food-categories',
+            label: 'Categories',
+            to: '/food/categories',
+            permission: { action: 'read', subject: 'FoodCategory' },
+          },
+        ],
+      },
+      {
         id: 'customers',
         label: 'Customers',
         to: '/customers',
@@ -207,22 +234,6 @@ export const SIDEBAR_NAVIGATION: NavSection[] = [
         to: '/settings',
         icon: Settings,
         permission: { action: 'manage', subject: 'Store' },
-      },
-    ],
-  },
-];
-
-export const SUPER_ADMIN_NAVIGATION: NavSection[] = [
-  {
-    id: 'platform',
-    title: 'Platform Admin',
-    items: [
-      {
-        id: 'super-admin-orgs',
-        label: 'Organizations',
-        to: '/super-admin/organizations',
-        icon: ShieldCheck,
-        permission: { action: 'create', subject: 'Organization' },
       },
     ],
   },

@@ -4,7 +4,7 @@ import { Card, ErrorBoundary, PageSkeleton, ThemeToggle } from '@/components';
 
 export function AuthLayout() {
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] p-4">
+    <div className="relative flex min-h-screen items-center justify-center p-4">
       <div className="absolute top-4 right-4">
         <ThemeToggle />
       </div>

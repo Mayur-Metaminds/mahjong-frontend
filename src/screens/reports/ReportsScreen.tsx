@@ -107,7 +107,7 @@ export default function ReportsScreen() {
         <DateTimeButton
           mode="date"
           label="To"
-          color="accent"
+          color="primary"
           value={toDate}
           onChange={setToDate}
         />

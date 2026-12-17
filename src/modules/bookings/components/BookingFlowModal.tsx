@@ -9,6 +9,10 @@ import {
 } from '@/modules/customers/api/customersApi';
 import { useTablesMap } from '@/modules/tables/hooks/useTablesMap';
 import { bookingsApi } from '../api/bookingsApi';
+import { GroupBookingActions } from './GroupBookingActions';
+import { GroupTablePicker } from './GroupTablePicker';
+import { allocateGroupSeats, groupTableOption } from '../groupBooking';
+import { useGroupCheckout } from '../hooks/useGroupCheckout';
 import { SeatHoldMessage } from './SeatHoldMessage';
 import { useBookingFormHold } from '../hooks/useBookingFormHold';
 import type { ApiError } from '@/lib/http/axiosClient';
@@ -22,11 +26,19 @@ import {
   PhoneInput,
   isValidTenDigitPhone,
 } from '@/components';
+import { CustomerPhoneAutocomplete } from '@/components/forms/CustomerPhoneAutocomplete';
+import {
+  createDefaultPaymentParts,
+  PaymentPartsEditor,
+  validateAndBuildPayments,
+} from '@/components/payments/PaymentPartsEditor';
+import type { PaymentInput } from '@/components/payments/paymentTypes';
 import type { BookingFlowType } from '@/utils/data/bookings/list/bookingsData';
 
 interface BookingFlowModalProps {
   open: boolean;
   onClose: () => void;
+  multiTable?: boolean;
   preferredTable?: string;
   initialDate?: string;
   initialSlot?: string;
@@ -43,6 +55,7 @@ const report = (error: { message?: string }) =>
 export function BookingFlowModal({
   open,
   onClose,
+  multiTable = false,
   preferredTable,
   initialDate,
   initialSlot,
@@ -54,10 +67,10 @@ export function BookingFlowModal({
 }: BookingFlowModalProps) {
   const [date, setDate] = useState(initialDate ?? '');
   const [slotId, setSlotId] = useState(initialSlot ?? '');
-  const [flow, setFlow] = useState<BookingFlowType>(initialFlow ?? 'open_join');
+  const [flow, setFlow] = useState<BookingFlowType>(initialFlow ?? 'open_host');
   const [tableId, setTableId] = useState(preferredTable ?? '');
   const [seatCount, setSeatCount] = useState<string>(
-    String(initialSeats?.length || 1),
+    String(initialSeats?.length || (multiTable ? 6 : 1)),
   );
   const [format, setFormat] = useState('');
   const [skill, setSkill] = useState('');
@@ -71,19 +84,24 @@ export function BookingFlowModal({
   const [lookup, lookingUp] = customersApi.useLazyCustomersQuery();
   const [createCustomer, creating] = customersApi.useCreateCustomerMutation();
   const [submitBooking, saving] = bookingsApi.useChangeBookingMutation();
-  const { hold, start, clear, releaseSeats, isReleasing } = useBookingFormHold(
-    saving.isLoading,
-  );
-  const busy = saving.isLoading || isReleasing;
+  const locks = useBookingFormHold(saving.isLoading && !multiTable);
+  const { start, clear, releaseSeats, isReleasing } = locks;
+  const hold = multiTable ? null : locks.hold;
+  const group = useGroupCheckout(locks, submitBooking);
+  const busy = saving.isLoading || isReleasing || group.busy;
   const customerKey = useSubmissionKey();
   const bookingKey = useSubmissionKey();
   const [paymentMode, setPaymentMode] = useState<'pay_now' | 'pay_later'>(
     'pay_now',
   );
-  const [paymentMethod, setPaymentMethod] = useState<
-    'UPI' | 'NetBanking' | 'Card' | 'Cash'
-  >('UPI');
-  const [paymentRef, setPaymentRef] = useState('');
+  const effectivePaymentMode =
+    multiTable && !workspace.canRecordPayment ? 'pay_later' : paymentMode;
+  const [paymentParts, setPaymentParts] = useState(() =>
+    createDefaultPaymentParts('UPI'),
+  );
+  const [mismatchAgreedKey, setMismatchAgreedKey] = useState<string | null>(
+    null,
+  );
 
   // Nested Quick Add Customer popup state
   const [customerPopupOpen, setCustomerPopupOpen] = useState(false);
@@ -152,6 +170,110 @@ export function BookingFlowModal({
       ? liveTable?.session?.skillLevelId
       : levelOptions.find(({ label }) => label === initialSkillLevel)?.value ||
         levelOptions[0]?.value);
+  const groupContext = JSON.stringify([
+    scope,
+    workspace.date,
+    workspace.selectedSlotId,
+    activeFormat,
+    activeLevel,
+  ]);
+  const [selection, setSelection] = useState<{ key: string; ids: string[] }>({
+    key: '',
+    ids: [],
+  });
+  const selectedIds = selection.key === groupContext ? selection.ids : [];
+  const requestedSeats =
+    Number.isSafeInteger(parsedSeats) && seatCount !== ''
+      ? Math.max(0, parsedSeats)
+      : 0;
+  const groupAvailability = bookingsApi.useAvailabilityForSlotsQuery(
+    { ...scope, date: workspace.date, slotIds: [workspace.selectedSlotId] },
+    {
+      skip:
+        !multiTable || !open || !ready || !workspace.selectedSlotId || hasEnded,
+      pollingInterval: 10_000,
+      skipPollingIfUnfocused: true,
+      refetchOnFocus: true,
+    },
+  );
+  const groupTables =
+    !multiTable || !activeFormat || !activeLevel || hasEnded
+      ? []
+      : (groupAvailability.currentData ?? []).flatMap(({ table }) => {
+          const configuration = workspace.configurations.find(
+            ({ id }) => id === table.configurationId,
+          );
+          if (configuration && !configuration.enabled) return [];
+          const privateLounge = workspace.areas.some(
+            ({ id, isPrivateLounge }) => id === table.areaId && isPrivateLounge,
+          );
+          const capacity =
+            workspace.formats.find(({ id }) => id === activeFormat)
+              ?.seatsPerTable ?? 4;
+          const option = groupTableOption(
+            table,
+            activeFormat,
+            activeLevel,
+            capacity,
+            privateLounge ||
+              Boolean(
+                configuration &&
+                (!configuration.allowsSharing ||
+                  configuration.category !== 'normal'),
+              ),
+          );
+          return option ? [option] : [];
+        });
+  const eligibleTables = new Map(
+    groupTables.map((entry) => [entry.table.id, entry]),
+  );
+  const allocations = allocateGroupSeats(
+    selectedIds.flatMap((id) => {
+      const row = eligibleTables.get(id);
+      return row ? [row] : [];
+    }),
+    requestedSeats,
+  );
+  const allocatedSeats = allocations.reduce(
+    (sum, { seats }) => sum + seats.length,
+    0,
+  );
+  const canQuoteGroup = requestedSeats > 0 && allocatedSeats === requestedSeats;
+  const groupQuote = bookingsApi.useGroupQuoteQuery(
+    {
+      ...scope,
+      date: workspace.date,
+      slotId: workspace.selectedSlotId,
+      tables: allocations.map(({ table, seats, bookingMode }) => ({
+        tableId: table.id,
+        bookingMode,
+        seatCount: bookingMode === 'private' ? undefined : seats.length,
+      })),
+    },
+    {
+      skip:
+        !multiTable ||
+        !ready ||
+        !canQuoteGroup ||
+        locks.holds.length > 0 ||
+        group.started,
+    },
+  );
+  const groupFrozen = locks.holds.length > 0 || group.started;
+  const quotedGroupTotal =
+    group.locked.length && groupFrozen
+      ? group.locked.reduce((sum, row) => sum + (row.amountMinorUnits ?? 0), 0)
+      : groupQuote.currentData?.reduce(
+          (sum, { amountMinorUnits }) => sum + amountMinorUnits,
+          0,
+        );
+  const groupCanLock =
+    canQuoteGroup &&
+    !!groupQuote.currentData &&
+    !groupQuote.isFetching &&
+    !groupQuote.isError &&
+    workspace.canCreateBooking &&
+    workspace.canManageFormHold;
   const hostedSession = isFirstBooking
     ? null
     : (liveTable ?? availability.find(({ id }) => id === requestedTable?.id))
@@ -171,6 +293,25 @@ export function BookingFlowModal({
   ) {
     customerDifferences.push('difficulty');
   }
+  const hostedFormatName = hostedSession
+    ? (workspace.formats.find(({ id }) => id === hostedSession.gameFormatId)
+        ?.name ?? 'Unavailable')
+    : null;
+  const hostedLevelName = hostedSession
+    ? (workspace.levels.find(({ id }) => id === hostedSession.skillLevelId)
+        ?.name ?? 'Unavailable')
+    : null;
+  const currentMismatchKey =
+    hostedSession && customer
+      ? `${activeTable?.id ?? ''}:${customer.id}:${hostedSession.gameFormatId}:${hostedSession.skillLevelId}`
+      : null;
+  const agreedToMismatch = Boolean(
+    currentMismatchKey && mismatchAgreedKey === currentMismatchKey,
+  );
+  const needsMismatchConsent =
+    customerDifferences.length > 0 && !agreedToMismatch;
+  const seatedPlayers =
+    (liveTable ?? activeTable)?.seats.filter((s) => s.status !== 'free') ?? [];
   const todayStr = new Intl.DateTimeFormat('en-CA').format(new Date());
   const isToday = !workspace.date || workspace.date === todayStr;
   const currentSlotId =
@@ -188,7 +329,7 @@ export function BookingFlowModal({
       bookingMode,
       seatCount: flow === 'private' ? undefined : count,
     },
-    { skip: !open || !ready || !!hold || !canSelectSeats },
+    { skip: multiTable || !open || !ready || !!hold || !canSelectSeats },
   );
 
   const displayedTableId = activeTable?.id ?? requestedTable?.id ?? '';
@@ -201,6 +342,7 @@ export function BookingFlowModal({
     },
     {
       skip:
+        multiTable ||
         !open ||
         !ready ||
         !workspace.canReadBooking ||
@@ -307,22 +449,91 @@ export function BookingFlowModal({
 
   const handleClose = async () => {
     if (busy) return;
-    if (hold) await releaseSeats();
+    if (multiTable) await group.release();
+    else if (hold) await releaseSeats();
     onClose();
   };
 
+  const handleGroupSubmit = async (lockSeats: boolean) => {
+    if (busy) return;
+    if (group.started) {
+      await group.submit({});
+      return;
+    }
+    if (!group.lockComplete) {
+      if (!groupCanLock || locks.holds.length || !activeFormat || !activeLevel)
+        return;
+      if (workspace.hasSlotEnded(workspace.activeSlot, new Date())) {
+        toast.error('This slot has ended. Choose a later slot or date.');
+        return;
+      }
+      if (!playerName.trim()) {
+        toast.error('Player / Host Name is required');
+        return;
+      }
+      if ((phone.trim() || isAdvanceBooking) && !isValidTenDigitPhone(phone)) {
+        toast.error('Enter a valid country code and 10-digit phone number');
+        return;
+      }
+      if (!customerId && (phone.trim() || isAdvanceBooking)) {
+        await handlePhoneLookup();
+        return;
+      }
+    }
+    let details: PaymentInput = {};
+    if (!lockSeats && effectivePaymentMode === 'pay_now') {
+      const validated = validateAndBuildPayments(
+        paymentParts,
+        quotedGroupTotal ?? 0,
+      );
+      if (!validated.ok) {
+        toast.error(validated.error);
+        return;
+      }
+      details = validated.data;
+    }
+    await group.submit({
+      input:
+        group.lockComplete || !activeFormat || !activeLevel
+          ? undefined
+          : {
+              scope,
+              date: workspace.date,
+              slotId: workspace.selectedSlotId,
+              format: activeFormat,
+              difficulty: activeLevel,
+              tables: allocations,
+              customer: customerId
+                ? { customerProfileId: customerId }
+                : { guestName: playerName.trim() },
+            },
+      payment: lockSeats
+        ? undefined
+        : { paymentMode: effectivePaymentMode, ...details },
+      quotedTotal: quotedGroupTotal,
+    });
+  };
+
   const handleSubmit = async (lockSeats = false) => {
+    if (multiTable) {
+      await handleGroupSubmit(lockSeats);
+      return;
+    }
     if (busy) return;
 
-    const payment = {
-      paymentMode,
-      ...(paymentMode === 'pay_now'
-        ? {
-            paymentMethod,
-            ...(paymentRef.trim() ? { paymentRef: paymentRef.trim() } : {}),
-          }
-        : {}),
-    };
+    let paymentData: PaymentInput = {};
+    if (!lockSeats && paymentMode === 'pay_now') {
+      const validated = validateAndBuildPayments(
+        paymentParts,
+        hold?.amountMinorUnits ?? quote.currentData?.amountMinorUnits ?? 0,
+      );
+      if (!validated.ok) {
+        toast.error(validated.error);
+        return;
+      }
+      paymentData = validated.data;
+    }
+    const payment = { paymentMode, ...paymentData };
     if (hold) {
       try {
         await submitBooking({
@@ -360,6 +571,12 @@ export function BookingFlowModal({
       return;
     if (!playerName.trim()) {
       toast.error('Player / Host Name is required');
+      return;
+    }
+    if (needsMismatchConsent) {
+      toast.error(
+        'Confirm that the customer agreed to play on this format and difficulty',
+      );
       return;
     }
     if (isAdvanceBooking && !isValidTenDigitPhone(phone)) {
@@ -459,19 +676,29 @@ export function BookingFlowModal({
       <Modal
         open={open}
         onClose={() => void handleClose()}
-        title="New Table Booking"
-        subtitle="Pick date, slot, available table, seats, and player details."
+        title={multiTable ? 'Multi-Table / Group Booking' : 'New Table Booking'}
+        subtitle={
+          multiTable
+            ? 'Select tables manually and check out together. Each table receives its own booking reference.'
+            : 'Pick date, slot, available table, seats, and player details.'
+        }
         maxWidthClass="max-w-3xl"
       >
         <div className="space-y-4">
-          {hold && (
+          {(hold || (multiTable && locks.holds.length > 0)) && (
             <div
               className="rounded-[var(--radius-md)] bg-[var(--color-warning-soft)] px-3 py-2 text-sm"
               role="status"
             >
               <SeatHoldMessage
-                playerName={hold.playerName}
-                seatCount={hold.positions.length}
+                playerName={hold?.playerName ?? locks.holds[0].playerName}
+                seatCount={
+                  hold?.positions.length ??
+                  locks.holds.reduce(
+                    (total, row) => total + row.positions.length,
+                    0,
+                  )
+                }
               />
             </div>
           )}
@@ -491,7 +718,7 @@ export function BookingFlowModal({
             </ul>
           )}
           <fieldset
-            disabled={!!hold || busy}
+            disabled={!!hold || groupFrozen || busy}
             className="m-0 min-w-0 space-y-4 border-0 p-0"
           >
             {/* 3. Player / Customer */}
@@ -511,14 +738,22 @@ export function BookingFlowModal({
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <div className="min-w-0 flex-1">
-                      <PhoneInput
+                      <CustomerPhoneAutocomplete
+                        scope={scope}
+                        ready={ready}
                         value={phone}
+                        selectedCustomerId={customerId}
                         onChange={(next) => {
                           setPhone(next);
                           setCustomer(null);
                           if (isValidTenDigitPhone(next)) {
                             void handlePhoneLookup(next);
                           }
+                        }}
+                        onSelectCustomer={(found) => {
+                          setCustomer(found);
+                          setPhone(found.phone);
+                          setPlayerName(found.displayName);
                         }}
                       />
                     </div>
@@ -590,57 +825,149 @@ export function BookingFlowModal({
                 </FormField>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <FormField label="Book Table">
-                  <Dropdown
-                    fullWidth
-                    value={flow}
-                    onChange={(v) => {
-                      const nextFlow = v as BookingFlowType;
-                      setFlow(nextFlow);
-                      if (nextFlow === 'open_join' && liveTable?.session) {
-                        setFormat(liveTable.session.gameFormatId);
-                        setSkill(liveTable.session.skillLevelId);
-                      }
-                    }}
-                    options={[
-                      { label: 'Join Table', value: 'open_join' },
-                      { label: 'Host Table', value: 'open_host' },
-                      { label: 'Private Table (All 4)', value: 'private' },
-                    ]}
-                  />
-                </FormField>
+              {!multiTable && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <FormField label="Book Table">
+                    <Dropdown
+                      fullWidth
+                      value={flow}
+                      onChange={(v) => {
+                        const nextFlow = v as BookingFlowType;
+                        setFlow(nextFlow);
+                        if (nextFlow === 'open_join' && liveTable?.session) {
+                          setFormat(liveTable.session.gameFormatId);
+                          setSkill(liveTable.session.skillLevelId);
+                        }
+                      }}
+                      options={[
+                        { label: 'Join Table', value: 'open_join' },
+                        { label: 'Host Table', value: 'open_host' },
+                        { label: 'Private Table (All 4)', value: 'private' },
+                      ]}
+                    />
+                  </FormField>
 
-                <FormField label="Available Table">
-                  <Dropdown
-                    fullWidth
-                    searchable
-                    value={activeTable?.id ?? ''}
-                    onChange={handleSelectTable}
-                    placeholder={
-                      requestedTable?.name ??
-                      'No tables available for this flow'
-                    }
-                    options={availableTables.map((t) => {
-                      const free = t.seats.filter(
-                        (s) => s.status === 'free',
-                      ).length;
-                      const isVip =
-                        t.isVip ??
-                        (t.areaId === 'vip-suite' ||
-                          t.name.toLowerCase().includes('vip'));
-                      return {
-                        label: `${t.name} (${free}/${t.seats.length} free${isVip ? ' • VIP' : ''})`,
-                        value: t.id,
-                        description: t.areaName,
-                      };
-                    })}
-                  />
-                </FormField>
-              </div>
+                  <FormField label="Available Table">
+                    <Dropdown
+                      fullWidth
+                      searchable
+                      value={activeTable?.id ?? ''}
+                      onChange={handleSelectTable}
+                      placeholder={
+                        requestedTable?.name ??
+                        (flow === 'open_join'
+                          ? 'No open tables to join yet — switch to Host Table'
+                          : 'No tables available for this flow')
+                      }
+                      options={availableTables.map((t) => {
+                        const free = t.seats.filter(
+                          (s) => s.status === 'free',
+                        ).length;
+                        const isVip =
+                          t.isVip ??
+                          (t.areaId === 'vip-suite' ||
+                            t.name.toLowerCase().includes('vip'));
+                        return {
+                          label: `${t.name} (${free}/${t.seats.length} free${isVip ? ' • VIP' : ''})`,
+                          value: t.id,
+                          description: t.areaName,
+                        };
+                      })}
+                    />
+                  </FormField>
+                </div>
+              )}
             </div>
 
-            {/* 2. Game & Seats */}
+            {/* Current Table & Seated Players */}
+            {!multiTable && activeTable && (
+              <div className="space-y-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="typo-label text-[var(--color-primary)]">
+                    Current Table & Seated Players
+                  </p>
+                  <span className="typo-caption">
+                    {activeTable.name} ({activeTable.areaName})
+                  </span>
+                </div>
+
+                <div className="typo-caption grid grid-cols-1 gap-2 rounded-[var(--radius-sm)] bg-[var(--bg-surface)] px-3 py-2 sm:grid-cols-2">
+                  <div>
+                    <span className="text-[var(--text-muted)]">
+                      Table Format & Difficulty:{' '}
+                    </span>
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      {hostedSession
+                        ? `${hostedFormatName} • ${hostedLevelName}`
+                        : 'Open / Not hosted yet'}
+                    </span>
+                  </div>
+                  {customer && (
+                    <div>
+                      <span className="text-[var(--text-muted)]">
+                        Player Preferences:{' '}
+                      </span>
+                      <span className="font-semibold text-[var(--text-primary)]">
+                        {customer.preferredFormatId
+                          ? (workspace.formats.find(
+                              ({ id }) => id === customer.preferredFormatId,
+                            )?.name ?? 'Unavailable')
+                          : 'Not set'}{' '}
+                        •{' '}
+                        {customer.skillLevelId
+                          ? (workspace.levels.find(
+                              ({ id }) => id === customer.skillLevelId,
+                            )?.name ?? 'Unavailable')
+                          : 'Not set'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1.5 text-xs">
+                  <span className="text-[var(--text-muted)]">
+                    Seated Players:
+                  </span>
+                  {seatedPlayers.length > 0 ? (
+                    <div className="space-y-1">
+                      {seatedPlayers.map((seat) => {
+                        const seatWind =
+                          'position' in seat ? seat.position : seat.wind;
+                        const seatSkill =
+                          ('playerSkillLevelName' in seat
+                            ? seat.playerSkillLevelName
+                            : seat.playerSkill) ?? hostedLevelName;
+                        return (
+                          <div
+                            key={'id' in seat ? seat.id : seatWind}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-[var(--text-primary)]"
+                          >
+                            <span className="font-medium">
+                              {seatWind[0]}:{' '}
+                              {seat.playerName ??
+                                (seat.status === 'held'
+                                  ? 'Held'
+                                  : seat.status === 'blocked'
+                                    ? 'Blocked'
+                                    : 'Booked')}
+                            </span>
+                            <span className="typo-caption text-[var(--text-secondary)]">
+                              {hostedFormatName ?? '—'} • {seatSkill ?? '—'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-[var(--text-secondary)]">
+                      No players seated yet
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* 3. Game & Seats */}
             <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-3.5">
               <p className="typo-label text-[var(--color-primary)]">
                 3. Seats, Format & Difficulty
@@ -650,19 +977,29 @@ export function BookingFlowModal({
                   <Input
                     type="number"
                     min={1}
-                    max={Math.max(1, freeCount)}
-                    disabled={flow === 'private' || !activeTable}
+                    aria-label="Number of seats"
+                    max={multiTable ? undefined : Math.max(1, freeCount)}
+                    step={1}
+                    disabled={
+                      !multiTable && (flow === 'private' || !activeTable)
+                    }
                     value={
-                      hold
-                        ? hold.positions.length
-                        : !activeTable
-                          ? ''
-                          : flow === 'private'
-                            ? freeCount
-                            : seatCount
+                      multiTable
+                        ? seatCount
+                        : hold
+                          ? hold.positions.length
+                          : !activeTable
+                            ? ''
+                            : flow === 'private'
+                              ? freeCount
+                              : seatCount
                     }
                     onChange={(e) => {
                       const raw = e.target.value;
+                      if (multiTable) {
+                        setSeatCount(raw);
+                        return;
+                      }
                       if (raw === '') {
                         setSeatCount('');
                         return;
@@ -702,56 +1039,69 @@ export function BookingFlowModal({
                   />
                 </FormField>
               </div>
-
-              {hostedSession && (
-                <div className="space-y-2">
-                  <div className="typo-caption space-y-1 rounded-[var(--radius-sm)] bg-[var(--bg-surface)] px-3 py-1.5">
-                    <p>
-                      Hosted table format & difficulty:{' '}
-                      <span className="font-semibold text-[var(--text-primary)]">
-                        {workspace.formats.find(
-                          ({ id }) => id === hostedSession.gameFormatId,
-                        )?.name ?? 'Unavailable'}{' '}
-                        •{' '}
-                        {workspace.levels.find(
-                          ({ id }) => id === hostedSession.skillLevelId,
-                        )?.name ?? 'Unavailable'}
-                      </span>
-                    </p>
-                    {customer && (
-                      <p>
-                        Customer preferences:{' '}
-                        <span className="font-semibold text-[var(--text-primary)]">
-                          {customer.preferredFormatId
-                            ? (workspace.formats.find(
-                                ({ id }) => id === customer.preferredFormatId,
-                              )?.name ?? 'Unavailable')
-                            : 'Not set'}{' '}
-                          •{' '}
-                          {customer.skillLevelId
-                            ? (workspace.levels.find(
-                                ({ id }) => id === customer.skillLevelId,
-                              )?.name ?? 'Unavailable')
-                            : 'Not set'}
-                        </span>
-                      </p>
-                    )}
-                  </div>
-                  {customerDifferences.length > 0 && (
-                    <div className="flex items-start gap-2 rounded-[var(--radius-sm)] border border-[var(--color-warning)]/40 bg-[var(--color-warning-soft)] px-3 py-2 text-xs text-[var(--color-warning)]">
-                      <AlertTriangle
-                        aria-hidden="true"
-                        className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                      />
-                      <span>
-                        Customer preferences differ from the hosted table for{' '}
-                        {customerDifferences.join(' and ')}.
-                      </span>
-                    </div>
-                  )}
+              {!multiTable && customerDifferences.length > 0 && (
+                <div className="flex items-start gap-2 rounded-[var(--radius-sm)] border border-[var(--color-warning)]/40 bg-[var(--color-warning-soft)] px-3 py-2 text-xs text-[var(--color-warning)]">
+                  <AlertTriangle
+                    aria-hidden="true"
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                  />
+                  <span>
+                    Customer preferences differ from the hosted table for{' '}
+                    {customerDifferences.join(' and ')}.
+                  </span>
                 </div>
               )}
             </div>
+            {multiTable && !groupFrozen && (
+              <section
+                className="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-default)] p-3.5"
+                aria-label="Available tables"
+              >
+                <div className="flex justify-between gap-2">
+                  <h3 className="typo-label">Available Tables</h3>
+                  <span className="typo-caption">
+                    {allocatedSeats} of {requestedSeats} seats selected
+                  </span>
+                </div>
+                {hasEnded ? (
+                  <p className="typo-caption">
+                    This slot has ended. Choose a later slot or date.
+                  </p>
+                ) : groupAvailability.isError ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void groupAvailability.refetch()}
+                  >
+                    Retry table availability
+                  </Button>
+                ) : groupAvailability.isLoading ? (
+                  <p role="status" className="typo-caption">
+                    Loading tables…
+                  </p>
+                ) : (
+                  <GroupTablePicker
+                    tables={groupTables}
+                    selected={allocations}
+                    canAdd={allocatedSeats < requestedSeats}
+                    slotTime={
+                      workspace.activeSlot
+                        ? `${workspace.activeSlot.start} – ${workspace.activeSlot.end}`
+                        : ''
+                    }
+                    onToggle={(id) => {
+                      const active = allocations.map(({ table }) => table.id);
+                      setSelection({
+                        key: groupContext,
+                        ids: active.includes(id)
+                          ? active.filter((item) => item !== id)
+                          : [...active, id],
+                      });
+                    }}
+                  />
+                )}
+              </section>
+            )}
           </fieldset>
 
           {/* 4. Payment Option */}
@@ -763,7 +1113,11 @@ export function BookingFlowModal({
               <FormField label="Payment Mode">
                 <Dropdown
                   fullWidth
-                  value={paymentMode}
+                  value={effectivePaymentMode}
+                  disabled={
+                    multiTable &&
+                    (!workspace.canRecordPayment || group.started || busy)
+                  }
                   onChange={(v) => setPaymentMode(v as 'pay_now' | 'pay_later')}
                   options={[
                     { label: 'Pay Now (Staff Verified)', value: 'pay_now' },
@@ -780,127 +1134,159 @@ export function BookingFlowModal({
                 />
               </FormField>
 
-              {paymentMode === 'pay_now' && (
-                <>
-                  <FormField label="Payment Method">
-                    <Dropdown
-                      fullWidth
-                      value={paymentMethod}
-                      onChange={(v) =>
-                        setPaymentMethod(
-                          v as 'UPI' | 'NetBanking' | 'Card' | 'Cash',
-                        )
-                      }
-                      options={[
-                        { label: 'UPI', value: 'UPI' },
-                        { label: 'NetBanking', value: 'NetBanking' },
-                        { label: 'Card', value: 'Card' },
-                        { label: 'Cash', value: 'Cash' },
-                      ]}
-                    />
-                  </FormField>
-                  <FormField label="UTR / Reference (Optional)">
-                    <Input
-                      type="text"
-                      placeholder="e.g. UTR123456"
-                      value={paymentRef}
-                      onChange={(e) => setPaymentRef(e.target.value)}
-                    />
-                  </FormField>
-                </>
+              {effectivePaymentMode === 'pay_now' && (
+                <div className="sm:col-span-2">
+                  <PaymentPartsEditor
+                    totalInr={
+                      (multiTable
+                        ? (quotedGroupTotal ?? 0)
+                        : (hold?.amountMinorUnits ??
+                          quote.currentData?.amountMinorUnits ??
+                          0)) / 100
+                    }
+                    parts={paymentParts}
+                    onChange={setPaymentParts}
+                    disabled={
+                      busy ||
+                      group.started ||
+                      (multiTable && quotedGroupTotal === undefined)
+                    }
+                  />
+                </div>
               )}
             </div>
           </div>
 
-          {/* Summary & Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2.5">
-            <div className="text-xs text-[var(--text-secondary)]">
-              {hold ? (
-                <span className="font-semibold text-[var(--text-primary)]">
-                  {hold.tableName} • {hold.positions.length}{' '}
-                  {hold.positions.length === 1 ? 'seat' : 'seats'}
-                  {hold.amountMinorUnits !== null &&
-                    ` • ${formatPrice(hold.amountMinorUnits)}`}
-                </span>
-              ) : activeTable && !canSelectSeats ? (
-                `Only ${freeCount} ${freeCount === 1 ? 'seat is' : 'seats are'} free in this slot.`
-              ) : activeTable ? (
-                <>
+          {!multiTable && customerDifferences.length > 0 && (
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-warning)]/40 bg-[var(--color-warning-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--text-primary)]">
+              <input
+                type="checkbox"
+                checked={agreedToMismatch}
+                onChange={(e) =>
+                  setMismatchAgreedKey(
+                    e.target.checked ? currentMismatchKey : null,
+                  )
+                }
+                className="h-3.5 w-3.5 rounded border-[var(--border-strong)] accent-[var(--color-primary)]"
+              />
+              <span>
+                Customer agreed to play on {hostedFormatName} ({hostedLevelName}
+                ) before confirming
+              </span>
+            </label>
+          )}
+
+          {multiTable ? (
+            <GroupBookingActions
+              group={group}
+              holds={locks.holds}
+              requestedSeats={requestedSeats}
+              total={quotedGroupTotal}
+              busy={busy}
+              canLock={groupCanLock}
+              canManageHolds={workspace.canManageFormHold}
+              quoteStatus={
+                groupQuote.isError
+                  ? 'error'
+                  : canQuoteGroup
+                    ? 'loading'
+                    : 'idle'
+              }
+              retryQuote={() => void groupQuote.refetch()}
+              onClose={() => void handleClose()}
+              onSubmit={(lockSeats) => void handleSubmit(lockSeats)}
+            />
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2.5">
+              <div className="text-xs text-[var(--text-secondary)]">
+                {hold ? (
                   <span className="font-semibold text-[var(--text-primary)]">
-                    {activeTable.name}
-                  </span>{' '}
-                  • {count} seat(s) •{' '}
-                  <span className="font-semibold text-[var(--color-primary)]">
-                    {quote.currentData
-                      ? formatPrice(quote.currentData.amountMinorUnits)
-                      : quote.isError
-                        ? 'Price unavailable'
-                        : 'Loading price…'}
+                    {hold.tableName} • {hold.positions.length}{' '}
+                    {hold.positions.length === 1 ? 'seat' : 'seats'}
+                    {hold.amountMinorUnits !== null &&
+                      ` • ${formatPrice(hold.amountMinorUnits)}`}
                   </span>
-                </>
-              ) : hasEnded ? (
-                'This slot has ended. Choose a later slot or date.'
-              ) : requestedTableIsFull ? (
-                'All seats are currently booked or locked.'
-              ) : tableId && availableTables.length > 0 ? (
-                'The selected table is unavailable. Choose another table.'
-              ) : (
-                'Select an available table to continue'
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => void handleClose()}
-                disabled={busy}
-              >
-                Cancel
-              </Button>
-              {hold ? (
+                ) : activeTable && !canSelectSeats ? (
+                  `Only ${freeCount} ${freeCount === 1 ? 'seat is' : 'seats are'} free in this slot.`
+                ) : activeTable ? (
+                  <>
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      {activeTable.name}
+                    </span>{' '}
+                    • {count} seat(s) •{' '}
+                    <span className="font-semibold text-[var(--color-primary)]">
+                      {quote.currentData
+                        ? formatPrice(quote.currentData.amountMinorUnits)
+                        : quote.isError
+                          ? 'Price unavailable'
+                          : 'Loading price…'}
+                    </span>
+                  </>
+                ) : hasEnded ? (
+                  'This slot has ended. Choose a later slot or date.'
+                ) : requestedTableIsFull ? (
+                  'All seats are currently booked or locked.'
+                ) : tableId && availableTables.length > 0 ? (
+                  'The selected table is unavailable. Choose another table.'
+                ) : (
+                  'Select an available table to continue'
+                )}
+              </div>
+              <div className="flex items-center gap-2">
                 <Button
                   type="button"
                   variant="secondary"
-                  onClick={() => void releaseSeats()}
+                  onClick={() => void handleClose()}
                   disabled={busy}
                 >
-                  {isReleasing ? 'Releasing…' : 'Release Seats'}
+                  Cancel
                 </Button>
-              ) : (
+                {hold ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void releaseSeats()}
+                    disabled={busy}
+                  >
+                    {isReleasing ? 'Releasing…' : 'Release Seats'}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void handleSubmit(true)}
+                    disabled={
+                      busy ||
+                      !canCreateBooking ||
+                      !workspace.canManageFormHold ||
+                      !canSelectSeats ||
+                      !quote.currentData ||
+                      quote.isFetching ||
+                      quote.isError
+                    }
+                  >
+                    Lock Seats
+                  </Button>
+                )}
                 <Button
                   type="button"
-                  variant="secondary"
-                  onClick={() => void handleSubmit(true)}
+                  onClick={() => void handleSubmit()}
                   disabled={
                     busy ||
                     !canCreateBooking ||
-                    !workspace.canManageFormHold ||
-                    !canSelectSeats ||
-                    !quote.currentData ||
-                    quote.isFetching ||
-                    quote.isError
+                    needsMismatchConsent ||
+                    (!hold &&
+                      (!canSelectSeats ||
+                        !quote.currentData ||
+                        quote.isFetching ||
+                        quote.isError))
                   }
                 >
-                  Lock Seats
+                  Confirm Booking
                 </Button>
-              )}
-              <Button
-                type="button"
-                onClick={() => void handleSubmit()}
-                disabled={
-                  busy ||
-                  !canCreateBooking ||
-                  (!hold &&
-                    (!canSelectSeats ||
-                      !quote.currentData ||
-                      quote.isFetching ||
-                      quote.isError))
-                }
-              >
-                Confirm Booking
-              </Button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </Modal>
 

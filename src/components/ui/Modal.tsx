@@ -46,7 +46,7 @@ export function Modal({
       <div
         role="dialog"
         aria-modal="true"
-        className={`relative z-10 w-full ${maxWidthClass} rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[var(--shadow-md)]`}
+        className={`glass-card card-gradient relative z-10 w-full ${maxWidthClass} rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[var(--shadow-md)]`}
       >
         <div className="flex items-start justify-between border-b border-[var(--border-default)] px-5 py-4">
           <div>

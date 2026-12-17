@@ -39,7 +39,7 @@ export function Drawer({
       <aside
         role="dialog"
         aria-modal="true"
-        className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-[var(--border-default)] bg-[var(--bg-card)] shadow-[var(--shadow-md)]"
+        className="glass-card card-gradient relative z-10 flex h-full w-full max-w-md flex-col border-l border-[var(--border-default)] bg-[var(--bg-card)] shadow-[var(--shadow-md)]"
       >
         <div className="flex items-start justify-between border-b border-[var(--border-default)] px-5 py-4">
           <div>

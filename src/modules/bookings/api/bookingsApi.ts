@@ -1,6 +1,8 @@
 import { baseApi, type Page } from '@/lib/http/baseApi';
 import { storeHeaders, type StoreScope } from '@/modules/session/tenantApi';
 
+import type { PaymentTransaction } from '@/components/payments/paymentTypes';
+
 export type Wind = 'east' | 'south' | 'west' | 'north';
 export interface TableAvailability {
   areaId: string | null;
@@ -14,6 +16,7 @@ export interface TableAvailability {
     status: 'free' | 'booked' | 'held' | 'blocked';
     playerName: string | null;
     playerSkillLevelName: string | null;
+    paymentStatus: 'paid' | 'not_paid' | null;
   }[];
   session: {
     bookingId: string | null;
@@ -31,9 +34,31 @@ export interface TableSlotBooking {
   seatCount: number;
   seatPositions: Wind[];
   status: 'held' | 'confirmed' | 'checked-in';
+  paymentStatus: 'paid' | 'not_paid' | null;
+}
+
+export interface BookingGroup {
+  id: string;
+  bookedSeatCount: number;
+  amountMinorUnits: string;
+  paidAmountMinorUnits: string;
+  bookings: {
+    id: string;
+    ref: string | null;
+    tableId: string;
+    bookingFlow: Booking['bookingFlow'];
+    bookedSeatCount: number;
+    reservedSeatCount: number;
+    paidAmountMinorUnits: number;
+    paymentStatus: Booking['paymentStatus'];
+    status: Booking['status'];
+    payments?: PaymentTransaction[];
+  }[];
 }
 
 export interface Booking {
+  group?: BookingGroup;
+  bookedSeatCount: number;
   bookingFlow: 'private' | 'host' | 'join' | null;
   gameFormatId: string | null;
   skillLevelId: string | null;
@@ -47,7 +72,7 @@ export interface Booking {
   tableId: string;
   customerProfileId: string | null;
   customerName: string;
-  customerPhone: string | null;
+  customerPhone?: string | null;
   startsAt: string;
   holdExpiresAt?: string | null;
   formHoldToken?: string;
@@ -55,6 +80,9 @@ export interface Booking {
   status:
     'held' | 'confirmed' | 'checked-in' | 'completed' | 'cancelled' | 'no-show';
   paymentStatus: string | null;
+  payments?: PaymentTransaction[];
+  paidAmountMinorUnits: number;
+  remainingAmountMinorUnits?: number;
   amountMinorUnits: number | null;
 }
 export type BookingAction =
@@ -72,7 +100,29 @@ export type Option = {
   name: string;
   isActive?: boolean;
   isPrivateLounge?: boolean;
+  seatsPerTable?: number;
 };
+
+type BookingQuote = { amountMinorUnits: number };
+type QuoteTable = {
+  tableId: string;
+  bookingMode: 'private' | 'host' | 'join';
+  seatCount?: number;
+};
+type QuoteScope = StoreScope & { date: string; slotId: string };
+
+const quoteRequest = ({
+  date,
+  slotId,
+  tableId,
+  bookingMode,
+  seatCount,
+  ...scope
+}: QuoteScope & QuoteTable) => ({
+  url: '/store/pricing/quote',
+  headers: storeHeaders(scope),
+  params: { date, slotId, tableId, bookingMode, seatCount },
+});
 
 const bookingTags = (scope: StoreScope) => [
   { type: 'Bookings' as const, id: scope.storeId },
@@ -216,9 +266,12 @@ export const bookingsApi = baseApi.injectEndpoints({
         fromDate?: string;
         toDate?: string;
         slotId?: string;
+        customerProfileId?: string;
+        view?: 'group' | 'table';
       }
     >({
       query: ({
+        view,
         page,
         limit,
         formatId,
@@ -226,6 +279,7 @@ export const bookingsApi = baseApi.injectEndpoints({
         fromDate,
         toDate,
         slotId,
+        customerProfileId,
         ...scope
       }) => ({
         url: '/store/bookings',
@@ -238,25 +292,39 @@ export const bookingsApi = baseApi.injectEndpoints({
           fromDate,
           toDate,
           slotId,
+          customerProfileId,
+          view,
         },
       }),
       providesTags: (_, __, scope) => [{ type: 'Bookings', id: scope.storeId }],
     }),
-    quote: build.query<
-      { amountMinorUnits: number },
-      StoreScope & {
-        date: string;
-        slotId: string;
-        tableId: string;
-        bookingMode: 'private' | 'host' | 'join';
-        seatCount?: number;
-      }
-    >({
-      query: ({ date, slotId, tableId, bookingMode, seatCount, ...scope }) => ({
-        url: '/store/pricing/quote',
+    booking: build.query<Booking, StoreScope & { bookingId: string }>({
+      query: ({ bookingId, ...scope }) => ({
+        url: `/store/bookings/${bookingId}`,
         headers: storeHeaders(scope),
-        params: { date, slotId, tableId, bookingMode, seatCount },
       }),
+      providesTags: (_, __, scope) => bookingTags(scope),
+    }),
+    groupQuote: build.query<
+      BookingQuote[],
+      QuoteScope & { tables: QuoteTable[] }
+    >({
+      async queryFn({ tables, ...scope }, _api, _extra, baseQuery) {
+        const amounts = await Promise.all(
+          tables.map((table) =>
+            baseQuery(quoteRequest({ ...scope, ...table })),
+          ),
+        );
+        const failure = amounts.find((result) => result.error);
+        if (failure?.error) return { error: failure.error };
+        return { data: amounts.map(({ data }) => data as BookingQuote) };
+      },
+      providesTags: (_, __, scope) => [
+        { type: 'Tables', id: scope.organizationId },
+      ],
+    }),
+    quote: build.query<BookingQuote, QuoteScope & QuoteTable>({
+      query: quoteRequest,
       providesTags: (_, __, scope) => [
         { type: 'Tables', id: scope.organizationId },
       ],

@@ -1,0 +1,310 @@
+import { useState } from 'react';
+import { Plus, Download, X } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  DataTable,
+  PageHeader,
+  type DataTableColumn,
+} from '@/components';
+import { DateTimeButton } from '@/components/ui/DateTimeButton';
+import {
+  FoodOrderPosModal,
+  SettleOrderPaymentModal,
+  useFoodOrders,
+} from '@/modules/food';
+import type { FoodOrder } from '@/utils/data/food/foodData';
+
+export default function FoodOrdersScreen() {
+  const vm = useFoodOrders();
+  const [posOpen, setPosOpen] = useState(false);
+  const [selectedOrderId, setSelectedOrderId] = useState<string>();
+
+  const settleTarget =
+    vm.orders.find(({ id }) => id === selectedOrderId) ?? null;
+
+  const columns: DataTableColumn<FoodOrder>[] = [
+    // {
+    //   key: 'ref',
+    //   header: 'Order Ref',
+    //   sortValue: (o) => o.orderRef,
+    //   render: (o) => (
+    //     <div className="flex items-center gap-2">
+    //       <UtensilsCrossed className="h-3.5 w-3.5 text-[var(--icon-accent)]" />
+    //       <span className="typo-mono font-semibold">{o.orderRef}</span>
+    //     </div>
+    //   ),
+    // },
+    {
+      key: 'table',
+      header: 'Table (Ref)',
+      sortValue: (o) => o.tableName,
+      className: 'w-[22%]',
+      render: (o) => (
+        <div>
+          <p className="font-medium">{o.tableName}</p>
+          {(o.customerName || o.customerPhone) && (
+            <p className="typo-caption">
+              {[o.customerName, o.customerPhone].filter(Boolean).join(' • ')}
+            </p>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'items',
+      header: 'Items',
+      className: 'w-[30%]',
+      render: (o) => (
+        <p className="max-w-xs truncate text-xs text-[var(--text-secondary)]">
+          {o.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
+        </p>
+      ),
+    },
+    {
+      key: 'total',
+      header: 'Total',
+      sortValue: (o) => o.totalAmountInr,
+      className: 'w-[12%]',
+      render: (o) => (
+        <span className="typo-mono font-semibold">₹{o.totalAmountInr}</span>
+      ),
+    },
+    {
+      key: 'payment',
+      header: 'Payment',
+      sortValue: (o) => o.paymentStatus,
+      className: 'w-[16%]',
+      // render: (o) => (
+      //   <Badge tone={o.paymentStatus === 'Paid' ? 'success' : 'warning'}>
+      //     {o.paymentStatus === 'Paid'
+      //       ? `Paid • ${o.paymentSummary}`
+      //       : o.paymentStatus === 'Partially paid'
+      //         ? `Partially paid • ₹${(o.paidAmountMinorUnits ?? 0) / 100}`
+      //         : o.paymentStatus}
+      //   </Badge>
+      // ),
+       render: (o) => (
+    <div className="flex flex-col items-start gap-1">
+      <Badge
+        tone={
+          o.paymentStatus === 'Paid'
+            ? 'success'
+            : o.paymentStatus === 'Partially paid'
+              ? 'warning'
+              : 'warning'
+        }
+      >
+        {o.paymentStatus}
+      </Badge>
+
+      {o.paymentStatus === 'Paid' && o.paymentSummary && (
+        <span className="text-[11px] leading-4 text-[var(--text-secondary)]">
+          {o.paymentSummary}
+        </span>
+      )}
+
+      {o.paymentStatus === 'Partially paid' && (
+        <span className="text-[11px] leading-4 text-[var(--text-secondary)]">
+          ₹{(o.paidAmountMinorUnits ?? 0) / 100} received
+        </span>
+      )}
+    </div>
+  ),
+    },
+    {
+      key: 'createdAtDate',
+      header: 'Date',
+      className: 'w-[10%]',
+      render: (o) => (
+        <span className="typo-mono text-xs text-[var(--text-secondary)]">
+          {new Date(o.createdAt).toLocaleDateString()}
+        </span>
+      ),
+    },
+    {
+      key: 'createdAtTime',
+      header: 'Time',
+      className: 'w-[10%]',
+      render: (o) => (
+        <span className="typo-mono text-xs text-[var(--text-secondary)]">
+          {new Date(o.createdAt).toLocaleTimeString()}
+        </span>
+      ),
+    },
+  ];
+
+
+  return (
+    <div className="space-y-6">
+      {/* <PageHeader
+        title="Food & Beverage Orders"
+        subtitle="Place table food orders and track Paid or To Be Paid status."
+        actions={
+
+          <Button
+            size="sm"
+            disabled={!vm.canCreate}
+            onClick={() => setPosOpen(true)}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Food Order
+          </Button>
+        }
+      /> */}
+            <PageHeader
+        title="Food & Beverage Orders"
+        subtitle="Place table food orders and track Paid or To Be Paid status."
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={vm.exporting || vm.loading}
+              onClick={vm.exportOrdersCsv}
+            >
+              <Download className="h-3.5 w-3.5" />
+              {vm.exporting ? 'Exporting…' : 'Export CSV'}
+            </Button>
+            <Button
+              size="sm"
+              disabled={!vm.canCreate}
+              onClick={() => setPosOpen(true)}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Food Order
+            </Button>
+          </div>
+        }
+      />
+
+
+       <div
+        className={`transition-opacity duration-200 ease-out ${
+          vm.loading ? 'pointer-events-none opacity-60' : 'opacity-100'
+        }`}
+      >
+      <DataTable
+        columns={columns}
+        data={vm.orders}
+        serverPagination={vm.pagination}
+        emptyTitle={
+          vm.loading
+            ? 'Loading orders…'
+            : vm.failed
+              ? 'Could not load orders'
+              : 'No orders found'
+        }
+        rowKey={(o) => o.id}
+        stickyHeader
+        filters={[
+          {
+            key: 'payment',
+            label: 'Payment',
+            value: vm.paymentFilterValue,
+            options: [
+              { label: 'Paid', value: 'paid' },
+              { label: 'Paid by Card', value: 'card' },
+              { label: 'Paid by UPI', value: 'upi' },
+              { label: 'Paid by Cash', value: 'cash' },
+              { label: 'To Be Paid', value: 'to_be_paid' },
+            ],
+            predicate: () => true,
+            onChange: vm.setPaymentFilter,
+            showInToolbar: false,
+          },
+          {
+            key: 'total',
+            label: 'Total',
+            value: vm.totalSortValue,
+            options: [
+              { label: 'Low to High', value: 'low_to_high' },
+              { label: 'High to Low', value: 'high_to_low' },
+            ],
+            predicate: () => true,
+            onChange: (value) =>
+              vm.setTotalSort(
+                value === 'low_to_high'
+                  ? 'asc'
+                  : value === 'high_to_low'
+                    ? 'desc'
+                    : 'none',
+              ),
+            showInToolbar: false,
+          },
+          {
+          key: 'table',
+          label: 'Table',
+          value: vm.tableFilterValue,
+          options: [
+            { label: 'Counter / Walk In', value: 'counter' },
+            ...vm.tables.map(({ id, name }) => ({ label: name, value: id })),
+          ],
+          // predicate: (o, value) => {
+          //   if (!value || value === 'all') return true;
+          //   const orderTable = (o.tableName ?? '').trim().toLowerCase();
+          //   if (value === 'counter') {
+          //     return (
+          //       orderTable.includes('counter') || orderTable.includes('walk')
+          //     );
+          //   }
+          //   const selected = vm.tables.find((t) => t.id === value);
+          //   if (!selected) return true;
+          //   return orderTable === selected.name.trim().toLowerCase();
+          // },
+          predicate:()=>true,
+          onChange: vm.setTableFilter,
+          showInToolbar: false,
+        },
+          {
+            key: 'createdAtDate',
+            label: 'Date',
+            value: vm.createdAtDateValue,
+            options: [],
+            predicate: () => true,
+            onChange: vm.setCreatedAtDate,
+            renderControl: (value: string, onChange: (value: string) => void) => (
+                <div className="inline-flex items-center gap-1">
+                <DateTimeButton
+                  mode="date"
+                  size="sm"
+                  value={value === 'all' ? '' : value}
+                  onChange={onChange}
+                />
+                {value !== 'all' && (
+                  <button
+                    type="button"
+                    aria-label="Clear date filter"
+                    onClick={() => onChange('all')}
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            ),
+            showInToolbar: false,
+          },
+        ]}
+        highlightRow={(o) => o.paymentStatus === 'To Be Paid'}
+        onRowClick={(o) => setSelectedOrderId(o.id)}
+        pageSize={10}
+        searchPlaceholder="Search order ref, table, or customer..."
+        onSearchChange={vm.setSearch}
+      />
+      </div>
+
+      <FoodOrderPosModal open={posOpen} onClose={() => setPosOpen(false)} />
+
+      <SettleOrderPaymentModal
+        key={settleTarget?.id}
+        order={settleTarget}
+        busy={vm.busy}
+        canSettle={vm.canSettle}
+        onClose={() => setSelectedOrderId(undefined)}
+        onConfirm={vm.settleOrder}
+      />
+    </div>
+  );
+}
+

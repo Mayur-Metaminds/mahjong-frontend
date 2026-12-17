@@ -13,12 +13,21 @@ export const customersApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     customers: build.query<
       Page<Customer>,
-      StoreScope & { page: number; phone?: string }
+      StoreScope & { page: number; phone?: string; search?: string }
     >({
-      query: ({ page, phone, ...scope }) => ({
+      query: ({ page, phone, search, ...scope }) => ({
         url: "/store/customers",
         headers: storeHeaders(scope),
-        params: { page, phone },
+        params: { page, phone, search },
+      }),
+      providesTags: (_, __, scope) => [
+        { type: "Customers", id: scope.organizationId },
+      ],
+    }),
+    customer: build.query<Customer, StoreScope & { customerId: string }>({
+      query: ({ customerId, ...scope }) => ({
+        url: `/store/customers/${customerId}`,
+        headers: storeHeaders(scope),
       }),
       providesTags: (_, __, scope) => [
         { type: "Customers", id: scope.organizationId },

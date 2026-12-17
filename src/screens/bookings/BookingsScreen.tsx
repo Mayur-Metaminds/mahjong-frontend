@@ -1,9 +1,12 @@
+import { Users } from 'lucide-react';
+import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
+import { useStorePath } from '@/modules/session/storePath';
 import { TableBookingDetailsModal } from '@/modules/bookings/components/TableBookingDetailsModal';
 import { TableActions } from '@/modules/tables/components/TableActions';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Copy, Edit2, Plus, UserPlus } from 'lucide-react';
+import { Copy, Edit2, Plus, UserPlus, UtensilsCrossed } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -20,6 +23,7 @@ import {
   RecordPaymentModal,
   useBookings,
 } from '@/modules/bookings';
+import { FoodOrderPosModal } from '@/modules/food';
 import {
   CinemaSeatMap,
   CreateAreaModal,
@@ -27,13 +31,18 @@ import {
   useTablesMap,
 } from '@/modules/tables';
 import type { BookingRecord } from '@/utils/data/bookings/list/bookingsData';
+import { PageEntrance, SlideUpItem } from '@/components/animation/PageEntrance';
 
 export default function BookingsScreen() {
   const navigate = useNavigate();
+  const path = useStorePath();
   const [chosenDate, setSelectedDate] = useState<string>();
   const [paymentTarget, setPaymentTarget] = useState<BookingRecord | null>(
     null,
   );
+  const [foodOrderOpen, setFoodOrderOpen] = useState(false);
+  const [groupBookingOpen, setGroupBookingOpen] = useState(false);
+  const foodEnabled = useStoreFeatures().enabled('food_pos_enabled');
   const workspace = useTablesMap(chosenDate);
   const selectedDate = workspace.date;
   const {
@@ -98,6 +107,7 @@ export default function BookingsScreen() {
     busy,
     joinWaitlist,
   } = useBookings({
+    view: activeTab === 'open' ? 'table' : undefined,
     fromDate:
       datePreset === 'custom' ? rangeFromDate : workspace.date || undefined,
     toDate:
@@ -113,7 +123,7 @@ export default function BookingsScreen() {
 
   const filteredBookingRecords = records;
 
-  const columns: DataTableColumn<BookingRecord>[] = [
+  const columns: DataTableColumn<(typeof records)[number]>[] = [
     {
       key: 'ref',
       header: 'Ref',
@@ -126,16 +136,13 @@ export default function BookingsScreen() {
       header: 'Player / Host',
       sortValue: (r) => r.hostName,
       render: (r) => {
-        const count =
-          r.seatNumbers && r.seatNumbers.length > 0
-            ? r.seatNumbers.length
-            : r.seatsBooked;
+        const count = r.seatsBooked;
         const seatLabel = `${count} ${count === 1 ? 'Seat' : 'Seats'}`;
         return (
           <div>
             <p className="font-medium">{r.hostName}</p>
             <p className="typo-caption">
-              {r.flow === 'private' ? 'Private Table' : 'Open Table'} •{' '}
+              {r.group ? 'Group Booking' : r.flow === 'private' ? 'Private Table' : 'Open Table'} •{' '}
               {r.tableName} • {seatLabel}
             </p>
           </div>
@@ -161,8 +168,8 @@ export default function BookingsScreen() {
       key: 'seats',
       header: 'Seats',
       render: (r) => (
-        <Badge tone={r.seatsBooked >= r.maxSeats ? 'primary' : 'success'}>
-          {r.seatsBooked} / {r.maxSeats}
+        <Badge tone="success">
+          {r.seatsBooked}
         </Badge>
       ),
     },
@@ -175,12 +182,13 @@ export default function BookingsScreen() {
             r.paymentStatus === 'Successful' || r.paymentStatus === 'Refunded'
               ? 'success'
               : r.paymentStatus === 'Pending' ||
+                  r.paymentStatus === 'Partially paid' ||
                   r.paymentStatus === 'Refund pending'
                 ? 'warning'
                 : 'danger'
           }
         >
-          ₹{r.amountInr} • {r.paymentStatus}
+          {r.paymentAmountLabel} • {r.paymentStatus}
         </Badge>
       ),
     },
@@ -196,7 +204,7 @@ export default function BookingsScreen() {
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => navigate(`/bookings/${r.id}`)}
+            onClick={() => navigate(path(`bookings/${r.id}`))}
           >
             <Edit2 className="h-3.5 w-3.5" />
             Edit
@@ -234,61 +242,83 @@ export default function BookingsScreen() {
               <Plus className="h-3.5 w-3.5" />
               Add Table
             </Button>
+            {foodEnabled && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setFoodOrderOpen(true)}
+              >
+                <UtensilsCrossed className="h-3.5 w-3.5" />
+                Food Order
+              </Button>
+            )}
             <Button size="sm" onClick={openModal}>
               <Plus className="h-3.5 w-3.5" />
               New Booking
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => setGroupBookingOpen(true)}>
+              <Users className="h-4 w-4" aria-hidden="true" />
+              Multi-Table / Group Booking
             </Button>
           </div>
         }
       />
 
       {/* Bigger Table View (Cinema Seat Map) + Table Management */}
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="typo-h3">Floor Tables ({visibleTables.length})</h2>
-            <p className="typo-caption">
-              Click any table to view/allot seats, or use the edit icon to
-              update table details.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <DateTimeButton
-              mode="date"
-              size="sm"
-              color="primary"
-              value={selectedDate}
-              onChange={setSelectedDate}
-            />
-            {slots.map((slot) => (
-              <button
-                key={slot.id}
-                type="button"
-                onClick={() => setSlot(slot.id)}
-                className={`cursor-pointer rounded-[var(--radius-md)] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                  selectedSlotId === slot.id
-                    ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
-                    : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {slot.start}–{slot.end}
-              </button>
-            ))}
-          </div>
-        </div>
+      <PageEntrance>
+        <SlideUpItem delay={0.5}>
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="typo-h3">
+                  Floor Tables ({visibleTables.length})
+                </h2>
+                <p className="typo-caption">
+                  Click any table to view/allot seats, or use the edit icon to
+                  update table details.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <DateTimeButton
+                  mode="date"
+                  size="sm"
+                  color="primary"
+                  value={selectedDate}
+                  onChange={setSelectedDate}
+                />
+                {slots.map((slot) => (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    onClick={() => setSlot(slot.id)}
+                    className={`cursor-pointer rounded-[var(--radius-md)] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                      selectedSlotId === slot.id
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                        : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {slot.start}–{slot.end}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        <CinemaSeatMap
-          slots={slots}
-          tables={visibleTables}
-          onSelectTable={(id) => {
-            const table = visibleTables.find((t) => t.id === id);
-            if (table) openModalForTable(table, selectedDate, selectedSlotId);
-          }}
-          onEditTable={openEditTable}
-        />
-      </Card>
+            <CinemaSeatMap
+              slots={slots}
+              tables={visibleTables}
+              onSelectTable={(id) => {
+                const table = visibleTables.find((t) => t.id === id);
+                if (table)
+                  openModalForTable(table, selectedDate, selectedSlotId);
+              }}
+              onEditTable={openEditTable}
+            />
+          </Card>
+        </SlideUpItem>
+      </PageEntrance>
 
       {/* Unified Tabs + Inline Filter Toolbar */}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs
           value={activeTab}
@@ -385,7 +415,8 @@ export default function BookingsScreen() {
           rowKey={(r) => r.id}
           stickyHeader
           highlightRow={(r) =>
-            r.status !== 'Cancelled' && r.paymentStatus === 'Pending'
+            r.status !== 'Cancelled' &&
+            ['Pending', 'Partially paid'].includes(r.paymentStatus)
           }
           rowClassName={(r) =>
             r.status === 'Cancelled'
@@ -478,7 +509,12 @@ export default function BookingsScreen() {
         />
       )}
 
-      {modalOpen && (
+      {groupBookingOpen && (
+        <BookingFlowModal multiTable open onClose={() => setGroupBookingOpen(false)}
+          initialDate={workspace.date} initialSlot={workspace.selectedSlotId} />
+      )}
+
+      {modalOpen && !groupBookingOpen && (
         <BookingFlowModal
           open
           onClose={closeModal}
@@ -491,8 +527,16 @@ export default function BookingsScreen() {
         />
       )}
 
+      {foodEnabled && (
+        <FoodOrderPosModal
+          open={foodOrderOpen}
+          onClose={() => setFoodOrderOpen(false)}
+        />
+      )}
+
       <RecordPaymentModal
-        booking={paymentTarget}
+        key={paymentTarget?.id}
+        booking={records.find(({ id }) => id === paymentTarget?.id) ?? null}
         busy={busy}
         onClose={() => setPaymentTarget(null)}
         onConfirm={(input) => recordPayment({ ...input, skipConfirm: true })}

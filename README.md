@@ -34,4 +34,4 @@ See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rule
 
 ## Connect to the backend
 
-The Axios client defaults to `http://localhost:3000/api/v1`. Set `VITE_API_URL` to use a different API base. Start the backend, sign in with an account that has a staff assignment, then select an organization and store in the dashboard. Axios sends the corresponding tenant headers for API requests. Feature screens continue to use fixture data. See the [frontend architecture](docs/frontend-architecture.md#6-multi-tenancy-auth--rbac-alignment-with-backend).
+The Axios client defaults to `http://localhost:3000/api/v1`. Set `VITE_API_URL` for another API base, such as `http://localhost:5089/api/v1`. SuperAdmins land at `/platform-portal`. Staff land at `/:storeSlug/bookings` for an authorized store. The switcher updates the URL, and Axios sends the matching tenant UUID headers. [Frontend architecture](docs/frontend-architecture.md#6-multi-tenancy-auth--rbac-alignment-with-backend)

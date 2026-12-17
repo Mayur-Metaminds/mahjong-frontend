@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search } from 'lucide-react';
 
@@ -24,6 +24,8 @@ interface DropdownProps {
   fullWidth?: boolean;
   className?: string;
   ariaLabel?: string;
+  triggerIcon?: ReactNode;
+  iconOnly?: boolean;
 }
 
 const colorClasses: Record<DropdownColor, string> = {
@@ -53,6 +55,8 @@ export function Dropdown({
   fullWidth = false,
   className = '',
   ariaLabel,
+  triggerIcon,
+  iconOnly = false,
 }: DropdownProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -140,6 +144,7 @@ export function Dropdown({
         type="button"
         disabled={disabled}
         aria-label={ariaLabel ?? label ?? placeholder}
+        title={iconOnly ? selected?.label ?? placeholder : undefined}
         aria-expanded={open}
         onClick={() => {
           if (disabled) return;
@@ -150,14 +155,26 @@ export function Dropdown({
           fullWidth ? 'w-full' : ''
         } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} ${
           colorClasses[color]
-        } ${sizeClasses[size]}`}
+        } ${
+          iconOnly
+            ? `h-7 w-7 justify-center rounded-[var(--radius-sm)] border-transparent p-0 ${
+                value !== 'all'
+                  ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                  : 'text-[var(--text-muted)] hover:bg-[var(--bg-muted)]'
+              }`
+            : sizeClasses[size]
+        }`}
       >
-        <span className="truncate">{selected?.label ?? placeholder}</span>
-        <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 transition-transform ${
-            open ? 'rotate-180' : ''
-          }`}
-        />
+        {!iconOnly && (
+          <span className="truncate">{selected?.label ?? placeholder}</span>
+        )}
+        {triggerIcon ?? (
+          <ChevronDown
+            className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+              open ? 'rotate-180' : ''
+            }`}
+          />
+        )}
       </button>
 
       {open &&

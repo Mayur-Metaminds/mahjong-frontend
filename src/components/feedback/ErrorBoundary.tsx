@@ -45,7 +45,7 @@ export class ErrorBoundary extends Component<
 
     return (
       <div
-        className={`flex flex-col items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--bg-card)] p-6 text-center ${
+        className={`glass-card card-gradient flex flex-col items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--bg-card)] p-6 text-center ${
           level === 'global' ? 'min-h-screen' : 'min-h-[240px]'
         }`}
       >

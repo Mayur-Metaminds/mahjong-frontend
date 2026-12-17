@@ -1,6 +1,9 @@
+import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
+import { useStorePath } from '@/modules/session/storePath';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Edit2, Plus, Wallet } from 'lucide-react';
+import { Edit2, Eye, Plus, Wallet } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -41,7 +44,10 @@ function preferenceOptions(options: Option[], selected: string | null) {
 }
 
 export default function CustomersScreen() {
+  const navigate = useNavigate();
+  const path = useStorePath();
   const access = useTenantAccess();
+  const membershipsEnabled = useStoreFeatures().enabled('memberships_enabled') && access.allows('read', 'Membership', 'organization');
   const scope = { ...access.scope, storeId: access.storeId ?? '' };
   const scopeKey = `${scope.sessionId}:${scope.organizationId}:${scope.storeId}`;
   const [paging, setPaging] = useState({ scopeKey, page: 1 });
@@ -178,6 +184,14 @@ export default function CustomersScreen() {
           <Button
             size="sm"
             variant="secondary"
+            onClick={() => navigate(path(`customers/${c.id}`))}
+          >
+            <Eye className="h-3.5 w-3.5" />
+            View
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
             disabled
             title="Wallet credits are unavailable"
           >
@@ -211,8 +225,9 @@ export default function CustomersScreen() {
       <PageHeader
         title="Customers & Wallet Credits"
         subtitle="Manage player profiles, credit validity, and staff-audited wallet adjustments."
-        actions={
-          canCreate && (
+        actions={<>
+          {membershipsEnabled && <Button size="sm" variant="secondary" onClick={() => navigate(path('customers/memberships'))}>Memberships</Button>}
+          {canCreate && (
             <Button
               size="sm"
               onClick={() => {
@@ -227,8 +242,8 @@ export default function CustomersScreen() {
               <Plus className="h-3.5 w-3.5" />
               Add Customer
             </Button>
-          )
-        }
+          )}
+        </>}
       />
 
       <DataTable

@@ -1,5 +1,5 @@
 import { axiosClient } from "@/lib/http/axiosClient";
-import type { PortalRole, SessionTokens } from "./sessionSlice";
+import type { AuthorizedStore, PortalRole, SessionTokens } from "./sessionSlice";
 
 export interface TenantOption {
   id: string;
@@ -7,7 +7,7 @@ export interface TenantOption {
 }
 
 type Envelope<T> = { success: true; data: T };
-type TenantPage = { items: TenantOption[]; meta: { totalPages: number } };
+type TenantPage<T> = { items: T[]; meta: { totalPages: number } };
 
 export async function signIn(email: string, password: string) {
   const response = await axiosClient.post<Envelope<SessionTokens>>(
@@ -21,16 +21,17 @@ export async function signOut(refreshToken: string) {
   await axiosClient.post("/auth/logout", { refreshToken });
 }
 
-async function listTenants(
+async function listTenants<T extends TenantOption>(
   path: "/organizations" | "/stores",
   signal: AbortSignal,
   organizationId?: string,
 ) {
-  const options: TenantOption[] = [];
+  const options: T[] = [];
   let page = 1;
   while (!signal.aborted) {
-    const response = await axiosClient.get<Envelope<TenantPage>>(path, {
+    const response = await axiosClient.get<Envelope<TenantPage<T>>>(path, {
       signal,
+      tenantScope: organizationId ? 'organization' : 'none',
       headers: organizationId
         ? { "X-Organization-Id": organizationId }
         : undefined,
@@ -49,7 +50,7 @@ export function listOrganizations(signal: AbortSignal) {
 }
 
 export function listStores(organizationId: string, signal: AbortSignal) {
-  return listTenants("/stores", signal, organizationId);
+  return listTenants<AuthorizedStore>("/stores", signal, organizationId);
 }
 
 let sessionCounter = 0;
@@ -93,7 +94,7 @@ export async function getSessionIdentity(
       : undefined,
   };
   const [profile, access] = await Promise.all([
-    axiosClient.get<Envelope<{ email: string | null }>>("/auth/me", options),
+    axiosClient.get<Envelope<{ email: string | null; stores: AuthorizedStore[] }>>("/auth/me", options),
     axiosClient.get<
       Envelope<{ permissions: { action: string; resource: string }[] }>
     >("/me/permissions", options),
@@ -102,12 +103,13 @@ export async function getSessionIdentity(
     ({ action, resource }) => `${action}:${resource}`,
   );
   const portalRole: PortalRole = platformPermissions.includes(
-    "create:Organization",
+    "read:PlatformOperations",
   )
     ? "super_admin"
     : "tenant";
   return {
     userEmail: profile.data.data.email,
+    authorizedStores: profile.data.data.stores ?? [],
     platformPermissions,
     portalRole,
   };
