@@ -4,7 +4,6 @@ import {
   Button,
   DataTable,
   PageHeader,
-  Tabs,
   type DataTableColumn,
 } from '@/components';
 import { MenuItemModal, useFoodMenu } from '@/modules/food';
