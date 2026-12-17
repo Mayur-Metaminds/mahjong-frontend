@@ -2,7 +2,7 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
-const STORAGE_KEY = 'margaery_theme';
+const STORAGE_KEY = 'mahjerie_theme';
 
 function readInitialMode(): ThemeMode {
   try {

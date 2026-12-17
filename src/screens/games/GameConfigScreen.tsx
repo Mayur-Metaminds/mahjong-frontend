@@ -159,7 +159,7 @@ export default function GameConfigScreen() {
     <div className="space-y-6">
       <PageHeader
         title="Game Config"
-        subtitle="Configure available Mahjong game formats and table seat rules."
+        subtitle="Configure available Mahjerie game formats and table seat rules."
         actions={
           <Button size="sm" onClick={openCreate} disabled={!canCreate}>
             <Plus className="h-3.5 w-3.5" />

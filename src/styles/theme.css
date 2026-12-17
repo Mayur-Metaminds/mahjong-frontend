@@ -1,6 +1,6 @@
 
 /* ==========================================================================
-   Margaery Frontend Design Tokens
+   Mahjerie Frontend Design Tokens
    Global Mahjong Burgundy / Ivory / Champagne / Wood Palette
    Original token values are retained in comments beside the active palette.
    ========================================================================== */
@@ -407,6 +407,7 @@
   /* --color-danger: #c05a70; */
   /* --color-danger: #e1a0ad; */
   --color-danger: #f27457;
+  --color-danger-bg: #5c1b26;
 
   /* --color-danger-button: #8c2639; */
   --color-danger-button: #f27457;

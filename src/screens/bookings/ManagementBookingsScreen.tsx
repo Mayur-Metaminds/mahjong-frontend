@@ -259,7 +259,9 @@ export default function ManagementBookingsScreen() {
     </div> */}
 
     <div className="flex items-center gap-1.5">
-      <Check size={13} className="text-[var(--color-success)]" />
+      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--color-success)] shadow-sm ring-1 ring-[var(--color-success)]/40">
+        <Check size={9} strokeWidth={3} />
+      </span>
       <span>Payment Successful</span>
     </div>
   </div>
@@ -349,7 +351,7 @@ export default function ManagementBookingsScreen() {
           ? `${seat.playerName} • ${seat.playerSkill ?? table.skillLevel ?? 'Skill not specified'}`
           : `${direction}: ${seat?.status ?? 'Unknown'}`
       }
-      className={`absolute ${positionClass} z-10 flex h-8 w-12 flex-col items-center justify-center overflow-hidden rounded-[4px] border text-center ${chairClass(seat?.status)}`}
+      className={`absolute ${positionClass} z-10 flex h-8 w-12 flex-col items-center justify-center rounded-[4px] border text-center ${chairClass(seat?.status)}`}
     >
       {hasPlayer ? (
         <>
@@ -367,10 +369,10 @@ export default function ManagementBookingsScreen() {
       )}
 
         {seat?.paymentSuccessful && (
-    <span className="absolute right-0.5 top-1 text-[var(--color-success)]">
-      <Check size={10} strokeWidth={3} />
-    </span>
-  )}
+          <span className="absolute -right-1.5 -top-1.5 z-20 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--color-success)] shadow-sm ring-1 ring-[var(--color-success)]/40">
+            <Check size={9} strokeWidth={3} />
+          </span>
+        )}
     </div>
   );
 };
