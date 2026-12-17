@@ -46,7 +46,7 @@ export default function EventBookingsScreen() {
       key: 'event',
       header: 'Event',
       sortValue: (b) => b.eventTitle,
-      render: (b) => <span className="font-medium">{b.eventTitle}</span>,
+      render: (b) => <div className="font-medium w-full !text-left">{b.eventTitle}</div>,
     },
     {
       key: 'tickets',

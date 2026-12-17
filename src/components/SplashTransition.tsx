@@ -35,11 +35,11 @@ export function useSplashLogoTransition() {
 
 export function BrandMark() {
   return (
-    <span className="block h-full w-full overflow-hidden rounded-full">
+    <span className="block overflow-hidden rounded-full">
       <img
         src="/assets/logo-m.png"
         alt="Mahjerie"
-        className="h-full w-full scale-[1.18] object-cover"
+        className="h-[300%] w-[300%] object-contain"
       />
     </span>
   );

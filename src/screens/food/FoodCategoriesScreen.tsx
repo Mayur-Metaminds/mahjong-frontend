@@ -13,20 +13,20 @@ import type { FoodCategoryRecord } from '@/utils/data/food/foodData';
 export default function FoodCategoriesScreen() {
   const vm = useFoodCategories();
   const filters: DataTableFilter<FoodCategoryRecord>[] = [
-  {
-    key: 'name',
-    label: 'Category',
-    value: vm.name ?? 'all',
-    options: [
-      { label: 'Snacks', value: 'Snacks' },
-      { label: 'Beverages', value: 'Beverages' },
-      { label: 'Meals', value: 'Meals' },
-      { label: 'Desserts', value: 'Desserts' },
-    ],
-    showInToolbar: false,
-    onChange: (value) =>
-      vm.setName(value === 'all' ? undefined : value),
-  },
+{
+  key: 'name',
+  label: 'Category',
+  value: vm.name ?? 'all',
+  options: [
+    ...vm.categories.map((category) => ({
+      label: category.name,
+      value: category.name,
+    })),
+  ],
+  showInToolbar: false,
+  onChange: (value) =>
+    vm.setName(value === 'all' ? undefined : value),
+},
   {
     key: 'items',
     label: 'Menu Items',
@@ -85,9 +85,9 @@ export default function FoodCategoriesScreen() {
         <div className="flex items-start gap-2.5">
           <Tag className="mt-0.5 h-4 w-4 shrink-0 text-[var(--icon-accent)]" />
           <div>
-            <p className="font-medium">{c.name}</p>
+            <p className="font-medium text-left">{c.name}</p>
             {c.description && (
-              <p className="typo-caption max-w-md">{c.description}</p>
+              <p className="typo-caption max-w-md text-left">{c.description}</p>
             )}
           </div>
         </div>
