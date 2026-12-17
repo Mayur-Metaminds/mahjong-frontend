@@ -35,13 +35,28 @@ export function useSplashLogoTransition() {
 
 export function BrandMark() {
   return (
-    <span className="block h-full w-full overflow-hidden rounded-full">
-      <img
-        src="/assets/logo-m.png"
-        alt="Mahjerie"
-        className="h-full w-full scale-[1.18] object-cover"
-      />
-    </span>
+    // <svg
+    //   className="h-1/2 w-1/2"
+    //   viewBox="0 0 24 24"
+    //   fill="none"
+    //   stroke="currentColor"
+    //   strokeWidth="2.5"
+    // >
+    //   <path
+    //     d="M4 12c2-3 6-3 8 0s6 3 8 0"
+    //     strokeLinecap="round"
+    //   />
+    //   <path
+    //     d="M4 16c2-3 6-3 8 0s6 3 8 0"
+    //     strokeLinecap="round"
+    //   />
+    // </svg>
+        <img
+      src="/logo-m.png"
+      alt="Brand Logo"
+      className="h-full w-full object-contain"
+      draggable={false}
+    />
   );
 }
 
@@ -170,7 +185,8 @@ export function SplashTransition({
             ease: [0.22, 1, 0.36, 1],
           }}
           onAnimationComplete={handleLogoAnimationComplete}
-          className="flex items-center justify-center rounded-full bg-[var(--color-primary)] text-[var(--color-primary-foreground)] shadow-lg"
+          className="flex items-center justify-center overflow-hidden rounded-full"
+          // className="flex items-center justify-center rounded-2xl bg-[var(--color-primary)] text-[var(--color-primary-foreground)] shadow-lg"
         >
           <BrandMark />
         </motion.div>
