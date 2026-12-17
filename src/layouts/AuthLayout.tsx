@@ -11,7 +11,13 @@ export function AuthLayout() {
       <Card className="w-full max-w-md p-6">
         <div className="mb-6 flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-primary)] text-sm font-bold text-[var(--color-primary-foreground)]">
-            M
+            {/* M */}
+            <img
+      src="/logo-m.png"
+      alt="Brand Logo"
+      className="h-full w-full object-contain"
+      draggable={false}
+    />
           </div>
           <div>
             <p className="typo-h3">Margaery</p>
