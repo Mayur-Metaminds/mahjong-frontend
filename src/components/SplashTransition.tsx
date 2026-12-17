@@ -170,12 +170,7 @@ export function SplashTransition({
             ease: [0.22, 1, 0.36, 1],
           }}
           onAnimationComplete={handleLogoAnimationComplete}
-<<<<<<< HEAD
-          className="flex items-center justify-center overflow-hidden rounded-full"
-          // className="flex items-center justify-center rounded-2xl bg-[var(--color-primary)] text-[var(--color-primary-foreground)] shadow-lg"
-=======
           className="flex items-center justify-center rounded-full bg-[var(--color-primary)] text-[var(--color-primary-foreground)] shadow-lg"
->>>>>>> e882f823ea87e55efeab565e48302b33de26e70b
         >
           <BrandMark />
         </motion.div>
