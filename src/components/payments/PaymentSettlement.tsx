@@ -50,7 +50,7 @@ export function PaymentSettlement({
   const [createLink, creating] = paymentLinksApi.useCreatePaymentLinkMutation();
   const key = useSubmissionKey();
   const retrySlot = JSON.stringify([
-    'mahjong-payment-link',
+    'mahjerie-payment-link',
     scope.sessionId,
     scope.organizationId,
     scope.storeId,

@@ -1,6 +1,6 @@
 import type { BrowserSession } from './sessionSlice';
 
-const storageKey = 'margaery_session_v1';
+const storageKey = 'mahjerie_session_v1';
 
 function isId(value: unknown): value is string | null {
   return value === null || (typeof value === 'string' && value.length > 0);

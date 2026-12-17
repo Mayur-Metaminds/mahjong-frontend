@@ -14,7 +14,7 @@ export function AuthLayout() {
             M
           </div>
           <div>
-            <p className="typo-h3">Margaery</p>
+            <p className="typo-h3">Mahjerie</p>
             <p className="typo-caption">Parlor Booking & Management</p>
           </div>
         </div>

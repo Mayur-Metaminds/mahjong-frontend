@@ -36,7 +36,7 @@ export default function ReportsScreen() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `margaery-report-${fromDate}-to-${toDate}.csv`;
+    link.download = `mahjerie-report-${fromDate}-to-${toDate}.csv`;
     link.click();
     URL.revokeObjectURL(url);
     toast.success('CSV report downloaded');

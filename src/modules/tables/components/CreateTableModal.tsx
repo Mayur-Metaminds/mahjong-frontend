@@ -68,7 +68,7 @@ function TableEditor({
     <Modal
       open
       onClose={onClose}
-      title={editingTable ? 'Edit Mahjong Table' : 'Create Mahjong Table'}
+      title={editingTable ? 'Edit Mahjerie Table' : 'Create Mahjerie Table'}
       subtitle="Assign a playing area and pricing tier to the table."
     >
       <form
