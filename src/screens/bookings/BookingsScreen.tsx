@@ -26,7 +26,6 @@ import {
 import { FoodOrderPosModal } from '@/modules/food';
 import {
   CinemaSeatMap,
-  CreateAreaModal,
   CreateTableModal,
   useTablesMap,
 } from '@/modules/tables';
@@ -50,16 +49,11 @@ export default function BookingsScreen() {
     areas,
     selectedSlotId,
     visibleTables,
-    createAreaOpen,
     createTableOpen,
     editingTable,
-    openCreateArea,
-    closeCreateArea,
-    openCreateTable,
     openEditTable,
     closeCreateTable,
     setSlot,
-    submitNewArea,
     submitNewTable,
     submitEditTable,
   } = workspace;
@@ -234,14 +228,6 @@ export default function BookingsScreen() {
         subtitle="Manage physical tables in the bigger floor view and track booked players by date and time."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={openCreateArea}>
-              <Plus className="h-3.5 w-3.5" />
-              Create Area
-            </Button>
-            <Button variant="secondary" size="sm" onClick={openCreateTable}>
-              <Plus className="h-3.5 w-3.5" />
-              Add Table
-            </Button>
             {foodEnabled && (
               <Button
                 variant="secondary"
@@ -540,12 +526,6 @@ export default function BookingsScreen() {
         busy={busy}
         onClose={() => setPaymentTarget(null)}
         onConfirm={(input) => recordPayment({ ...input, skipConfirm: true })}
-      />
-
-      <CreateAreaModal
-        open={createAreaOpen}
-        onClose={closeCreateArea}
-        onCreateArea={submitNewArea}
       />
 
       <CreateTableModal
