@@ -126,7 +126,7 @@ export default function FoodCategoriesScreen() {
       header: 'Actions',
       sticky: 'right',
       render: (c) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between px-2">
           <Button
             size="sm"
             variant="secondary"

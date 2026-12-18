@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+
+import { useMemo, useRef, useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import {
   Minus,
@@ -21,6 +22,7 @@ import {
 import { CustomerPhoneAutocomplete } from '@/components/forms/CustomerPhoneAutocomplete';
 import { useSubmissionKey } from '@/lib/http/submissionKey';
 import { customersApi } from '@/modules/customers/api/customersApi';
+import { bookingsApi } from '@/modules/bookings/api/bookingsApi';
 import type {
   FoodOrderItem,
   FoodPaymentStatus,
@@ -39,12 +41,25 @@ interface FoodOrderPosModalProps {
   open: boolean;
   onClose: () => void;
   defaultTableId?: string;
+  date: string;
+  slotId: string;
 }
+
+type TableBookingContact = {
+  bookingId: string;
+  playerName: string;
+  customerName: string;
+  customerPhone: string;
+  customerProfileId: string | null;
+};
 
 export function FoodOrderPosModal(props: FoodOrderPosModalProps) {
   const access = useFoodScope();
+
   if (!props.open) return null;
+
   const { sessionId, organizationId, storeId } = access.scope;
+
   return (
     <FoodOrderForm
       key={JSON.stringify([sessionId, organizationId, storeId])}
@@ -58,32 +73,46 @@ function FoodOrderForm({
   open,
   onClose,
   defaultTableId,
+  date,
+  slotId,
   access,
-}: FoodOrderPosModalProps & { access: ReturnType<typeof useFoodScope> }) {
+}: FoodOrderPosModalProps & {
+  access: ReturnType<typeof useFoodScope>;
+}) {
   const { scope, ready, allows } = access;
+
   const canCreate = ready && allows('create', 'FoodOrder');
   const canRecord = ready && allows('recordPayment', 'Payment');
+
   const catalog = foodApi.useFoodMenuQuery(
     { ...scope, availableOnly: true },
     { skip: !canCreate },
   );
+
   const categories = foodApi.useFoodCategoriesQuery(
     { ...scope, activeOnly: true },
     { skip: !canCreate },
   );
+
   const activeCategories = categories.currentData ?? [];
+
   const menuItems = useMemo(
     () => (catalog.currentData ?? []).map(toFoodMenuItem),
     [catalog.currentData],
   );
+
   const tablesQuery = foodApi.useFoodOrderTablesQuery(scope, {
     skip: !canCreate,
   });
+
   const [createOrder, ordering] = foodApi.useCreateFoodOrderMutation();
   const orderKey = useSubmissionKey();
+
   const [lookup, lookingUp] = customersApi.useLazyCustomersQuery();
   const [createCustomer, creating] = customersApi.useCreateCustomerMutation();
-  const customerKey = useSubmissionKey();
+
+  const [getBooking] = bookingsApi.useLazyBookingQuery();
+
   const lookupVersion = useRef(0);
 
   const tableOptions = [
@@ -97,25 +126,166 @@ function FoodOrderForm({
   const [category, setCategory] = useState('All');
   const [search, setSearch] = useState('');
   const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [tableId, setTableId] = useState(defaultTableId || 'counter');
+
+  const [tableId, setTableId] = useState(
+    defaultTableId || 'counter',
+  );
+
   const [customerName, setCustomerName] = useState('');
   const [customerProfileId, setCustomerProfileId] = useState<string>();
   const [customerPhone, setCustomerPhone] = useState('');
-  const [paymentChoice, setPaymentStatus] = useState<FoodPaymentStatus>('Paid');
+
+  const [paymentChoice, setPaymentStatus] =
+    useState<FoodPaymentStatus>('Paid');
+
   const paymentStatus = canRecord ? paymentChoice : 'To Be Paid';
-  const [paymentParts, setPaymentParts] = useState<PaymentPartDraft[]>(() =>
-    createDefaultPaymentParts('Cash'),
+
+  const [paymentParts, setPaymentParts] = useState<PaymentPartDraft[]>(
+    () => createDefaultPaymentParts('Cash'),
   );
+
   const [customerPopupOpen, setCustomerPopupOpen] = useState(false);
   const [newCustName, setNewCustName] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
   const [newCustEmail, setNewCustEmail] = useState('');
 
+  // Table booking contact state
+  const [tableContacts, setTableContacts] = useState<
+    TableBookingContact[]
+  >([]);
+
+  const [selectedContact, setSelectedContact] = useState('');
+  const [contactsLoading, setContactsLoading] = useState(false);
+
+  // Fetch bookings for the selected table, date and slot.
+  const tableBookingsQuery = bookingsApi.useTableSlotBookingsQuery(
+    {
+      ...scope,
+      tableId,
+      date,
+      slotId,
+    },
+    {
+      skip:
+        !canCreate ||
+        !open ||
+        tableId === 'counter' ||
+        !date ||
+        !slotId,
+    },
+  );
+
+  const dietaryTagLabels: Record<string, string> = {
+    VEGETARIAN: 'Vegetarian',
+    CONTAINS_EGG: 'Contains egg',
+    MEAT_POULTRY: 'Meat / poultry',
+    JAIN_FRIENDLY: 'Jain-friendly',
+  };
+
+  // Load full booking details and collect booking contact numbers.
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadTableContacts = async () => {
+      setTableContacts([]);
+      setSelectedContact('');
+
+      if (
+        !open ||
+        !canCreate ||
+        tableId === 'counter' ||
+        !date ||
+        !slotId
+      ) {
+        setContactsLoading(false);
+        return;
+      }
+
+      const bookings = tableBookingsQuery.currentData?.bookings;
+
+      if (!bookings) {
+        setContactsLoading(tableBookingsQuery.isFetching);
+        return;
+      }
+
+      if (bookings.length === 0) {
+        setContactsLoading(false);
+        return;
+      }
+
+      setContactsLoading(true);
+
+      try {
+        const results = await Promise.all(
+          bookings.map(async (item) => {
+            const booking = await getBooking({
+              ...scope,
+              bookingId: item.bookingId,
+            }).unwrap();
+
+            if (!booking.customerPhone) {
+              return null;
+            }
+
+            return {
+              bookingId: booking.id,
+              playerName: item.playerName,
+              customerName: booking.customerName,
+              customerPhone: booking.customerPhone,
+              customerProfileId: booking.customerProfileId,
+            };
+          }),
+        );
+
+        if (!cancelled) {
+          setTableContacts(
+            results.filter(
+              (contact): contact is TableBookingContact =>
+                contact !== null,
+            ),
+          );
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error(
+            'Unable to load table booking contacts:',
+            error,
+          );
+          toast.error('Could not load table booking contacts');
+        }
+      } finally {
+        if (!cancelled) {
+          setContactsLoading(false);
+        }
+      }
+    };
+
+    void loadTableContacts();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    open,
+    canCreate,
+    tableId,
+    date,
+    slotId,
+    tableBookingsQuery.currentData,
+    tableBookingsQuery.isFetching,
+    getBooking,
+  ]);
+
   const filteredMenu = useMemo(() => {
     const q = search.trim().toLowerCase();
+
     return menuItems.filter((item) => {
-      if (category !== 'All' && item.categoryId !== category) return false;
+      if (category !== 'All' && item.categoryId !== category) {
+        return false;
+      }
+
       if (!q) return true;
+
       return (
         item.name.toLowerCase().includes(q) ||
         item.description.toLowerCase().includes(q)
@@ -125,8 +295,10 @@ function FoodOrderForm({
 
   const cartItems: FoodOrderItem[] = useMemo(() => {
     const items: FoodOrderItem[] = [];
+
     for (const item of menuItems) {
       const qty = quantities[item.id] ?? 0;
+
       if (qty > 0) {
         items.push({
           menuItemId: item.id,
@@ -137,6 +309,7 @@ function FoodOrderForm({
         });
       }
     }
+
     return items;
   }, [menuItems, quantities]);
 
@@ -145,95 +318,183 @@ function FoodOrderForm({
       (sum, item) => sum + Math.round(item.lineTotalInr * 100),
       0,
     ) / 100;
+
   const hasUnavailableItems =
     Object.keys(quantities).length !== cartItems.length;
 
   const setQty = (id: string, delta: number) => {
     setQuantities((prev) => {
-      if (!prev[id] && delta > 0 && Object.keys(prev).length >= 40) return prev;
-      const next = Math.min(100, Math.max(0, (prev[id] ?? 0) + delta));
+      if (
+        !prev[id] &&
+        delta > 0 &&
+        Object.keys(prev).length >= 40
+      ) {
+        return prev;
+      }
+
+      const next = Math.min(
+        100,
+        Math.max(0, (prev[id] ?? 0) + delta),
+      );
+
       if (next === 0) {
         const copy = { ...prev };
         delete copy[id];
         return copy;
       }
+
       return { ...prev, [id]: next };
     });
   };
 
-  const openQuickCustomerPopup = (prefillPhone = customerPhone) => {
+  const openQuickCustomerPopup = (
+    prefillPhone = customerPhone,
+  ) => {
     setNewCustPhone(prefillPhone);
     setNewCustName(customerName);
     setNewCustEmail('');
     setCustomerPopupOpen(true);
   };
 
-  const handlePhoneLookup = async (targetPhone = customerPhone) => {
+  const handlePhoneLookup = async (
+    targetPhone = customerPhone,
+  ) => {
     if (!ready || !allows('read', 'CustomerProfile')) return;
+
     const entered = targetPhone.trim();
+
     if (!entered) {
       openQuickCustomerPopup('');
       return;
     }
+
     if (!isValidTenDigitPhone(entered)) {
-      toast.error('Enter a valid country code and 10-digit phone number');
+      toast.error(
+        'Enter a valid country code and 10-digit phone number',
+      );
       return;
     }
+
     const version = ++lookupVersion.current;
+
     try {
       const { items } = await lookup({
         ...scope,
         phone: entered,
         page: 1,
       }).unwrap();
+
       if (version !== lookupVersion.current) return;
+
       const found = items[0];
+
       if (!found) {
         openQuickCustomerPopup(entered);
         return;
       }
+
       setCustomerProfileId(found.id);
       setCustomerName(found.displayName);
       setCustomerPhone(found.phone);
+
       toast.success('Customer matched');
     } catch (error) {
-      toast.error((error as { message?: string }).message ?? 'Lookup failed');
+      toast.error(
+        (error as { message?: string }).message ?? 'Lookup failed',
+      );
     }
   };
 
   const handleSaveQuickCustomer = async () => {
-    if (!ready || !allows('create', 'CustomerProfile') || creating.isLoading)
+    if (
+      !ready ||
+      !allows('create', 'CustomerProfile') ||
+      creating.isLoading
+    ) {
       return;
+    }
+
     const displayName = newCustName.trim();
     const phone = newCustPhone.trim();
     const email = newCustEmail.trim();
+
     if (!displayName || !isValidTenDigitPhone(phone)) {
-      toast.error('Customer name and 10-digit phone number are required');
+      toast.error(
+        'Customer name and 10-digit phone number are required',
+      );
       return;
     }
-    const data = { displayName, phone, ...(email ? { email } : {}) };
+
+    const data = {
+      displayName,
+      phone,
+      ...(email ? { email } : {}),
+    };
+
     try {
       const created = await createCustomer({
         scope,
         data,
         key: customerKey.for(data),
       }).unwrap();
+
       ++lookupVersion.current;
+
       setCustomerProfileId(created.id);
       setCustomerName(created.displayName);
       setCustomerPhone(created.phone);
       setCustomerPopupOpen(false);
+
       customerKey.clear();
+
       toast.success('Customer added');
     } catch (error) {
       toast.error(
-        (error as { message?: string }).message ?? 'Could not save customer',
+        (error as { message?: string }).message ??
+          'Could not save customer',
       );
     }
   };
 
+  const handleTableChange = (value: string) => {
+    setTableId(value);
+
+    // Clear previous table's selected booking contact.
+    setTableContacts([]);
+    setSelectedContact('');
+
+    // Clear previous customer details.
+    setCustomerProfileId(undefined);
+    setCustomerName('');
+    setCustomerPhone('');
+
+    ++lookupVersion.current;
+  };
+
+  const handleContactChange = (bookingId: string) => {
+    setSelectedContact(bookingId);
+
+    const contact = tableContacts.find(
+      (item) => item.bookingId === bookingId,
+    );
+
+    if (!contact) return;
+
+    ++lookupVersion.current;
+
+    setCustomerName(contact.customerName);
+    setCustomerPhone(contact.customerPhone);
+    setCustomerProfileId(
+      contact.customerProfileId ?? undefined,
+    );
+
+    toast.success('Booking contact selected');
+  };
+
   const resetAndClose = () => {
-    if (!ordering.isLoading && !creating.isLoading) onClose();
+    if (!ordering.isLoading && !creating.isLoading) {
+      onClose();
+    }
   };
 
   const handlePlaceOrder = async () => {
@@ -242,31 +503,44 @@ function FoodOrderForm({
       ordering.isLoading ||
       !cartItems.length ||
       hasUnavailableItems
-    )
+    ) {
       return;
+    }
+
     if (!tableOptions.some(({ value }) => value === tableId)) {
       toast.error('Select a table or Counter / Walk-in');
       return;
     }
-    if (customerPhone && !isValidTenDigitPhone(customerPhone)) {
-      toast.error('Enter a valid phone number or leave it blank');
+
+    if (
+      customerPhone &&
+      !isValidTenDigitPhone(customerPhone)
+    ) {
+      toast.error(
+        'Enter a valid phone number or leave it blank',
+      );
       return;
     }
+
     let paymentPayload: Pick<
       FoodOrderInput,
       'paymentMethod' | 'paymentRef' | 'payments'
     > = {};
+
     if (paymentStatus === 'Paid') {
       const validated = validateAndBuildPayments(
         paymentParts,
         Math.round(grandTotal * 100),
       );
+
       if (!validated.ok) {
         toast.error(validated.error);
         return;
       }
+
       paymentPayload = validated.data;
     }
+
     const data: FoodOrderInput = {
       tableId: tableId === 'counter' ? undefined : tableId,
       customerProfileId,
@@ -276,23 +550,30 @@ function FoodOrderForm({
         menuItemId,
         quantity,
       })),
-      paymentStatus: paymentStatus === 'Paid' ? 'paid' : 'to_be_paid',
+      paymentStatus:
+        paymentStatus === 'Paid' ? 'paid' : 'to_be_paid',
       ...paymentPayload,
     };
+
     try {
       const order = await createOrder({
         scope,
         data,
         key: orderKey.for({ scope, data }),
       }).unwrap();
+
       toast.success(
-        `Food order ${order.orderRef} placed • ₹${order.totalAmountMinorUnits / 100}`,
+        `Food order ${order.orderRef} placed • ₹${
+          order.totalAmountMinorUnits / 100
+        }`,
       );
+
       orderKey.clear();
       onClose();
     } catch (error) {
       toast.error(
-        (error as { message?: string }).message ?? 'Could not place order',
+        (error as { message?: string }).message ??
+          'Could not place order',
       );
     }
   };
@@ -322,20 +603,22 @@ function FoodOrderForm({
             </div>
 
             <div className="flex flex-wrap gap-1.5">
-              {[{ id: 'All', name: 'All' }, ...activeCategories].map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategory(cat.id)}
-                  className={`cursor-pointer rounded-[var(--radius-md)] border px-2.5 py-1 text-xs font-medium transition-colors ${
-                    category === cat.id
-                      ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
-                      : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              ))}
+              {[{ id: 'All', name: 'All' }, ...activeCategories].map(
+                (cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setCategory(cat.id)}
+                    className={`cursor-pointer rounded-[var(--radius-md)] border px-2.5 py-1 text-xs font-medium transition-colors ${
+                      category === cat.id
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                        : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {cat.name}
+                  </button>
+                ),
+              )}
             </div>
 
             <div className="grid max-h-[55vh] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
@@ -350,8 +633,10 @@ function FoodOrderForm({
                         : 'No available items found.'}
                 </p>
               )}
+
               {filteredMenu.map((item) => {
                 const qty = quantities[item.id] ?? 0;
+
                 return (
                   <div
                     key={item.id}
@@ -366,10 +651,24 @@ function FoodOrderForm({
                         <p className="text-xs font-semibold text-[var(--text-primary)]">
                           {item.name}
                         </p>
-                          <div className="shrink-0 [&_*]:whitespace-nowrap">
-    <Badge tone="neutral">{item.category}</Badge>
-  </div>
+
+                        <div className="shrink-0 [&_*]:whitespace-nowrap">
+                          <Badge tone="neutral">
+                            {item.category}
+                          </Badge>
+                        </div>
                       </div>
+
+                      {item.dietaryTags.length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {item.dietaryTags.map((tag) => (
+                            <Badge key={tag} tone="neutral">
+                              {dietaryTagLabels[tag] ?? tag}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+
                       {item.description && (
                         <p className="typo-caption mt-1 line-clamp-2">
                           {item.description}
@@ -381,6 +680,7 @@ function FoodOrderForm({
                       <span className="typo-mono text-xs font-semibold text-[var(--color-primary)]">
                         ₹{item.amountInr}
                       </span>
+
                       {qty === 0 ? (
                         <Button
                           type="button"
@@ -401,9 +701,11 @@ function FoodOrderForm({
                           >
                             <Minus className="h-3 w-3" />
                           </Button>
+
                           <span className="w-5 text-center typo-mono text-xs font-semibold">
                             {qty}
                           </span>
+
                           <Button
                             type="button"
                             size="sm"
@@ -418,6 +720,7 @@ function FoodOrderForm({
                   </div>
                 );
               })}
+
               {filteredMenu.length === 0 && (
                 <p className="typo-caption col-span-full py-6 text-center">
                   No available items match your filter.
@@ -432,10 +735,17 @@ function FoodOrderForm({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   <ShoppingBag className="h-4 w-4 text-[var(--icon-accent)]" />
+
                   <span className="text-xs font-semibold text-[var(--text-primary)]">
-                    Cart ({cartItems.reduce((s, i) => s + i.quantity, 0)} items)
+                    Cart (
+                    {cartItems.reduce(
+                      (s, i) => s + i.quantity,
+                      0,
+                    )}{' '}
+                    items)
                   </span>
                 </div>
+
                 {cartItems.length > 0 && (
                   <button
                     type="button"
@@ -459,19 +769,27 @@ function FoodOrderForm({
                       className="flex items-center justify-between gap-2 text-xs"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium">{item.name}</p>
+                        <p className="truncate font-medium">
+                          {item.name}
+                        </p>
+
                         <p className="typo-caption">
                           {item.quantity} × ₹{item.unitPriceInr}
                         </p>
                       </div>
+
                       <div className="flex items-center gap-1.5">
                         <span className="typo-mono font-semibold">
                           ₹{item.lineTotalInr}
                         </span>
+
                         <button
                           type="button"
                           onClick={() =>
-                            setQty(item.menuItemId, -item.quantity)
+                            setQty(
+                              item.menuItemId,
+                              -item.quantity,
+                            )
                           }
                           className="cursor-pointer text-[var(--text-muted)] hover:text-[var(--color-danger)]"
                           title="Remove item"
@@ -484,18 +802,48 @@ function FoodOrderForm({
                 )}
               </div>
 
+              {/* Table selection */}
               <FormField
                 label="Table (For Reference)"
-                // hint="No seat check required — just for order delivery reference."
               >
                 <Dropdown
                   fullWidth
                   searchable
                   value={tableId}
-                  onChange={setTableId}
+                  onChange={handleTableChange}
                   options={tableOptions}
                 />
               </FormField>
+
+              {/* Booking contact selection */}
+              {tableId !== 'counter' && (
+                <FormField label="Select Booking Contact">
+                  {contactsLoading ? (
+                    <p className="typo-caption">
+                      Loading table contacts...
+                    </p>
+                  ) : tableBookingsQuery.isError ? (
+                    <p className="typo-caption text-[var(--color-danger)]">
+                      Could not load table bookings.
+                    </p>
+                  ) : tableContacts.length > 0 ? (
+                    <Dropdown
+                      fullWidth
+                      searchable
+                      value={selectedContact}
+                      onChange={handleContactChange}
+                      options={tableContacts.map((contact) => ({
+                        label: `${contact.playerName} - ${contact.customerPhone}`,
+                        value: contact.bookingId,
+                      }))}
+                    />
+                  ) : (
+                    <p className="typo-caption">
+                      No booking contact numbers available for this table.
+                    </p>
+                  )}
+                </FormField>
+              )}
 
               <div className="space-y-2.5">
                 <FormField label="Phone (Optional)">
@@ -510,6 +858,7 @@ function FoodOrderForm({
                           ++lookupVersion.current;
                           setCustomerProfileId(undefined);
                           setCustomerPhone(next);
+
                           if (isValidTenDigitPhone(next)) {
                             void handlePhoneLookup(next);
                           }
@@ -522,6 +871,7 @@ function FoodOrderForm({
                         }}
                       />
                     </div>
+
                     <Button
                       type="button"
                       size="sm"
@@ -546,15 +896,20 @@ function FoodOrderForm({
                       placeholder="Optional name"
                       value={customerName}
                       maxLength={120}
-                      onChange={(e) => setCustomerName(e.target.value)}
+                      onChange={(e) =>
+                        setCustomerName(e.target.value)
+                      }
                     />
+
                     <Button
                       type="button"
                       size="sm"
                       variant="secondary"
                       className="shrink-0"
                       disabled={!allows('create', 'CustomerProfile')}
-                      onClick={() => openQuickCustomerPopup(customerPhone)}
+                      onClick={() =>
+                        openQuickCustomerPopup(customerPhone)
+                      }
                       title="Add new customer"
                     >
                       <UserPlus className="h-3.5 w-3.5" />
@@ -568,10 +923,17 @@ function FoodOrderForm({
                   <Dropdown
                     fullWidth
                     value={paymentStatus}
-                    onChange={(v) => setPaymentStatus(v as FoodPaymentStatus)}
+                    onChange={(v) =>
+                      setPaymentStatus(v as FoodPaymentStatus)
+                    }
                     options={[
-                      ...(canRecord ? [{ label: 'Paid', value: 'Paid' }] : []),
-                      { label: 'To Be Paid', value: 'To Be Paid' },
+                      ...(canRecord
+                        ? [{ label: 'Paid', value: 'Paid' }]
+                        : []),
+                      {
+                        label: 'To Be Paid',
+                        value: 'To Be Paid',
+                      },
                     ]}
                   />
                 </FormField>
@@ -591,10 +953,12 @@ function FoodOrderForm({
             <div className="space-y-2.5 border-t border-[var(--border-default)] pt-3">
               <div className="flex items-center justify-between text-sm font-semibold">
                 <span>Total</span>
+
                 <span className="typo-mono text-[var(--color-primary)]">
                   ₹{grandTotal}
                 </span>
               </div>
+
               {hasUnavailableItems && !catalog.isFetching && (
                 <Button
                   type="button"
@@ -602,10 +966,12 @@ function FoodOrderForm({
                   onClick={() =>
                     setQuantities(
                       Object.fromEntries(
-                        cartItems.map(({ menuItemId, quantity }) => [
-                          menuItemId,
-                          quantity,
-                        ]),
+                        cartItems.map(
+                          ({ menuItemId, quantity }) => [
+                            menuItemId,
+                            quantity,
+                          ],
+                        ),
                       ),
                     )
                   }
@@ -613,6 +979,7 @@ function FoodOrderForm({
                   Remove unavailable items
                 </Button>
               )}
+
               <div className="flex justify-end gap-2">
                 <Button
                   type="button"
@@ -621,6 +988,7 @@ function FoodOrderForm({
                 >
                   Cancel
                 </Button>
+
                 <Button
                   type="button"
                   disabled={
@@ -639,6 +1007,7 @@ function FoodOrderForm({
         </div>
       </Modal>
 
+      {/* Quick-create customer modal */}
       <Modal
         open={customerPopupOpen}
         onClose={() => setCustomerPopupOpen(false)}
@@ -655,9 +1024,14 @@ function FoodOrderForm({
               onChange={(e) => setNewCustName(e.target.value)}
             />
           </FormField>
+
           <FormField label="Phone Number" required>
-            <PhoneInput value={newCustPhone} onChange={setNewCustPhone} />
+            <PhoneInput
+              value={newCustPhone}
+              onChange={setNewCustPhone}
+            />
           </FormField>
+
           <FormField label="Email (Optional)">
             <Input
               type="email"
@@ -666,6 +1040,7 @@ function FoodOrderForm({
               onChange={(e) => setNewCustEmail(e.target.value)}
             />
           </FormField>
+
           <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"
@@ -674,6 +1049,7 @@ function FoodOrderForm({
             >
               Cancel
             </Button>
+
             <Button
               type="button"
               onClick={() => void handleSaveQuickCustomer()}

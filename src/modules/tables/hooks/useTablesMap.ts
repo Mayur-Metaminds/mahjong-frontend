@@ -140,14 +140,18 @@ export function useTablesMap(
       skipPollingIfUnfocused: true,
     },
   );
-  const snapshotTime = floor.currentData?.asOf
-    ? new Date(floor.currentData.asOf)
-    : openedAt;
+
+  // NOTE: `data` (not `currentData`) is used for the floor queries on purpose.
+  // `data` keeps the previous response while a new date/slot is loading, so the
+  // floor view doesn't collapse to empty and make the page jump.
+  const snapshotTime = floor.data?.asOf ? new Date(floor.data.asOf) : openedAt;
   const hasEnded = hasSlotEnded(activeSlot, snapshotTime);
   const floorRows = allSlots
-    ? (bySlot.currentData ?? [])
-    : (floor.currentData?.items ?? []).map((table) => ({
-        slotId: selectedSlotId,
+    ? (bySlot.data ?? [])
+    : (floor.data?.items ?? []).map((table) => ({
+        // Keep the slot id the rows were actually fetched for, so stale rows
+        // are never labelled with the newly selected slot.
+        slotId: floor.originalArgs?.slotId ?? selectedSlotId,
         table,
       }));
   const visibleTables: ParlorTable[] = floorRows.map(({ table, slotId }) => ({
@@ -176,7 +180,13 @@ export function useTablesMap(
             ? 'private'
             : undefined)),
     seats: table.seats.map(
-      ({ position, status, playerName, playerSkillLevelName, paymentStatus }) => ({
+      ({
+        position,
+        status,
+        playerName,
+        playerSkillLevelName,
+        paymentStatus,
+      }) => ({
         id: `${table.id}:${position}`,
         wind: winds[position],
         seatNumber: positions[position],
@@ -184,7 +194,6 @@ export function useTablesMap(
         playerName: playerName ?? undefined,
         playerSkill: playerSkillLevelName ?? undefined,
         paymentSuccessful: paymentStatus === 'paid',
-
       }),
     ),
   }));
@@ -266,6 +275,11 @@ export function useTablesMap(
     loading:
       slotsQuery.isFetching ||
       (allSlots ? bySlot.isFetching : floor.isFetching),
+    // True only while switching date/slot and no data exists yet for the new
+    // arguments (not on background polls). Use it to dim the stale floor view.
+    switching: allSlots
+      ? bySlot.isFetching && !bySlot.currentData
+      : floor.isFetching && !floor.currentData,
     error: allSlots ? bySlot.isError : floor.isError,
     slots,
     activeSlot,

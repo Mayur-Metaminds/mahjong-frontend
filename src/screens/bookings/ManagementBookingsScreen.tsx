@@ -351,7 +351,8 @@ export default function ManagementBookingsScreen() {
           ? `${seat.playerName} • ${seat.playerSkill ?? table.skillLevel ?? 'Skill not specified'}`
           : `${direction}: ${seat?.status ?? 'Unknown'}`
       }
-      className={`absolute ${positionClass} z-10 flex h-8 w-12 flex-col items-center justify-center rounded-[4px] border text-center ${chairClass(seat?.status)}`}
+      // className={`absolute ${positionClass} z-10 flex h-8 w-12 flex-col items-center justify-center rounded-[4px] border text-center ${chairClass(seat?.status)}`}
+      className={`absolute ${positionClass} z-10 flex h-8 w-12 flex-col items-center justify-center rounded-[4px] border text-center transition-colors duration-400 ease-in-out ${chairClass(seat?.status)}`}
     >
       {hasPlayer ? (
         <>
@@ -382,7 +383,7 @@ export default function ManagementBookingsScreen() {
                 key={table.id}
                 type="button"
                 onClick={() => openModalForTable(table, floorDate, floorSlotId)}
-                className={`group cursor-pointer rounded-[var(--radius-md)] border p-2.5 text-left transition-all ${
+                className={`group cursor-pointer rounded-[var(--radius-md)] border p-2.5 text-left transition-all duration-300 ${
                   isVip
                     ? 'border-[var(--color-accent)]/50 bg-[var(--color-accent-soft)]/30 hover:border-[var(--color-accent)]'
                     : 'border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--color-primary)]'
@@ -476,6 +477,7 @@ export default function ManagementBookingsScreen() {
           };
 
           return (
+
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
               {/* 6 Normal Tables (2 rows x 3 cols) */}
               <div className="space-y-2 lg:col-span-7">
@@ -907,6 +909,8 @@ export default function ManagementBookingsScreen() {
         <FoodOrderPosModal
           open={foodOrderOpen}
           onClose={() => setFoodOrderOpen(false)}
+          date={selectedDate}
+    slotId={tableSlotId}
         />
       )}
 

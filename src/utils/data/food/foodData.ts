@@ -21,6 +21,7 @@ export function toFoodMenuItem(item: FoodMenuItemRecord) {
     amountMinorUnits: item.amountMinorUnits,
     amountInr: item.amountMinorUnits / 100,
     isAvailable: item.isAvailable,
+    dietaryTags: item.dietaryTags ?? [],
   };
 }
 
@@ -29,6 +30,7 @@ export type FoodMenuItem = ReturnType<typeof toFoodMenuItem>;
 export interface FoodOrderItem {
   menuItemId: string;
   name: string;
+  dietrayTags: string[];
   unitPriceInr: number;
   quantity: number;
   lineTotalInr: number;
@@ -64,6 +66,7 @@ export function toFoodOrder(order: FoodOrderRecord) {
     items: order.items.map((item) => ({
       menuItemId: item.menuItemId,
       name: item.itemName,
+      dietaryTags: item.dietaryTags ?? [],
       unitPriceInr: item.unitPriceMinorUnits / 100,
       quantity: item.quantity,
       lineTotalInr: item.lineTotalMinorUnits / 100,

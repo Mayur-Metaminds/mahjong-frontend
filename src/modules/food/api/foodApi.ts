@@ -35,10 +35,11 @@ export interface FoodMenuItemRecord {
   amountMinorUnits: number;
   currency: string;
   isAvailable: boolean;
+  dietaryTags: string[];
 }
 export type FoodMenuInput = Pick<
   FoodMenuItemRecord,
-  'categoryId' | 'name' | 'description' | 'amountMinorUnits' | 'isAvailable'
+  'categoryId' | 'name' | 'description' | 'amountMinorUnits' | 'isAvailable' | 'dietaryTags'
 >;
 
 interface OrderLine {
@@ -56,6 +57,7 @@ export interface FoodOrderRecord {
   customerPhone: string | null;
   items: (OrderLine & {
     itemName: string;
+    dietaryTags: string[];
     unitPriceMinorUnits: number;
     lineTotalMinorUnits: number;
   })[];
@@ -168,10 +170,12 @@ foodCategories: build.query<
     categoryId?: string;
     isAvailable?: boolean;
     amountSort?: 'asc' | 'desc';
+    dietaryTag?: string;
+
   }
 >({
   queryFn: (
-    { availableOnly, categoryId, isAvailable, amountSort, ...scope },
+    { availableOnly, categoryId, isAvailable, amountSort,dietaryTag, ...scope },
     _api,
     _options,
     request,
@@ -185,6 +189,7 @@ foodCategories: build.query<
           categoryId,
           isAvailable,
           amountSort,
+          dietaryTag,
           page,
           limit: 100,
         },
@@ -218,6 +223,7 @@ foodCategories: build.query<
         createdAtBefore?: string;
         counterOnly?: boolean;
         totalSort?: 'asc' | 'desc';
+        dietaryTag?: string;
       }
     >({
       query: ({
@@ -231,6 +237,7 @@ foodCategories: build.query<
         createdAtBefore,
         counterOnly,
         totalSort,
+        dietaryTag,
         ...scope
       }) => ({
         url: orders,
@@ -246,6 +253,7 @@ foodCategories: build.query<
           createdAtBefore,
           counterOnly,
           totalSort,
+          dietaryTag,
         },
       }),
       providesTags: (_, __, scope) => ordersTag(scope),

@@ -16,6 +16,7 @@ import { useGroupCheckout } from '../hooks/useGroupCheckout';
 import { SeatHoldMessage } from './SeatHoldMessage';
 import { useBookingFormHold } from '../hooks/useBookingFormHold';
 import type { ApiError } from '@/lib/http/axiosClient';
+import { FoodOrderPosModal } from '@/modules/food/components/FoodOrderPosModal';
 import {
   Button,
   DateTimeButton,
@@ -110,6 +111,8 @@ export function BookingFlowModal({
   const [newCustEmail, setNewCustEmail] = useState('');
   const [newCustFormat, setNewCustFormat] = useState('');
   const [newCustSkill, setNewCustSkill] = useState('');
+
+  const [foodOrderOpen, setFoodOrderOpen] = useState(false);
 
   const formatOptions = workspace.formats
     .filter((item) => item.isActive !== false)
