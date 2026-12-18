@@ -1,3 +1,4 @@
+import { useConfirmation } from '@/lib/confirmation';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { formatPrice } from '@/lib/formatPrice';
@@ -62,6 +63,7 @@ export function useBookings({
   bookingId?: string;
   view?: 'table';
 } = {}) {
+  const confirm = useConfirmation();
   const dispatch = useAppDispatch();
   const access = useTenantAccess();
   const scope = { ...access.scope, storeId: access.storeId ?? '' };
@@ -279,7 +281,14 @@ export function useBookings({
         !access.allows('recordPayment', 'Payment', 'store')
       )
         return false;
-      if (!skipConfirm && !window.confirm('Record this booking payment?'))
+      if (
+        !skipConfirm &&
+        !(await confirm({
+          title: 'Record payment',
+          message: 'Record this booking payment?',
+          confirmLabel: 'Record payment',
+        }))
+      )
         return false;
       try {
         const booking = await change({

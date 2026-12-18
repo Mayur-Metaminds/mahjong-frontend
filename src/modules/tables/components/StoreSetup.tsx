@@ -1,3 +1,4 @@
+import { formatTime } from '@/lib/formatTime';
 import { TableBlocks } from './TableBlocks';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
@@ -159,7 +160,7 @@ function ResourceForm({
               ` · Seat ${formatPrice(item.openSeatPriceMinorUnits)}`}
           </div>
         ) : resource === 'slots' ? (
-          `${item.startsAtTime}–${item.endsAtTime}`
+          `${formatTime(item.startsAtTime)}–${formatTime(item.endsAtTime)}`
         ) : (
           (item.reason ??
           item.sku ??

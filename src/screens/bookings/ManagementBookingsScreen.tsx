@@ -1,3 +1,4 @@
+import { formatTime } from '@/lib/formatTime';
 import { Users } from 'lucide-react';
 import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
 import { useStorePath } from '@/modules/session/storePath';
@@ -125,7 +126,7 @@ export default function ManagementBookingsScreen() {
     },
     {
       key: 'slot',
-      header: '3-Hour Slot',
+      header: 'Time Slot',
       render: (r) => <span className="text-xs">{r.slotLabel}</span>,
     },
     {
@@ -225,7 +226,7 @@ export default function ManagementBookingsScreen() {
             </Button>
             <Button type="button" variant="secondary" onClick={() => setGroupBookingOpen(true)}>
               <Users className="h-4 w-4" aria-hidden="true" />
-              Multi-Table / Group Booking
+              Group Booking
             </Button>
           </div>
         }
@@ -267,7 +268,7 @@ export default function ManagementBookingsScreen() {
   </div>
   </div>
             <p className="typo-caption">
-              Filter by date and 3-hour slot — click any table to allot or
+              Filter by date and time slot — click any table to allot or
               block.
             </p>
           </div>
@@ -290,7 +291,7 @@ export default function ManagementBookingsScreen() {
                     : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {slot.start}–{slot.end}
+                {slot.label} ({formatTime(slot.start)}–{formatTime(slot.end)})
               </button>
             ))}
           </div>

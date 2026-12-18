@@ -104,8 +104,8 @@ export default function GameConfigScreen() {
       sortValue: (f) => f.name,
       render: (f) => (
         <div>
-          <p className="font-medium">{f.name}</p>
-          <p className="typo-caption">{f.description}</p>
+          <p className="font-medium text-left">{f.name}</p>
+          <p className="typo-caption text-left">{f.description}</p>
         </div>
       ),
     },

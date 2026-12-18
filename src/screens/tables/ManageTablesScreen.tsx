@@ -1,3 +1,4 @@
+import { formatTime } from '@/lib/formatTime';
 import { TableActions } from '@/modules/tables/components/TableActions';
 import { Edit2, Plus, ShieldAlert, ShieldCheck } from 'lucide-react';
 import {
@@ -60,7 +61,7 @@ export default function ManageTablesScreen() {
         const slot = slots.find(({ id }) => id === t.slotId);
         return (
           <span className="text-xs text-[var(--text-secondary)]">
-            {slot ? `${slot.start} – ${slot.end}` : t.slotId}
+            {slot ? `${slot.label} (${formatTime(slot.start)} – ${formatTime(slot.end)})` : t.slotId}
           </span>
         );
       },
@@ -153,7 +154,7 @@ export default function ManageTablesScreen() {
         }
       />
 
-      {/* 3-Hour Slot Selector */}
+      {/* Time Slot Selector */}
       <div className="flex flex-wrap items-center gap-2">
         {slots.map((slot) => (
           <button
@@ -167,7 +168,7 @@ export default function ManageTablesScreen() {
                 : 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {`${slot.start} – ${slot.end}`}
+            {`${slot.label} (${formatTime(slot.start)} – ${formatTime(slot.end)})`}
           </button>
         ))}
       </div>

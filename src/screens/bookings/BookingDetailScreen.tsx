@@ -1,3 +1,5 @@
+import { useConfirmation } from '@/lib/confirmation';
+import { formatTime } from '@/lib/formatTime';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CreditCard, RotateCcw, User, XCircle } from 'lucide-react';
@@ -15,6 +17,7 @@ import { PaymentTimeline } from '@/components/payments/PaymentTimeline';
 import { useBookings } from '@/modules/bookings';
 
 export default function BookingDetailScreen() {
+  const confirm = useConfirmation();
   const { bookingId } = useParams<{ bookingId: string }>();
   const navigate = useNavigate();
   const vm = useBookings({ bookingId });
@@ -56,7 +59,7 @@ export default function BookingDetailScreen() {
 
   const slot = vm.slots.find((s) => s.id === raw.slotTemplateId);
   const slotDisplay = slot
-    ? `${slot.startsAtTime.slice(0, 5)} – ${slot.endsAtTime.slice(0, 5)}`
+    ? `${slot.label} (${formatTime(slot.startsAtTime)} – ${formatTime(slot.endsAtTime)})`
     : record.slotLabel;
 
   const isCancelled = raw.status === 'cancelled';
@@ -186,7 +189,7 @@ export default function BookingDetailScreen() {
               </dd>
             </div>
             <div>
-              <dt className="typo-caption">Date &amp; 3-Hour Slot</dt>
+              <dt className="typo-caption">Date &amp; Time Slot</dt>
               <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
                 {raw.slotDate ?? raw.startsAt.slice(0, 10)} • {slotDisplay}
               </dd>
@@ -369,12 +372,13 @@ export default function BookingDetailScreen() {
               <Button
                 variant="danger"
                 disabled={vm.busy}
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      `Cancel booking #${record.ref} and release ${record.seatsBooked} seat(s)?`,
-                    )
-                  ) {
+                onClick={async () => {
+                  if (await confirm({
+                    title: 'Cancel booking',
+                    message: `Cancel booking #${record.ref} and release ${record.seatsBooked} seat(s)?`,
+                    confirmLabel: 'Cancel booking',
+                    danger: true,
+                  })) {
                     vm.cancelBooking(raw.id, cancelReason);
                   }
                 }}

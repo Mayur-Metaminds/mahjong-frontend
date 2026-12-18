@@ -1,3 +1,4 @@
+import { formatTime } from '@/lib/formatTime';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { AlertTriangle, UserPlus } from 'lucide-react';
@@ -831,13 +832,13 @@ export function BookingFlowModal({
                     className="w-full justify-between"
                   />
                 </FormField>
-                <FormField label="3-Hour Slot">
+                <FormField label="Time Slot">
                   <Dropdown
                     fullWidth
                     value={workspace.selectedSlotId}
                     onChange={setSlotId}
                     options={slots.map((s) => ({
-                      label: `${s.start} – ${s.end}`,
+                      label: `${s.label} (${formatTime(s.start)} – ${formatTime(s.end)})`,
                       value: s.id,
                     }))}
                   />
@@ -1137,7 +1138,7 @@ export function BookingFlowModal({
                     canAdd={allocatedSeats < requestedSeats}
                     slotTime={
                       workspace.activeSlot
-                        ? `${workspace.activeSlot.start} – ${workspace.activeSlot.end}`
+                        ? `${workspace.activeSlot.label} (${formatTime(workspace.activeSlot.start)} – ${formatTime(workspace.activeSlot.end)})`
                         : ''
                     }
                     onToggle={(id) => {

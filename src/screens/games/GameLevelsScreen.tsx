@@ -104,7 +104,7 @@ export default function GameLevelsScreen() {
     {
       key: 'description',
       header: 'Description',
-      render: (l) => <span className="typo-body">{l.description}</span>,
+      render: (l) => <div className="typo-body w-full !text-left">{l.description}</div>,
     },
     {
       key: 'status',

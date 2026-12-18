@@ -18,7 +18,7 @@ function datesInRange(from: string, to: string) {
   );
 }
 
-export function BookingExportButton({ defaultDate }: { defaultDate: string }) {
+export function BookingExportButton({ fromDate, toDate }: { fromDate: string; toDate: string }) {
   const { scope, storeId, allows } = useTenantAccess();
   const [open, setOpen] = useState(false);
   if (!storeId || !allows('read', 'Booking', 'store')) return null;
@@ -27,13 +27,14 @@ export function BookingExportButton({ defaultDate }: { defaultDate: string }) {
     <>
       <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)}>
         <Download className="h-4 w-4" aria-hidden="true" />
-        Export Bookings
+        Export Bookings (.xlsx)
       </Button>
       {open && (
         <BookingExportForm
           key={storeId}
           scope={{ ...scope, storeId }}
-          defaultDate={defaultDate}
+          fromDate={fromDate}
+          toDate={toDate}
           close={() => setOpen(false)}
         />
       )}
@@ -41,15 +42,16 @@ export function BookingExportButton({ defaultDate }: { defaultDate: string }) {
   );
 }
 
-function BookingExportForm({ scope, defaultDate, close }: {
+function BookingExportForm({ scope, fromDate, toDate, close }: {
   scope: StoreScope;
-  defaultDate: string;
+  fromDate: string;
+  toDate: string;
   close: () => void;
 }) {
   const [mode, setMode] = useState<'range' | 'specific'>('range');
-  const [from, setFrom] = useState(defaultDate);
-  const [to, setTo] = useState(defaultDate);
-  const [selected, setSelected] = useState<string[]>(defaultDate ? [defaultDate] : []);
+  const [from, setFrom] = useState(fromDate);
+  const [to, setTo] = useState(toDate);
+  const [selected, setSelected] = useState<string[]>(() => datesInRange(fromDate, toDate));
   const [date, setDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -148,7 +150,10 @@ function BookingExportForm({ scope, defaultDate, close }: {
               </ul>
             </>
           )}
-          <p className="typo-caption">One worksheet per date, up to 31 dates.</p>
+          <p className="typo-caption">One Excel workbook with a separate worksheet for every selected day, including days without bookings. Up to 31 dates.</p>
+          {mode === 'range' && from && to && !dates.length && (
+            <p role="alert" className="text-[var(--color-danger)]">Select a date range of 1 to 31 days.</p>
+          )}
         </fieldset>
         {error && <p role="alert" className="text-[var(--color-danger)]">{error}</p>}
         <div className="flex justify-end">

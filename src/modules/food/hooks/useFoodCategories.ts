@@ -1,3 +1,4 @@
+import { useConfirmation } from '@/lib/confirmation';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import {
@@ -8,6 +9,7 @@ import {
 import { useFoodScope } from './useFoodScope';
 
 export function useFoodCategories() {
+  const confirm = useConfirmation();
   const { scope, ready, allows } = useFoodScope();
   const [activeOnly, setActiveOnly] = useState<boolean | undefined>(undefined);
   // const query = foodApi.useFoodCategoriesQuery(scope, { skip: !ready });
@@ -72,7 +74,12 @@ const query = foodApi.useFoodCategoriesQuery(
       );
       return;
     }
-    if (!window.confirm(`Delete category "${category.name}"?`)) return;
+    if (!(await confirm({
+      title: 'Delete category',
+      message: `Delete category "${category.name}"?`,
+      confirmLabel: 'Delete category',
+      danger: true,
+    }))) return;
     try {
       await remove({ scope, id: category.id }).unwrap();
       toast.success(`Deleted "${category.name}"`);

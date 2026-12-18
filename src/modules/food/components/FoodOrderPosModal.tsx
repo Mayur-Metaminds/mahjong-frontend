@@ -366,7 +366,9 @@ function FoodOrderForm({
                         <p className="text-xs font-semibold text-[var(--text-primary)]">
                           {item.name}
                         </p>
-                        <Badge tone="neutral">{item.category}</Badge>
+                          <div className="shrink-0 [&_*]:whitespace-nowrap">
+    <Badge tone="neutral">{item.category}</Badge>
+  </div>
                       </div>
                       {item.description && (
                         <p className="typo-caption mt-1 line-clamp-2">

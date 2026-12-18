@@ -1,3 +1,4 @@
+import { formatTime } from '@/lib/formatTime';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Clock, Edit2, Plus } from 'lucide-react';
@@ -107,11 +108,11 @@ export default function TimeSlotsScreen() {
     },
     {
       key: 'timing',
-      header: 'Timing (3 Hours)',
+      header: 'Timing',
       render: (s) => (
         <span className="typo-mono inline-flex items-center gap-1.5">
           <Clock className="h-3.5 w-3.5 text-[var(--icon-accent)]" />
-          {s.start} – {s.end}
+          {formatTime(s.start)} – {formatTime(s.end)}
         </span>
       ),
     },
@@ -160,7 +161,7 @@ export default function TimeSlotsScreen() {
     <div className="space-y-6">
       <PageHeader
         title="Time Slots & Operating Hours"
-        subtitle="Configure daily 3-hour slots and turnaround buffers."
+        subtitle="Configure daily time slots and turnaround buffers."
         actions={
           <Button size="sm" onClick={openCreate} disabled={!canCreate}>
             <Plus className="h-3.5 w-3.5" />

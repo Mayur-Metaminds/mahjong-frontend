@@ -1,3 +1,4 @@
+import { useConfirmation } from '@/lib/confirmation';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { foodApi, type FoodMenuInput } from '../api/foodApi';
@@ -5,6 +6,7 @@ import { toFoodMenuItem, type FoodMenuItem } from '@/utils/data/food/foodData';
 import { useFoodScope } from './useFoodScope';
 
 export function useFoodMenu() {
+  const confirm = useConfirmation();
   const { scope, ready, allows } = useFoodScope();
     const [categoryFilter, setCategoryFilter] = useState('all');
 
@@ -63,7 +65,12 @@ const [amountSort, setAmountSort] = useState<'asc' | 'desc' | 'all'>('all');
     if (
       !ready ||
       busy ||
-      !window.confirm(`Delete "${item.name}" from the menu?`)
+      !(await confirm({
+        title: 'Delete menu item',
+        message: `Delete "${item.name}" from the menu?`,
+        confirmLabel: 'Delete item',
+        danger: true,
+      }))
     )
       return;
     try {

@@ -1,3 +1,4 @@
+import { formatTime } from '@/lib/formatTime';
 import {
   TableBookingDetailsModal,
   type TableBookingSelection,
@@ -34,7 +35,7 @@ export default function TablesMapScreen() {
     <div className="space-y-6">
       <PageHeader
         title="View Tables — Cinema Seat Map"
-        subtitle="Inspect seat availability by 3-hour slot and reserve private or open seat positions."
+        subtitle="Inspect seat availability by time slot and reserve private or open seat positions."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="success">{stats.free} Free</Badge>
@@ -45,7 +46,7 @@ export default function TablesMapScreen() {
         }
       />
 
-      {/* Date & 3-Hour Slot Selector */}
+      {/* Date & Time Slot Selector */}
       <div className="flex flex-wrap items-center gap-2">
         <DateTimeButton
           mode="date"
@@ -66,7 +67,7 @@ export default function TablesMapScreen() {
                 : 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {`${slot.start} – ${slot.end}`}
+            {`${slot.label} (${formatTime(slot.start)} – ${formatTime(slot.end)})`}
           </button>
         ))}
       </div>

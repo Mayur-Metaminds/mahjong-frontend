@@ -134,7 +134,7 @@ export default function ReportsScreen() {
         subtitle="Date-filtered revenue, collections, refunds, and capacity reports."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <BookingExportButton defaultDate={fromDate} />
+            <BookingExportButton fromDate={fromDate} toDate={toDate} />
             <Button
               onClick={exportCsv}
               disabled={
@@ -147,7 +147,7 @@ export default function ReportsScreen() {
               }
             >
               <Download className="h-4 w-4" />
-              Export CSV
+              Export Summary CSV
             </Button>
           </div>
         }

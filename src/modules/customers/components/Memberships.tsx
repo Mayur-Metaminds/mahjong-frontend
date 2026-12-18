@@ -1,3 +1,4 @@
+import { useConfirmation } from '@/lib/confirmation';
 import { useState } from "react";
 import toast from "react-hot-toast";
 import {
@@ -27,6 +28,7 @@ export function Memberships({
   create: boolean;
   edit: boolean;
 }) {
+  const confirm = useConfirmation();
   const [tab, setTab] = useState("plans");
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState<MembershipPlan | "plan" | "assign" | null>(
@@ -78,8 +80,13 @@ export function Memberships({
               size="sm"
               variant="secondary"
               disabled={busy}
-              onClick={() => {
-                if (window.confirm("Retire this plan?"))
+              onClick={async () => {
+                if (await confirm({
+                  title: 'Retire membership plan',
+                  message: `Retire "${row.name}"?`,
+                  confirmLabel: 'Retire plan',
+                  danger: true,
+                }))
                   void changePlan({ scope, id: row.id, retire: true })
                     .unwrap()
                     .catch(feedback);
@@ -120,11 +127,16 @@ export function Memberships({
             aria-label={`Set status for ${row.id}`}
             value=""
             disabled={busy}
-            onChange={(event) => {
+            onChange={async (event) => {
               const status = event.target.value;
               if (
                 status === "cancelled" &&
-                !window.confirm("Cancel this membership?")
+                !(await confirm({
+                  title: 'Cancel membership',
+                  message: 'Cancel this membership?',
+                  confirmLabel: 'Cancel membership',
+                  danger: true,
+                }))
               )
                 return;
               if (

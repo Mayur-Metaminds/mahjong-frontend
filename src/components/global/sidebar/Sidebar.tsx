@@ -136,7 +136,8 @@ export function Sidebar({
         opacity: phase === 'complete' ? 1 : 0,
       }}
       transition={{ duration: 0.15 }}
-      className="sidebar-brand-mark flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white"
+      // className="sidebar-brand-mark flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white"
     >
       <BrandMark />
     </motion.div>

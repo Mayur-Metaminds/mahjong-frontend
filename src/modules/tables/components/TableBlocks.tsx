@@ -1,3 +1,4 @@
+import { useConfirmation } from '@/lib/confirmation';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Button, FormField, Input, Modal } from '@/components';
@@ -57,6 +58,7 @@ export function TableBlocks({
   remove: boolean;
   initialReason?: string;
 }) {
+  const confirm = useConfirmation();
   const [page, setPage] = useState(1);
   const query = tableBlocks.useBlocksQuery({
     ...scope,
@@ -98,8 +100,13 @@ export function TableBlocks({
                 size="sm"
                 variant="secondary"
                 disabled={pending.isLoading}
-                onClick={() => {
-                  if (window.confirm('Remove this maintenance block?'))
+                onClick={async () => {
+                  if (await confirm({
+                    title: 'Remove maintenance block',
+                    message: `Remove the maintenance block "${block.reason}"?`,
+                    confirmLabel: 'Remove block',
+                    danger: true,
+                  }))
                     void change({ scope, tableId: table.id, blockId: block.id })
                       .unwrap()
                       .catch(report);
