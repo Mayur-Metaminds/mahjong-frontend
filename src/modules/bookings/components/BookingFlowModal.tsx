@@ -1,3 +1,4 @@
+import { formatTime } from '@/lib/formatTime';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { AlertTriangle, UserPlus } from 'lucide-react';
@@ -8,7 +9,8 @@ import {
   type Customer,
 } from '@/modules/customers/api/customersApi';
 import { useTablesMap } from '@/modules/tables/hooks/useTablesMap';
-import { bookingsApi } from '../api/bookingsApi';
+import { bookingsApi, type SeatPlayerInput } from '../api/bookingsApi';
+import { CoPlayerInput } from './CoPlayerInput';
 import { GroupBookingActions } from './GroupBookingActions';
 import { GroupTablePicker } from './GroupTablePicker';
 import { allocateGroupSeats, groupTableOption } from '../groupBooking';
@@ -75,6 +77,8 @@ export function BookingFlowModal({
   const [format, setFormat] = useState('');
   const [skill, setSkill] = useState('');
   const [phone, setPhone] = useState('');
+  const [notes, setNotes] = useState('');
+  const [coPlayers, setCoPlayers] = useState<SeatPlayerInput[]>([]);
   const [playerName, setPlayerName] = useState(initialPlayerName ?? '');
   const [customer, setCustomer] = useState<Customer | null>(null);
   const customerId = customer?.id ?? '';
@@ -177,7 +181,10 @@ export function BookingFlowModal({
     activeFormat,
     activeLevel,
   ]);
-  const [selection, setSelection] = useState<{ key: string; ids: string[] }>({
+  const [selection, setSelection] = useState<{
+    key: string;
+    ids: string[];
+  }>({
     key: '',
     ids: [],
   });
@@ -187,7 +194,11 @@ export function BookingFlowModal({
       ? Math.max(0, parsedSeats)
       : 0;
   const groupAvailability = bookingsApi.useAvailabilityForSlotsQuery(
-    { ...scope, date: workspace.date, slotIds: [workspace.selectedSlotId] },
+    {
+      ...scope,
+      date: workspace.date,
+      slotIds: [workspace.selectedSlotId],
+    },
     {
       skip:
         !multiTable || !open || !ready || !workspace.selectedSlotId || hasEnded,
@@ -503,6 +514,7 @@ export function BookingFlowModal({
               format: activeFormat,
               difficulty: activeLevel,
               tables: allocations,
+              notes: notes.trim() || undefined,
               customer: customerId
                 ? { customerProfileId: customerId }
                 : { guestName: playerName.trim() },
@@ -612,6 +624,14 @@ export function BookingFlowModal({
         ),
     );
     const data = {
+      seatPlayers: [
+        {},
+        ...Array.from(
+          { length: Math.max(0, count - 1) },
+          (_, index) => coPlayers[index] ?? {},
+        ),
+      ],
+      ...(notes.trim() && { notes: notes.trim() }),
       ...(customerId
         ? { customerProfileId: customerId }
         : { guestName: playerName.trim() }),
@@ -812,13 +832,13 @@ export function BookingFlowModal({
                     className="w-full justify-between"
                   />
                 </FormField>
-                <FormField label="3-Hour Slot">
+                <FormField label="Time Slot">
                   <Dropdown
                     fullWidth
                     value={workspace.selectedSlotId}
                     onChange={setSlotId}
                     options={slots.map((s) => ({
-                      label: `${s.start} – ${s.end}`,
+                      label: `${s.label} (${formatTime(s.start)} – ${formatTime(s.end)})`,
                       value: s.id,
                     }))}
                   />
@@ -842,7 +862,10 @@ export function BookingFlowModal({
                       options={[
                         { label: 'Join Table', value: 'open_join' },
                         { label: 'Host Table', value: 'open_host' },
-                        { label: 'Private Table (All 4)', value: 'private' },
+                        {
+                          label: 'Private Table (All 4)',
+                          value: 'private',
+                        },
                       ]}
                     />
                   </FormField>
@@ -1039,6 +1062,35 @@ export function BookingFlowModal({
                   />
                 </FormField>
               </div>
+              {!multiTable && count > 1 && (
+                <div className="space-y-3">
+                  <p className="typo-label">Co-Players (optional)</p>
+                  {Array.from(
+                    { length: Math.max(0, Math.min(count, 4) - 1) },
+                    (_, index) => (
+                      <CoPlayerInput
+                        key={index}
+                        scope={scope}
+                        ready={ready}
+                        seatNumber={index + 2}
+                        hostName={customer?.displayName ?? playerName}
+                        value={coPlayers[index] ?? {}}
+                        onChange={(value) =>
+                          setCoPlayers((previous) =>
+                            Array.from(
+                              {
+                                length: Math.max(previous.length, index + 1),
+                              },
+                              (_, seat) =>
+                                seat === index ? value : (previous[seat] ?? {}),
+                            ),
+                          )
+                        }
+                      />
+                    ),
+                  )}
+                </div>
+              )}
               {!multiTable && customerDifferences.length > 0 && (
                 <div className="flex items-start gap-2 rounded-[var(--radius-sm)] border border-[var(--color-warning)]/40 bg-[var(--color-warning-soft)] px-3 py-2 text-xs text-[var(--color-warning)]">
                   <AlertTriangle
@@ -1086,7 +1138,7 @@ export function BookingFlowModal({
                     canAdd={allocatedSeats < requestedSeats}
                     slotTime={
                       workspace.activeSlot
-                        ? `${workspace.activeSlot.start} – ${workspace.activeSlot.end}`
+                        ? `${workspace.activeSlot.label} (${formatTime(workspace.activeSlot.start)} – ${formatTime(workspace.activeSlot.end)})`
                         : ''
                     }
                     onToggle={(id) => {
@@ -1104,6 +1156,18 @@ export function BookingFlowModal({
             )}
           </fieldset>
 
+          <label className="block space-y-1.5">
+            <span className="typo-label">Notes (optional)</span>
+            <textarea
+              className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-2.5 text-sm"
+              rows={2}
+              maxLength={1000}
+              value={notes}
+              disabled={busy || !!hold || (multiTable && group.lockComplete)}
+              onChange={(event) => setNotes(event.target.value)}
+            />
+          </label>
+
           {/* 4. Payment Option */}
           <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-3.5">
             <p className="typo-label text-[var(--color-primary)]">
@@ -1120,7 +1184,10 @@ export function BookingFlowModal({
                   }
                   onChange={(v) => setPaymentMode(v as 'pay_now' | 'pay_later')}
                   options={[
-                    { label: 'Pay Now (Staff Verified)', value: 'pay_now' },
+                    {
+                      label: 'Pay Now (Staff Verified)',
+                      value: 'pay_now',
+                    },
                     {
                       label: 'Pay Later (At Check-in / Checkout)',
                       value: 'pay_later',

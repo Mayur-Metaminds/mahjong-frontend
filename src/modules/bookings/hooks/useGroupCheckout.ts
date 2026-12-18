@@ -53,6 +53,7 @@ export function useGroupCheckout(
     format: string;
     difficulty: string;
     tables: GroupTable[];
+    notes?: string;
     customer: { customerProfileId: string } | { guestName: string };
   }) {
     const requestKey = key.for(input);
@@ -67,6 +68,7 @@ export function useGroupCheckout(
           key: `${requestKey}-lock-${index}`,
           data: {
             ...input.customer,
+            ...(input.notes && { notes: input.notes }),
             ...(!joinId && {
               date: input.date,
               slotId: input.slotId,

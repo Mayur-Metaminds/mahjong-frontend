@@ -56,7 +56,7 @@ export default function PlatformLayout() {
               <img
                 src="/assets/logo-m.png"
                 alt="Mahjerie"
-                className="h-full w-full scale-[1.18] object-cover"
+                className="h-full w-full object-contain"
               />
             </span>
             Platform owner

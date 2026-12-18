@@ -1,3 +1,4 @@
+import { formatTime } from '@/lib/formatTime';
 import { Clock, Edit2 } from 'lucide-react';
 import { Badge, Button, Card } from '@/components';
 import {
@@ -119,7 +120,7 @@ export function CinemaSeatMap({
                         <span>•</span>
                         <span className="inline-flex items-center gap-1 whitespace-nowrap">
                           <Clock className="h-3 w-3" />
-                          {slot.start}–{slot.end}
+                          {formatTime(slot.start)}–{formatTime(slot.end)}
                         </span>
                       </>
                     )}

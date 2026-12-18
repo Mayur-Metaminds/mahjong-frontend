@@ -5,6 +5,7 @@ import { store } from './store';
 import { useAppSelector } from './hooks';
 import { applyThemeToDom } from '@/lib/theme/themeSlice';
 import { ErrorBoundary } from '@/components';
+import { ConfirmationProvider } from '@/components/feedback/ConfirmationProvider';
 
 function ThemeSync({ children }: { children: ReactNode }) {
   const mode = useAppSelector((state) => state.theme.mode);
@@ -27,7 +28,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <ErrorBoundary level="global">
       <Provider store={store}>
         <ThemeSync>
-          {children}
+          <ConfirmationProvider>{children}</ConfirmationProvider>
           <Toaster
             position="top-right"
             toastOptions={{

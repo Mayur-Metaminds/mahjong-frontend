@@ -1,3 +1,4 @@
+import { formatTime } from '@/lib/formatTime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Calendar, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
@@ -397,7 +398,7 @@ export function DateTimeButton({
                     Select Time
                   </span>
                   <span className="typo-mono text-xs text-[var(--color-primary)]">
-                    {pad2(parsed.hour)}:{pad2(parsed.minute)}
+                    {formatTime(`${pad2(parsed.hour)}:${pad2(parsed.minute)}`)}
                   </span>
                 </div>
 
@@ -415,7 +416,7 @@ export function DateTimeButton({
                             : 'text-[var(--text-secondary)] hover:bg-[var(--bg-muted)]'
                         }`}
                       >
-                        {pad2(h)}:00
+                        {formatTime(`${pad2(h)}:00`)}
                       </button>
                     ))}
                   </div>

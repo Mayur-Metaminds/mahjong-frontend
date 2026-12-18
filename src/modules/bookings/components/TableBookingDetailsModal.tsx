@@ -1,3 +1,4 @@
+import { formatTime } from '@/lib/formatTime';
 import { Badge, Button, Modal } from '@/components';
 import { useTenantAccess } from '@/modules/access/hooks/useTenantAccess';
 import type {
@@ -73,7 +74,7 @@ export function TableBookingDetailsModal({
           <div>
             <dt className="typo-caption">{slot?.label ?? 'Time slot'}</dt>
             <dd className="font-medium">
-              {slot ? `${slot.start}–${slot.end}` : '—'}
+              {slot ? `${slot.label} (${formatTime(slot.start)}–${formatTime(slot.end)})` : '—'}
             </dd>
           </div>
         </dl>

@@ -1,9 +1,11 @@
+import { useConfirmation } from '@/lib/confirmation';
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useAppSelector } from "@/app/hooks";
 import { organizationsApi } from "../api/organizationsApi";
 
 export function useOrganizations(loadInvitations = true) {
+  const confirm = useConfirmation();
   const { sessionId, platformPermissions } = useAppSelector((s) => s.session);
   const canRecover = platformPermissions.includes("recoverOwner:Organization");
   const [page, setPage] = useState(1);
@@ -52,7 +54,12 @@ export function useOrganizations(loadInvitations = true) {
     async changeInvitation(id: string, action: "resend" | "cancel") {
       if (
         action === "cancel" &&
-        !window.confirm("Cancel this owner invitation?")
+        !(await confirm({
+          title: 'Cancel owner invitation',
+          message: 'Cancel this owner invitation?',
+          confirmLabel: 'Cancel invitation',
+          danger: true,
+        }))
       )
         return;
       try {

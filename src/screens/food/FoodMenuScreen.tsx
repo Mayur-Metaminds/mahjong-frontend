@@ -22,9 +22,9 @@ export default function FoodMenuScreen() {
         <div className="flex items-start gap-2.5">
           <UtensilsCrossed className="mt-0.5 h-4 w-4 shrink-0 text-[var(--icon-accent)]" />
           <div>
-            <p className="font-medium">{i.name}</p>
+            <p className="font-medium text-left">{i.name}</p>
             {i.description && (
-              <p className="typo-caption max-w-md">{i.description}</p>
+              <p className="typo-caption max-w-md text-left">{i.description}</p>
             )}
           </div>
         </div>
