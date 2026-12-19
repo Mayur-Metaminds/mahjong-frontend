@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { AlertTriangle, UserPlus } from 'lucide-react';
+import { AlertTriangle, UserPlus, UtensilsCrossed } from 'lucide-react';
 import { formatPrice } from '@/lib/formatPrice';
 import { useSubmissionKey } from '@/lib/http/submissionKey';
 import {
@@ -686,6 +686,18 @@ export function BookingFlowModal({
             : 'Pick date, slot, available table, seats, and player details.'
         }
         maxWidthClass="max-w-3xl"
+          headerAction={
+    !multiTable && preferredTable ? (
+      <Button
+        size="sm"
+        color="accent"
+        onClick={() => setFoodOrderOpen(true)}
+      >
+        <UtensilsCrossed className="mr-1.5 h-4 w-4" />
+        Food Order
+      </Button>
+    ) : undefined
+  }
       >
         <div className="space-y-4">
           {(hold || (multiTable && locks.holds.length > 0)) && (
@@ -1292,6 +1304,14 @@ export function BookingFlowModal({
           )}
         </div>
       </Modal>
+
+      <FoodOrderPosModal
+  open={foodOrderOpen}
+  onClose={() => setFoodOrderOpen(false)}
+  defaultTableId={activeTable?.id}
+  date={workspace.date}
+  slotId={workspace.selectedSlotId}
+/>
 
       {/* Top Popup: Quick Add Customer (when phone not given / not found) */}
       <Modal

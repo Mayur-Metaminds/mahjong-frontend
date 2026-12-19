@@ -42,9 +42,16 @@ export type FoodMenuInput = Pick<
   'categoryId' | 'name' | 'description' | 'amountMinorUnits' | 'isAvailable' | 'dietaryTags'
 >;
 
+export interface FoodOrderAddOn {
+  name: string;
+  priceMinorUnits: number;
+}
+
 interface OrderLine {
   menuItemId: string;
   quantity: number;
+  addOns?: FoodOrderAddOn[];
+
 }
 
 export interface FoodOrderRecord {
@@ -58,6 +65,7 @@ export interface FoodOrderRecord {
   items: (OrderLine & {
     itemName: string;
     dietaryTags: string[];
+    addOns: FoodOrderAddOn[];
     unitPriceMinorUnits: number;
     lineTotalMinorUnits: number;
   })[];
@@ -82,6 +90,7 @@ export interface FoodOrderInput extends PaymentInput {
   items: OrderLine[];
   paymentStatus: 'paid' | 'to_be_paid';
 }
+
 
 export type FoodPaymentInput = PaymentInput;
 
