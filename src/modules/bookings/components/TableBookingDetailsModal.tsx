@@ -7,6 +7,7 @@ import type {
 } from '@/utils/data/tables/inventory/tablesInventory';
 import { bookingsApi } from '../api/bookingsApi';
 import { SeatHoldMessage } from './SeatHoldMessage';
+import { UtensilsCrossed } from 'lucide-react';
 
 export interface TableBookingSelection {
   table: ParlorTable;
@@ -19,11 +20,14 @@ export function TableBookingDetailsModal({
   slot,
   onClose,
   onOpenBooking,
+  onOpenFoodOrder,
 }: {
   selection: TableBookingSelection;
   slot?: TimeSlot;
   onClose: () => void;
   onOpenBooking?: () => void;
+  onOpenFoodOrder?: (table: ParlorTable) => void;
+
 }) {
   const { table, date, slotId } = selection;
   const access = useTenantAccess();
@@ -49,13 +53,39 @@ export function TableBookingDetailsModal({
       title={table.name}
       subtitle="Table and player details"
       onClose={onClose}
+      // footer={
+      //   onOpenBooking && access.allows('create', 'Booking', 'store') ? (
+      //     <Button variant="secondary" onClick={onOpenBooking}>
+      //       Open Booking Form
+      //     </Button>
+      //   ) : undefined
+      // }
       footer={
-        onOpenBooking && access.allows('create', 'Booking', 'store') ? (
-          <Button variant="secondary" onClick={onOpenBooking}>
-            Open Booking Form
-          </Button>
-        ) : undefined
-      }
+  <div className="flex w-full items-center justify-between gap-3">
+    {/* Left: Food Order */}
+    <div>
+      {/* {onOpenFoodOrder && ( */}
+        <Button
+          variant="primary"
+  onClick={() => onOpenFoodOrder?.(table)}
+        >
+          <UtensilsCrossed />
+          Food Order
+        </Button>
+      {/* )} */}
+    </div>
+
+    {/* Right: Booking */}
+    {onOpenBooking && access.allows('create', 'Booking', 'store') && (
+      <Button
+        variant="secondary"
+        onClick={onOpenBooking}
+      >
+        Open Booking Form
+      </Button>
+    )}
+  </div>
+}
     >
       <div className="space-y-5">
         <dl className="grid grid-cols-2 gap-3 rounded-[var(--radius-md)] border border-[var(--border-default)] p-3.5">

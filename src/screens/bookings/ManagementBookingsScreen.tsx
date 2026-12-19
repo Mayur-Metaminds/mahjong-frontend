@@ -33,6 +33,7 @@ import { useCustomDaySlots } from '@/modules/bookings/hooks/useCustomDaySlots';
 import { FoodOrderPosModal } from '@/modules/food';
 import { useTablesMap } from '@/modules/tables';
 import type { BookingRecord } from '@/utils/data/bookings/list/bookingsData';
+import type { ParlorTable } from '@/utils/data/tables/inventory/tablesInventory';
 
 export default function ManagementBookingsScreen() {
   const navigate = useNavigate();
@@ -47,6 +48,9 @@ export default function ManagementBookingsScreen() {
     'tables' | 'all' | 'open' | 'waitlist'
   >('tables');
   const [foodOrderOpen, setFoodOrderOpen] = useState(false);
+  //
+  const [foodOrderTable, setFoodOrderTable] =
+  useState<ParlorTable | null>(null);
   const [groupBookingOpen, setGroupBookingOpen] = useState(false);
   const foodEnabled = useStoreFeatures().enabled('food_pos_enabled');
   const {
@@ -982,14 +986,27 @@ export default function ManagementBookingsScreen() {
         </div>
       )}
 
-      {foodEnabled && (
+      {/* {foodEnabled && (
         <FoodOrderPosModal
           open={foodOrderOpen}
           onClose={() => setFoodOrderOpen(false)}
           date={selectedDate}
     slotId={tableSlotId}
         />
-      )}
+      )} */}
+
+      {foodEnabled && (
+  <FoodOrderPosModal
+    open={foodOrderOpen}
+    onClose={() => {
+      setFoodOrderOpen(false);
+      setFoodOrderTable(null);
+    }}
+    date={selectedDate}
+    slotId={tableSlotId}
+    defaultTableId={foodOrderTable?.id}
+  />
+)}
 
       <RecordPaymentModal
         key={paymentTarget?.id}
@@ -999,14 +1016,28 @@ export default function ManagementBookingsScreen() {
         onConfirm={(input) => recordPayment({ ...input, skipConfirm: true })}
       />
 
-      {tableDetails && (
+      {/* {tableDetails && (
         <TableBookingDetailsModal
           selection={tableDetails}
           slot={slots.find(({ id }) => id === tableDetails.slotId)}
           onClose={closeTableDetails}
           onOpenBooking={() => showBookingForm(tableDetails)}
         />
-      )}
+      )} */}
+
+      {tableDetails && (
+  <TableBookingDetailsModal
+    selection={tableDetails}
+    slot={slots.find(({ id }) => id === tableDetails.slotId)}
+    onClose={closeTableDetails}
+    onOpenBooking={() => showBookingForm(tableDetails)}
+    onOpenFoodOrder={(table) => {
+      setFoodOrderTable(table);
+      setFoodOrderOpen(true);
+      closeTableDetails();
+    }}
+  />
+)}
 
       {groupBookingOpen && (
         <BookingFlowModal multiTable open onClose={() => setGroupBookingOpen(false)}
