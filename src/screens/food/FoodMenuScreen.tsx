@@ -14,6 +14,13 @@ export default function FoodMenuScreen() {
   const vm = useFoodMenu();
   const { categories } = vm;
 
+const dietaryTagLabels: Record<string, string> = {
+  VEGETARIAN: 'Vegetarian',
+  CONTAINS_EGG: 'Contains egg',
+  MEAT_POULTRY: 'Meat / poultry',
+  JAIN_FRIENDLY: 'Jain-friendly',
+};
+
   const columns: DataTableColumn<FoodMenuItem>[] = [
     {
       key: 'name',
@@ -45,6 +52,23 @@ export default function FoodMenuScreen() {
         );
       },
     },
+    {
+  key: 'dietary',
+  header: 'Dietary',
+  render: (item) => (
+    <div className="flex flex-wrap gap-1.5">
+      {item.dietaryTags.length > 0 ? (
+        item.dietaryTags.map((tag) => (
+          <Badge key={tag} tone="neutral">
+            {dietaryTagLabels[tag] ?? tag}
+          </Badge>
+        ))
+      ) : (
+        <span className="typo-caption">—</span>
+      )}
+    </div>
+  ),
+},
     {
       key: 'amount',
       header: 'Amount',
@@ -90,7 +114,7 @@ export default function FoodMenuScreen() {
       header: 'Actions',
       sticky: 'right',
       render: (i) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between px-2">
           <Button
             size="sm"
             variant="secondary"
@@ -186,6 +210,19 @@ export default function FoodMenuScreen() {
       })),
       showInToolbar: false,
     },
+    {
+  key: 'dietary',
+  label: 'Dietary Classification',
+  value: vm.dietaryFilter,
+  onChange: vm.setDietaryFilter,
+  options: [
+    { label: 'Vegetarian', value: 'VEGETARIAN' },
+    { label: 'Contains egg', value: 'CONTAINS_EGG' },
+    { label: 'Meat / poultry', value: 'MEAT_POULTRY' },
+    { label: 'Jain-friendly', value: 'JAIN_FRIENDLY' },
+  ],
+  showInToolbar: false,
+},
     {
       key: 'amount',
       label: 'Amount',

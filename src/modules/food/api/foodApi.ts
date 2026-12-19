@@ -38,15 +38,23 @@ export interface FoodMenuItemRecord {
   currency: string;
   isAvailable: boolean;
   taxRuleId?: string | null;
+  dietaryTags: string[];
 }
 export type FoodMenuInput = Pick<
   FoodMenuItemRecord,
-  'categoryId' | 'name' | 'description' | 'amountMinorUnits' | 'isAvailable' | 'taxRuleId'
+  'categoryId' | 'name' | 'description' | 'amountMinorUnits' | 'isAvailable' | 'taxRuleId' | 'dietaryTags'
 >;
+
+export interface FoodOrderAddOn {
+  name: string;
+  priceMinorUnits: number;
+}
 
 interface OrderLine {
   menuItemId: string;
   quantity: number;
+  addOns?: FoodOrderAddOn[];
+
 }
 
 export interface FoodOrderRecord extends TaxTotals {
@@ -59,6 +67,8 @@ export interface FoodOrderRecord extends TaxTotals {
   customerPhone: string | null;
   items: (OrderLine & TaxTotals & {
     itemName: string;
+    dietaryTags: string[];
+    addOns: FoodOrderAddOn[];
     unitPriceMinorUnits: number;
     lineTotalMinorUnits: number;
   })[];
@@ -83,6 +93,7 @@ export interface FoodOrderInput extends PaymentInput {
   items: OrderLine[];
   paymentStatus: 'paid' | 'to_be_paid';
 }
+
 
 export type FoodPaymentInput = PaymentInput;
 
@@ -171,10 +182,12 @@ foodCategories: build.query<
     categoryId?: string;
     isAvailable?: boolean;
     amountSort?: 'asc' | 'desc';
+    dietaryTag?: string;
+
   }
 >({
   queryFn: (
-    { availableOnly, categoryId, isAvailable, amountSort, ...scope },
+    { availableOnly, categoryId, isAvailable, amountSort,dietaryTag, ...scope },
     _api,
     _options,
     request,
@@ -188,6 +201,7 @@ foodCategories: build.query<
           categoryId,
           isAvailable,
           amountSort,
+          dietaryTag,
           page,
           limit: 100,
         },
@@ -221,6 +235,7 @@ foodCategories: build.query<
         createdAtBefore?: string;
         counterOnly?: boolean;
         totalSort?: 'asc' | 'desc';
+        dietaryTag?: string;
       }
     >({
       query: ({
@@ -234,6 +249,7 @@ foodCategories: build.query<
         createdAtBefore,
         counterOnly,
         totalSort,
+        dietaryTag,
         ...scope
       }) => ({
         url: orders,
@@ -249,6 +265,7 @@ foodCategories: build.query<
           createdAtBefore,
           counterOnly,
           totalSort,
+          dietaryTag,
         },
       }),
       providesTags: (_, __, scope) => ordersTag(scope),

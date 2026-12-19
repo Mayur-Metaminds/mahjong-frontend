@@ -34,6 +34,7 @@ export function useFoodOrders() {
       tableFilter,
       totalSort,
       createdAtDate,
+      dietaryFilter,
     },
     setFilters,
   ] = useState<{
@@ -44,6 +45,7 @@ export function useFoodOrders() {
     tableFilter: string;
     totalSort: 'none' | 'asc' | 'desc';
     createdAtDate: string | 'all';
+    dietaryFilter: string;
   }>({
     page: 1,
     search: '',
@@ -52,6 +54,7 @@ export function useFoodOrders() {
     tableFilter: 'all',
     totalSort: 'none',
     createdAtDate: 'all',
+    dietaryFilter: 'all',
   });
   const dateRange =
     createdAtDate === 'all' ? undefined : getLocalDayRange(createdAtDate);
@@ -72,6 +75,7 @@ export function useFoodOrders() {
     totalSort: totalSort === 'none' ? undefined : totalSort,
     createdAtFrom: dateRange?.createdAtFrom,
     createdAtBefore: dateRange?.createdAtBefore,
+    dietaryTag: dietaryFilter === 'all' ? undefined : dietaryFilter,
   };
 
   const query = foodApi.useFoodOrdersQuery(
@@ -217,6 +221,13 @@ export function useFoodOrders() {
         paymentMethod: nextPaymentMethod,
       }));
     },
+        dietaryFilter,
+    setDietaryFilter: (next: string) =>
+      setFilters((prev) => ({
+        ...prev,
+        page: 1,
+        dietaryFilter: next || 'all',
+      })),
     setTableFilter: (next: string) =>
       setFilters((prev) => ({ ...prev, page: 1, tableFilter: next })),
     setTotalSort: (next: 'none' | 'asc' | 'desc') =>

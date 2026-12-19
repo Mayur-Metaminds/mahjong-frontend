@@ -3,7 +3,7 @@ import { TaxBreakdown } from '@/modules/taxes/TaxBreakdown';
 import { formatTime } from '@/lib/formatTime';
 import { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { AlertTriangle, UserPlus } from 'lucide-react';
+import { AlertTriangle, UserPlus, UtensilsCrossed } from 'lucide-react';
 import { formatPrice } from '@/lib/formatPrice';
 import { useSubmissionKey } from '@/lib/http/submissionKey';
 import {
@@ -20,6 +20,7 @@ import { useGroupCheckout } from '../hooks/useGroupCheckout';
 import { SeatHoldMessage } from './SeatHoldMessage';
 import { useBookingFormHold } from '../hooks/useBookingFormHold';
 import type { ApiError } from '@/lib/http/axiosClient';
+import { FoodOrderPosModal } from '@/modules/food/components/FoodOrderPosModal';
 import {
   Button,
   Checkbox,
@@ -144,6 +145,8 @@ export function BookingFlowModal({
   const [newCustEmail, setNewCustEmail] = useState('');
   const [newCustFormat, setNewCustFormat] = useState('');
   const [newCustSkill, setNewCustSkill] = useState('');
+
+  const [foodOrderOpen, setFoodOrderOpen] = useState(false);
 
   const formatOptions = workspace.formats
     .filter((item) => item.isActive !== false)
@@ -816,6 +819,18 @@ export function BookingFlowModal({
             : 'Pick date, slot, available table, seats, and player details.'
         }
         maxWidthClass="max-w-3xl"
+          headerAction={
+    !multiTable && preferredTable ? (
+      <Button
+        size="sm"
+        color="accent"
+        onClick={() => setFoodOrderOpen(true)}
+      >
+        <UtensilsCrossed className="mr-1.5 h-4 w-4" />
+        Food Order
+      </Button>
+    ) : undefined
+  }
       >
         <div className="space-y-4">
           {(hold || group.lockComplete) && (
@@ -1613,6 +1628,14 @@ export function BookingFlowModal({
           )}
         </div>
       </Modal>
+
+      <FoodOrderPosModal
+  open={foodOrderOpen}
+  onClose={() => setFoodOrderOpen(false)}
+  defaultTableId={activeTable?.id}
+  date={workspace.date}
+  slotId={workspace.selectedSlotId}
+/>
 
       {/* Top Popup: Quick Add Customer (when phone not given / not found) */}
       <Modal

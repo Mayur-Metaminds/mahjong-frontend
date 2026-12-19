@@ -13,6 +13,7 @@ interface ModalProps {
   subtitle?: string;
   children: ReactNode;
   footer?: ReactNode;
+  headerAction?: ReactNode; // ADD THIS
   maxWidthClass?: string;
   trapFocus?: boolean;
   descriptionId?: string;
@@ -25,6 +26,7 @@ export function Modal({
   subtitle,
   children,
   footer,
+  headerAction,
   maxWidthClass = 'max-w-lg',
   trapFocus = false,
   descriptionId,
@@ -112,7 +114,7 @@ export function Modal({
         tabIndex={-1}
         className={`glass-card card-gradient relative z-10 w-full ${maxWidthClass} rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[var(--shadow-md)]`}
       >
-        <div className="flex items-start justify-between border-b border-[var(--border-default)] px-5 py-4">
+        {/* <div className="flex items-start justify-between border-b border-[var(--border-default)] px-5 py-4">
           <div>
             <h2 id={modalId} className="typo-h3">
               {title}
@@ -127,7 +129,21 @@ export function Modal({
           >
             <X className="h-4 w-4" />
           </Button>
-        </div>
+        </div> */}
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-default)] px-5 py-4">
+  <div className="min-w-0">
+    <h2 className="typo-h3">{title}</h2>
+    {subtitle && <p className="typo-caption mt-0.5">{subtitle}</p>}
+  </div>
+
+  <div className="flex shrink-0 items-center gap-2">
+    {headerAction}
+
+    <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close">
+      <X className="h-4 w-4" />
+    </Button>
+  </div>
+</div>
         <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
         {footer && (
           <div className="flex items-center justify-end gap-2 border-t border-[var(--border-default)] px-5 py-3">

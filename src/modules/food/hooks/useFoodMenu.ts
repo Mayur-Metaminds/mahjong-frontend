@@ -12,6 +12,8 @@ export function useFoodMenu() {
 
    //for filter
   const [availabilityFilter, setAvailabilityFilter] = useState('all');
+  const [dietaryFilter, setDietaryFilter] = useState('all');
+
 const [amountSort, setAmountSort] = useState<'asc' | 'desc' | 'all'>('all');
   // const catalog = foodApi.useFoodMenuQuery(scope, { skip: !ready });
   //filter
@@ -25,6 +27,8 @@ const [amountSort, setAmountSort] = useState<'asc' | 'desc' | 'all'>('all');
       ? { isAvailable: availabilityFilter === 'available' }
       : {}),
     ...(amountSort !== 'all' ? { amountSort } : {}),
+    ...(dietaryFilter !== 'all' ? { dietaryTag: dietaryFilter } : {}),
+
   },
   { skip: !ready },
 );
@@ -117,6 +121,7 @@ const exportMenuCsv = () => {
     'Price (INR)',
     'Availability',
     'Category Status',
+    'Dietary Classification'
   ];
 
   const escapeCsv = (value: unknown) =>
@@ -129,6 +134,7 @@ const exportMenuCsv = () => {
     item.amountInr,
     item.isAvailable ? 'Available' : 'Out of Stock',
     item.categoryActive ? 'Active' : 'Hidden',
+    item.dietaryTags.join(', '),
   ]);
 
   const csv = [
@@ -167,8 +173,15 @@ const exportMenuCsv = () => {
     //     : menuItems.filter((item) => item.categoryId === categoryFilter),
     //filter
     visibleItems: menuItems,
+//     visibleItems: menuItems.filter((item) =>
+//   dietaryFilter === 'all'
+//     ? true
+//     : item.dietaryTags?.includes(dietaryFilter),
+// ),
 categoryFilter,
 setCategoryFilter,
+dietaryFilter,
+setDietaryFilter,
 availabilityFilter,
 setAvailabilityFilter,
 amountSort,
