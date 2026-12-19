@@ -1,3 +1,5 @@
+import { TaxBreakdown } from '@/modules/taxes/TaxBreakdown';
+import { formatPrice } from '@/lib/formatPrice';
 import { Badge, Button, Modal } from '@/components';
 import { PaymentSettlement } from '@/components/payments/PaymentSettlement';
 import { PaymentTimeline } from '@/components/payments/PaymentTimeline';
@@ -63,9 +65,14 @@ export function SettleOrderPaymentModal({
               key={item.menuItemId}
               className="flex items-center justify-between"
             >
-              <span className="text-[var(--text-primary)]">
-                {item.quantity} × {item.name}
-              </span>
+              <div>
+                <p className="text-[var(--text-primary)]">{item.quantity} × {item.name}</p>
+                {item.taxBreakdown?.map((line) => (
+                  <p key={line.taxRuleId} className="typo-caption">
+                    {line.name} ({line.rateBps / 100}%) · {formatPrice(line.taxMinorUnits)}
+                  </p>
+                ))}
+              </div>
               <span className="typo-mono font-medium">
                 ₹{item.lineTotalInr}
               </span>
@@ -73,6 +80,7 @@ export function SettleOrderPaymentModal({
           ))}
         </div>
 
+        <TaxBreakdown totals={order} />
         <PaymentTimeline payments={order.payments} />
         {canRecord && (
           <PaymentSettlement

@@ -6,6 +6,7 @@ import {
   PageHeader,
   type DataTableColumn,
 } from '@/components';
+import { TaxRuleField } from '@/modules/taxes/TaxRuleField';
 import { MenuItemModal, useFoodMenu } from '@/modules/food';
 import type { FoodMenuItem } from '@/utils/data/food/foodData';
 
@@ -50,6 +51,21 @@ export default function FoodMenuScreen() {
       sortValue: (i) => i.amountInr,
       render: (item) => (
         <span className="typo-mono font-semibold">₹{item.amountInr}</span>
+      ),
+    },
+    {
+      key: 'tax',
+      header: 'Tax rule',
+      className: 'min-w-44',
+      render: (item) => (
+        <TaxRuleField
+          target="food"
+          rowName={item.name}
+          value={item.taxRuleId}
+          categoryTaxId={categories.find(({ id }) => id === item.categoryId)?.taxRuleId}
+          disabled={!vm.canUpdate || vm.busy}
+          onChange={(id) => void vm.updateItemTax(item.id, id)}
+        />
       ),
     },
     {

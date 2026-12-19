@@ -30,7 +30,16 @@ const storeColumns: DataTableColumn<StoreSummary>[] = [
         <Link to={`stores/${id}`} className="font-semibold underline">
           {name}
         </Link>
-        <p className="typo-caption">{slug}</p>
+        <div className="flex flex-wrap items-center gap-x-3">
+          <span className="typo-caption">{slug}</span>
+          <Link
+            to={`stores/${id}?tab=settings`}
+            className="typo-label underline"
+            aria-label={`Store settings for ${name}`}
+          >
+            Store settings
+          </Link>
+        </div>
       </div>
     ),
   },

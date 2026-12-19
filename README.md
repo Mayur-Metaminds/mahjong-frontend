@@ -35,3 +35,17 @@ See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rule
 ## Connect to the backend
 
 The Axios client defaults to `http://localhost:3000/api/v1`. Set `VITE_API_URL` for another API base, such as `http://localhost:5089/api/v1`. SuperAdmins land at `/platform-portal`. Staff land at `/:storeSlug/bookings` for an authorized store. The switcher updates the URL, and Axios sends the matching tenant UUID headers. [Frontend architecture](docs/frontend-architecture.md#6-multi-tenancy-auth--rbac-alignment-with-backend)
+
+## Frontend visibility flags
+
+- `VITE_FUTURE_SCOPE` shows UI reserved for future releases.
+- `VITE_SHOW_FEATURE` shows a selected feature box.
+
+Each flag is off by default and enables its own UI when set to `true`. For local development, set it in `.env.local` and restart Vite. For a deployment, set it before building the frontend.
+
+```tsx
+{import.meta.env.VITE_FUTURE_SCOPE === 'true' && <FutureScopeSection />}
+{import.meta.env.VITE_SHOW_FEATURE === 'true' && <FeatureBox />}
+```
+
+Use these flags for visibility only. Keep access checks on the underlying actions.

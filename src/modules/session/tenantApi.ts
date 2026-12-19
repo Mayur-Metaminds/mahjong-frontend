@@ -1,4 +1,4 @@
-import { baseApi } from "@/lib/http/baseApi";
+import { baseApi, type Page } from "@/lib/http/baseApi";
 import { normalizeApiError } from "@/lib/http/axiosClient";
 import { listOrganizations, listStores, type TenantOption } from "./sessionApi";
 import type { AuthorizedStore } from './sessionSlice';
@@ -9,6 +9,9 @@ export interface OrganizationScope {
 }
 export interface StoreScope extends OrganizationScope {
   storeId: string;
+}
+export interface ManagedStore extends AuthorizedStore {
+  status: 'active' | 'archived';
 }
 export type StoreFeatureKey =
   | 'food_pos_enabled' | 'memberships_enabled' | 'notifications_enabled'
@@ -56,6 +59,26 @@ export const tenantApi = baseApi.injectEndpoints({
       providesTags: (_, __, { organizationId }) => [
         { type: "Stores", id: organizationId },
       ],
+    }),
+    managedStores: build.query<Page<ManagedStore>, OrganizationScope & { page: number }>({
+      query: ({ page, ...scope }) => ({
+        url: '/organization/stores',
+        params: { page },
+        headers: organizationHeaders(scope),
+        tenantScope: 'organization',
+      }),
+      providesTags: (_, __, { organizationId }) => [{ type: 'Stores', id: organizationId }],
+    }),
+    setStoreStatus: build.mutation<ManagedStore, StoreScope & { status: ManagedStore['status'] }>({
+      query: ({ storeId, status, ...scope }) => ({
+        url: `/organization/stores/${encodeURIComponent(storeId)}/status`,
+        method: 'PUT',
+        data: { status },
+        headers: organizationHeaders(scope),
+        tenantScope: 'organization',
+      }),
+      invalidatesTags: (_, error, { organizationId }) =>
+        error ? [] : [{ type: 'Stores', id: organizationId }],
     }),
     permissions: build.query<
       { permissions: Permission[] },

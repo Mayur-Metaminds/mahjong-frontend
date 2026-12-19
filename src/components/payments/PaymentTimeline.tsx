@@ -3,15 +3,17 @@ import type { PaymentTransaction } from './paymentTypes';
 
 export function PaymentTimeline({
   payments,
+  heading = 'Payment History',
 }: {
   payments?: PaymentTransaction[];
+  heading?: string;
 }) {
   if (!payments?.length) return null;
   return (
-    <section className="space-y-2" aria-label="Payment history">
-      <h3 className="typo-label">Payment History</h3>
+    <section className="space-y-2" aria-label={heading}>
+      <h3 className="typo-label">{heading}</h3>
       <ul className="space-y-1.5 text-xs">
-        {payments.map((payment) => (
+        {payments?.map((payment) => (
           <li
             key={payment.id}
             className="rounded-[var(--radius-md)] border border-[var(--border-default)] px-3 py-2"

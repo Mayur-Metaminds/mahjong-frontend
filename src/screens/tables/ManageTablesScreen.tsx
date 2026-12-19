@@ -84,6 +84,14 @@ export default function ManageTablesScreen() {
       },
     },
     {
+      key: 'pricing',
+      header: 'Pricing plan',
+      render: (table) => {
+        const plan = workspace.pricingPlans.find(({ id }) => id === table.pricingPlanId);
+        return plan?.isActive ? plan.name : <Badge tone="warning">Unpriced</Badge>;
+      },
+    },
+    {
       key: 'status',
       header: 'Inventory Status',
       render: (t) =>
@@ -225,6 +233,7 @@ export default function ManageTablesScreen() {
 
       <CreateTableModal
         configurations={workspace.configurations}
+        pricingPlans={workspace.pricingPlans}
         open={createTableOpen}
         areas={areas}
         defaultAreaId={selectedArea}

@@ -1,3 +1,4 @@
+import { TaxBreakdown } from '@/modules/taxes/TaxBreakdown';
 import { formatPrice } from '@/lib/formatPrice';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
@@ -280,9 +281,9 @@ export function BookingForm({
           <p role="alert">{(quote.error as { message?: string }).message}</p>
         )}
         {quote.currentData && (
-          <p className="typo-label">
-            Quote {formatPrice(quote.currentData.amountMinorUnits)}
-          </p>
+          quote.currentData.taxBreakdown?.length
+            ? <TaxBreakdown totals={quote.currentData} />
+            : <p className="typo-label">Quote {formatPrice(quote.currentData.amountMinorUnits)}</p>
         )}
         <label className="block">
           <input

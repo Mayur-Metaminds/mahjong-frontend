@@ -1,7 +1,7 @@
 import { useConfirmation } from '@/lib/confirmation';
 import { formatTime } from '@/lib/formatTime';
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CreditCard, RotateCcw, User, XCircle } from 'lucide-react';
 import {
   Badge,
@@ -12,29 +12,32 @@ import {
   PageHeader,
   PageSkeleton,
 } from '@/components';
+import { TaxBreakdown } from '@/modules/taxes/TaxBreakdown';
 import { PaymentSettlement } from '@/components/payments/PaymentSettlement';
 import { PaymentTimeline } from '@/components/payments/PaymentTimeline';
 import { useBookings } from '@/modules/bookings';
+import { formatPrice } from '@/lib/formatPrice';
+import { useStorePath } from '@/modules/session/storePath';
 
 export default function BookingDetailScreen() {
+  const { bookingId = '' } = useParams<{ bookingId: string }>();
+  return <BookingDetail key={bookingId} bookingId={bookingId} />;
+}
+
+function BookingDetail({ bookingId }: { bookingId: string }) {
   const confirm = useConfirmation();
-  const { bookingId } = useParams<{ bookingId: string }>();
+  const path = useStorePath();
   const navigate = useNavigate();
   const vm = useBookings({ bookingId });
 
   const [cancelReason, setCancelReason] = useState('');
-  const [refundReason, setRefundReason] = useState(
-    'Refund issued at parlor counter',
-  );
+  const [refundReason, setRefundReason] = useState('');
+  const [checkedNote, setCheckedNote] = useState<'cancel' | 'refund'>();
+  const cancelNote = useRef<HTMLInputElement>(null);
+  const refundNote = useRef<HTMLInputElement>(null);
 
-  const record = vm.records.find(
-    (r) =>
-      r.id === bookingId ||
-      r.group?.bookings.some((entry) => entry.id === bookingId),
-  );
-  const raw = vm.rawBookings.find(
-    (b) => b.id === (record?.id ?? bookingId),
-  );
+  const record = vm.records.find((booking) => booking.id === bookingId);
+  const raw = vm.rawBookings.find((booking) => booking.id === bookingId);
 
   if (vm.isLoading) {
     return <PageSkeleton />;
@@ -62,8 +65,11 @@ export default function BookingDetailScreen() {
     ? `${slot.label} (${formatTime(slot.startsAtTime)} – ${formatTime(slot.endsAtTime)})`
     : record.slotLabel;
 
-  const isCancelled = raw.status === 'cancelled';
-  const isCompleted = raw.status === 'completed' || raw.status === 'no-show';
+  const group = record.group;
+  const customPrice = raw.group ?? raw;
+  const billStatus = group?.status ?? raw.status;
+  const isCancelled = billStatus === 'cancelled';
+  const isCompleted = billStatus === 'completed' || billStatus === 'no-show';
   const isPaid = record.paymentStatus === 'Successful';
   const isPendingPayment = ['Pending', 'Partially paid'].includes(
     record.paymentStatus,
@@ -85,17 +91,40 @@ export default function BookingDetailScreen() {
       : isPendingPayment || isRefundPending
         ? 'warning'
         : 'danger';
+  const payments = group?.payments ?? record.payments ?? raw.payments ?? [];
+  const methods = [...new Set(payments.filter((row) => row.direction === 'payment' && row.status === 'successful').map(({ method }) => method))];
+  const methodSummary = methods.join(' + ') || raw.paymentMethod || '';
+  const total = group ? Number(group.amountMinorUnits) : (raw.amountMinorUnits ?? 0);
+  const paid = group ? Number(group.paidAmountMinorUnits) : (raw.paidAmountMinorUnits ?? 0);
+  const refunded = payments.filter((row) => row.direction === 'refund' && row.status === 'successful')
+    .reduce((sum, row) => sum + row.amountMinorUnits, 0);
+  const bookingStatus = group
+    ? { held: 'Held', confirmed: 'Confirmed', 'checked-in': 'Checked in', completed: 'Completed', cancelled: 'Cancelled', 'no-show': 'No-show' }[group.status]
+    : record.status;
+  const tableNames = group?.bookings.map(({ tableName }) => tableName).join(', ') ?? record.tableName;
+  const noteLabels: Record<string, string> = {
+    'booking.cancel': 'Cancellation note',
+    'bookingOrder.cancel': 'Order cancellation note',
+    'booking.overrideCustomTime': 'Custom time cancellation note',
+    'schedule.daySlotOverride': 'Day slot cancellation note',
+    'payment.recordRefund': 'Refund note',
+    'bookingOrder.refund': 'Order refund note',
+    'booking.reassignTable': 'Table reassignment note',
+  };
+  const remainingMinor = Math.max(0, total - paid);
+  const taxTotals = group ? { ...group, totalAmountMinorUnits: group.amountMinorUnits } : raw;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Booking #${record.ref}`}
-        subtitle={`${record.tableName} • ${raw.slotDate ?? raw.startsAt.slice(0, 10)} • ${slotDisplay}`}
+        title={`${group ? "Booking order" : "Booking"} #${record.ref}`}
+        subtitle={`${tableNames} • ${raw.slotDate ?? raw.startsAt.slice(0, 10)} • ${slotDisplay}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={statusTone}>{record.status}</Badge>
+            <Badge tone={statusTone}>{bookingStatus}</Badge>
             <Badge tone={paymentTone}>
-              ₹{record.amountInr} • {record.paymentStatus}
+              {formatPrice(total)} •{' '}
+              {record.paymentStatus}
             </Badge>
             <Button size="sm" variant="secondary" onClick={() => navigate(-1)}>
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -111,8 +140,9 @@ export default function BookingDetailScreen() {
             <div className="flex items-center gap-2 text-sm text-[var(--color-danger)]">
               <XCircle className="h-4 w-4 shrink-0" />
               <span>
-                This booking is <strong>Cancelled</strong>. Its table and seats
-                have been released back to inventory.
+                {group ? 'This order was cancelled and its seats were released.' : 'This booking was cancelled and its seats were released.'}{' '}
+                {isRefundPending && `${formatPrice(paid)} still needs to be refunded.`}
+                {isRefunded && `${formatPrice(refunded)} refund recorded.`}
               </span>
             </div>
             <Badge
@@ -130,10 +160,20 @@ export default function BookingDetailScreen() {
         </Card>
       )}
 
-      {raw.notes && (
-        <Card className="space-y-2">
-          <h3 className="typo-h3">Booking notes</h3>
-          <p className="whitespace-pre-wrap text-sm">{raw.notes}</p>
+      {(raw.notes || !!raw.activityNotes?.length || customPrice.customPriceReason) && (
+        <Card className="space-y-3">
+          <h3 className="typo-h3">Notes</h3>
+          {raw.notes && <div><p className="typo-label">Booking note</p><p className="whitespace-pre-wrap text-sm">{raw.notes}</p></div>}
+          {customPrice.customPriceReason && (
+            <div><p className="typo-label">Custom price reason</p><p className="whitespace-pre-wrap text-sm">{customPrice.customPriceReason}</p></div>
+          )}
+          {raw.activityNotes?.map(({ id, action, note, createdAt }) => (
+            <div key={id}>
+              <p className="typo-label">{noteLabels[action] ?? 'Booking activity'}</p>
+              <p className="whitespace-pre-wrap text-sm">{note}</p>
+              <time className="typo-caption" dateTime={createdAt}>{new Date(createdAt).toLocaleString('en-IN')}</time>
+            </div>
+          ))}
         </Card>
       )}
 
@@ -169,7 +209,7 @@ export default function BookingDetailScreen() {
               <dt className="typo-caption">Booking Flow</dt>
               <dd className="mt-0.5 text-[var(--text-secondary)]">
                 {record.flow === 'private'
-                  ? 'Private Table (All 4)'
+                  ? 'Private table'
                   : record.flow === 'open_host'
                     ? 'Host Table'
                     : 'Join Table'}
@@ -183,7 +223,7 @@ export default function BookingDetailScreen() {
           <h3 className="typo-h3">Table &amp; Session Details</h3>
           <dl className="grid grid-cols-2 gap-3 text-xs">
             <div>
-              <dt className="typo-caption">Table</dt>
+              <dt className="typo-caption">{group ? 'Selected table' : 'Table'}</dt>
               <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
                 {record.tableName}
               </dd>
@@ -204,105 +244,93 @@ export default function BookingDetailScreen() {
             <div>
               <dt className="typo-caption">Seats Booked</dt>
               <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                {record.group
-                  ? `${record.seatsBooked} seat(s) across ${record.group.bookings.length} tables`
-                  : `${record.seatsBooked} seat(s) (${raw.seatPositions.map((w) => w.toUpperCase()).join(', ')})`}
+                {record.seatsBooked} seat(s)
+                {raw.seatPositions.length > 0 && ` (${raw.seatPositions.map((wind) => wind.toUpperCase()).join(', ')})`}
               </dd>
             </div>
           </dl>
-          {record.group && (
+          {group && (
             <div className="space-y-1.5 border-t border-[var(--border-default)] pt-3 text-xs">
               <p className="typo-caption">Tables in this Group Booking</p>
-              <div className="space-y-1">
-                {record.group.bookings.map((entry) => {
-                  const tableLabel =
-                    vm.tables.find((t) => t.id === entry.tableId)?.name ??
-                    entry.tableId;
-                  return (
-                    <div
-                      key={entry.id}
-                      className="flex items-center justify-between rounded-[var(--radius-sm)] bg-[var(--bg-muted)]/40 px-2.5 py-1.5"
-                    >
-                      <span className="font-medium text-[var(--text-primary)]">
-                        {tableLabel}
-                      </span>
-                      <span className="typo-caption">
-                        {entry.bookedSeatCount} seat(s) • ₹
-                        {entry.paidAmountMinorUnits / 100} paid
-                      </span>
-                    </div>
-                  );
-                })}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead><tr><th scope="col">Table</th><th scope="col">Seats</th><th scope="col">Status</th><th scope="col">Table charge</th></tr></thead>
+                  <tbody>
+                    {group.bookings.map((entry) => (
+                      <tr key={entry.id} className="border-t border-[var(--border-default)]">
+                        <td className="py-2 pr-2">
+                          {entry.id === raw.id ? <strong>{entry.tableName}</strong> : <Link className="underline" to={path(`bookings/${entry.id}`)}>{entry.tableName}</Link>}
+                          {entry.ref && <span className="block typo-caption">#{entry.ref}</span>}
+                        </td>
+                        <td className="pr-2">{entry.bookedSeatCount}</td>
+                        <td className="pr-2 capitalize">{entry.status.replace('-', ' ')}</td>
+                        <td>{formatPrice(entry.amountMinorUnits ?? 0)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
         </Card>
       </div>
 
-      {/* Payment & Refund Section */}
-      {(() => {
-        const allPayments = record.payments ?? raw.payments ?? [];
-        const successfulMethods = [
-          ...new Set(
-            allPayments
-              .filter((p) => p.direction !== 'refund' && p.method)
-              .map((p) => p.method),
-          ),
-        ];
-        const methodSummary =
-          successfulMethods.length > 0
-            ? successfulMethods.join(' + ')
-            : (raw.paymentMethod ?? '—');
-        const paidInr =
-          (record.paidAmountMinorUnits ?? raw.paidAmountMinorUnits ?? 0) / 100;
-        const remainingMinor =
-          record.remainingAmountMinorUnits ??
-          raw.remainingAmountMinorUnits ??
-          raw.amountMinorUnits ??
-          0;
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CreditCard className="h-4 w-4 text-[var(--icon-accent)]" />
+            <h3 className="typo-h3">
+              {group ? 'Order payment & refunds' : 'Payment & Refund Status'}
+            </h3>
+          </div>
+          <Badge tone={paymentTone}>{record.paymentStatus}</Badge>
+        </div>
 
-        return (
-          <Card className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <CreditCard className="h-4 w-4 text-[var(--icon-accent)]" />
-                <h3 className="typo-h3">Payment &amp; Refund Status</h3>
-              </div>
-              <Badge tone={paymentTone}>{record.paymentStatus}</Badge>
+        <div
+          className={`grid grid-cols-1 gap-3 text-xs ${methodSummary ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
+        >
+          <div>
+            <p className="typo-caption">
+              Total amount
+            </p>
+            <p className="mt-0.5 text-sm font-semibold text-[var(--text-primary)]">
+              {formatPrice(total)}
+            </p>
+          </div>
+          <div>
+            <p className="typo-caption">
+              {isRefundPending ? 'Refund due' : isRefunded ? 'Refund recorded' : isCancelled ? 'Net paid' : 'Paid / remaining'}
+            </p>
+            <p className="mt-0.5 font-medium text-[var(--text-primary)]">
+              {formatPrice(isRefunded ? refunded : paid)}
+              {!isCancelled && (remainingMinor > 0 ? ` • ${formatPrice(remainingMinor)} due` : ' • Settled')}
+            </p>
+          </div>
+          {methodSummary && (
+            <div>
+              <p className="typo-caption">Payment methods</p>
+              <p className="mt-0.5 font-medium text-[var(--text-primary)]">
+                {methodSummary}
+              </p>
             </div>
+          )}
+        </div>
 
-            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-              <div>
-                <p className="typo-caption">Total Amount</p>
-                <p className="mt-0.5 text-sm font-semibold text-[var(--text-primary)]">
-                  ₹{record.amountInr}
-                </p>
-              </div>
-              <div>
-                <p className="typo-caption">Paid / Remaining</p>
-                <p className="mt-0.5 font-medium text-[var(--text-primary)]">
-                  ₹{paidInr}
-                  {remainingMinor > 0
-                    ? ` • ₹${remainingMinor / 100} due`
-                    : ' • Settled'}
-                </p>
-              </div>
-              <div>
-                <p className="typo-caption">Payment Methods</p>
-                <p className="mt-0.5 font-medium text-[var(--text-primary)]">
-                  {methodSummary}
-                </p>
-              </div>
-            </div>
-
-            <PaymentTimeline payments={allPayments} />
-            {(raw.status === 'confirmed' || raw.status === 'checked-in') &&
-              isPendingPayment && (
-                <PaymentSettlement
-              target="bookings"
-              id={raw.id}
+        {group?.billingGstin && <p className="typo-caption">Billing GSTIN {group.billingGstin}</p>}
+        {customPrice.isCustomPrice && (
+          <p className="typo-caption">
+            Custom price
+          </p>
+        )}
+        <TaxBreakdown totals={taxTotals} />
+        <PaymentTimeline heading={group ? 'Order payment history' : undefined} payments={payments} />
+        {(billStatus === 'confirmed' || billStatus === 'checked-in') &&
+          isPendingPayment && (
+            <PaymentSettlement
+              target={group ? "booking-orders" : "bookings"}
+              id={group?.id ?? raw.id}
               remainingAmountMinorUnits={remainingMinor}
-              payments={allPayments}
+              payments={payments}
               busy={vm.busy}
               onRecord={(data) =>
                 vm.recordPayment({
@@ -314,26 +342,42 @@ export default function BookingDetailScreen() {
             />
           )}
 
-        {isCancelled && isRefundPending && (
+        {isCancelled && isRefundPending && vm.canRefund && (
           <div className="space-y-3 border-t border-[var(--border-default)] pt-4">
             <p className="typo-label text-[var(--color-warning)]">
-              Refund Required — Mark as Refunded
+              Record the refund after returning the paid amount
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="sm:col-span-2">
-                <FormField label="Refund Note / Reason">
+                <FormField label="Refund note" required>
                   <Input
                     type="text"
+                    ref={refundNote}
+                    aria-label="Refund note"
+                    aria-invalid={checkedNote === 'refund' && refundReason.trim().length < 5}
+                    maxLength={400}
                     placeholder="e.g. Refunded via UPI to customer"
                     value={refundReason}
                     onChange={(e) => setRefundReason(e.target.value)}
                   />
+                  {checkedNote === 'refund' && refundReason.trim().length < 5 && <p role="alert" className="typo-caption text-[var(--color-danger)]">Enter a refund note of at least 5 characters.</p>}
                 </FormField>
               </div>
               <div className="flex items-end">
                 <Button
                   disabled={vm.busy}
-                  onClick={() => vm.recordRefund(raw.id, refundReason)}
+                  onClick={async () => {
+                    if (refundReason.trim().length < 5) {
+                      setCheckedNote('refund');
+                      refundNote.current?.focus();
+                      return;
+                    }
+                    if (await confirm({
+                      title: 'Record refund',
+                      message: `Confirm that ${formatPrice(paid)} was returned to the customer.`,
+                      confirmLabel: 'Record refund',
+                    })) vm.recordRefund(raw.id, refundReason);
+                  }}
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Mark as Refunded
@@ -342,15 +386,13 @@ export default function BookingDetailScreen() {
             </div>
           </div>
         )}
-          </Card>
-        );
-      })()}
+      </Card>
 
       {/* Cancel Booking */}
-      {!isCancelled && !isCompleted && (
+      {vm.canCancel && !isCancelled && !isCompleted && billStatus !== 'checked-in' && (
         <Card className="space-y-3 border-[var(--color-danger)]/30">
           <h3 className="typo-h3 text-[var(--color-danger)]">
-            Cancel Booking &amp; Release Seats
+            {group ? "Cancel order and release its seats" : "Cancel booking and release seats"}
           </h3>
           <p className="typo-caption">
             Cancelling releases the table/seats immediately for other players.
@@ -359,13 +401,18 @@ export default function BookingDetailScreen() {
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="sm:col-span-2">
-              <FormField label="Cancellation Reason (Optional)">
+              <FormField label="Cancellation note" required={billStatus === 'confirmed'}>
                 <Input
                   type="text"
+                  ref={cancelNote}
+                  aria-label="Cancellation note"
+                  aria-invalid={checkedNote === 'cancel' && cancelReason.trim().length < 5}
+                  maxLength={400}
                   placeholder="e.g. Customer requested cancellation"
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
                 />
+                {checkedNote === 'cancel' && cancelReason.trim().length < 5 && <p role="alert" className="typo-caption text-[var(--color-danger)]">Enter a cancellation note of at least 5 characters.</p>}
               </FormField>
             </div>
             <div className="flex items-end">
@@ -373,12 +420,19 @@ export default function BookingDetailScreen() {
                 variant="danger"
                 disabled={vm.busy}
                 onClick={async () => {
-                  if (await confirm({
-                    title: 'Cancel booking',
-                    message: `Cancel booking #${record.ref} and release ${record.seatsBooked} seat(s)?`,
-                    confirmLabel: 'Cancel booking',
-                    danger: true,
-                  })) {
+                  if ((billStatus === 'confirmed' || cancelReason.trim()) && cancelReason.trim().length < 5) {
+                    setCheckedNote('cancel');
+                    cancelNote.current?.focus();
+                    return;
+                  }
+                  if (
+                    await confirm({
+                      title: 'Cancel booking',
+                      message: `Cancel booking #${record.ref} and release ${group?.bookedSeatCount ?? record.seatsBooked} seat(s)?`,
+                      confirmLabel: 'Cancel booking',
+                      danger: true,
+                    })
+                  ) {
                     vm.cancelBooking(raw.id, cancelReason);
                   }
                 }}

@@ -21,6 +21,7 @@ export interface ApiError {
   message: string;
   requestId?: string;
   errorCode?: string;
+  details?: unknown;
 }
 
 export const axiosClient = axios.create({
@@ -193,6 +194,7 @@ export function normalizeApiError(error: unknown): ApiError {
       requestId?: string;
       statusCode?: number;
       errorCode?: string;
+      details?: unknown;
     }>;
     const statusCode = axiosErr.response?.status ?? 0;
     const rawMessage = axiosErr.response?.data?.message;
@@ -205,6 +207,7 @@ export function normalizeApiError(error: unknown): ApiError {
       message,
       requestId: axiosErr.response?.data?.requestId,
       errorCode: axiosErr.response?.data?.errorCode,
+      details: axiosErr.response?.data?.details,
     };
   }
 

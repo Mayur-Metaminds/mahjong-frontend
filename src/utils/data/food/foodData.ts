@@ -21,6 +21,7 @@ export function toFoodMenuItem(item: FoodMenuItemRecord) {
     amountMinorUnits: item.amountMinorUnits,
     amountInr: item.amountMinorUnits / 100,
     isAvailable: item.isAvailable,
+    taxRuleId: item.taxRuleId,
   };
 }
 
@@ -67,6 +68,7 @@ export function toFoodOrder(order: FoodOrderRecord) {
       unitPriceInr: item.unitPriceMinorUnits / 100,
       quantity: item.quantity,
       lineTotalInr: item.lineTotalMinorUnits / 100,
+      taxBreakdown: item.taxBreakdown,
     })),
   };
 }

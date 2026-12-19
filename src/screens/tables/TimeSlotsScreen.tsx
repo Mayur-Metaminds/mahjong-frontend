@@ -1,3 +1,4 @@
+import { DaySlotsModal } from '@/modules/tables/components/DaySlotOverrides';
 import { formatTime } from '@/lib/formatTime';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
@@ -39,6 +40,7 @@ export default function TimeSlotsScreen() {
     }),
   );
 
+  const [daySlotsOpen, setDaySlotsOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
   const [editing, setEditing] = useState<ManagedTimeSlot | null>(null);
   const [label, setLabel] = useState('');
@@ -163,12 +165,17 @@ export default function TimeSlotsScreen() {
         title="Time Slots & Operating Hours"
         subtitle="Configure daily time slots and turnaround buffers."
         actions={
-          <Button size="sm" onClick={openCreate} disabled={!canCreate}>
-            <Plus className="h-3.5 w-3.5" />
-            Add Time Slot
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {canEdit && <Button size="sm" variant="secondary" onClick={() => setDaySlotsOpen(true)}>Manage Day Slots</Button>}
+            <Button size="sm" onClick={openCreate} disabled={!canCreate}>
+              <Plus className="h-3.5 w-3.5" />
+              Add Time Slot
+            </Button>
+          </div>
         }
       />
+
+      {daySlotsOpen && <DaySlotsModal scope={scope} slots={slots} canReplace={canCreate} onClose={() => setDaySlotsOpen(false)} />}
 
       <DataTable columns={columns} data={slots} rowKey={(s) => s.id} />
 

@@ -1,5 +1,6 @@
 export interface BaseTablePricing {
   id: string;
+  taxRuleId?: string | null;
   tableType: 'Normal' | 'VIP' | 'Premium' | 'Private Room';
   label: string;
   allowsSingleSeat: boolean;
@@ -9,6 +10,7 @@ export interface BaseTablePricing {
 
 export interface WeekdayPricingRule {
   id: string;
+  taxRuleId?: string | null;
   name: string;
   days: Array<'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun'>;
   slotLabel: string;
@@ -20,6 +22,7 @@ export interface WeekdayPricingRule {
 
 export interface SpecialDatePricingRule {
   id: string;
+  taxRuleId?: string | null;
   date: string;
   slotLabel: string;
   reason: string;

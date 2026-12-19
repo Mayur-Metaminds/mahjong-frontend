@@ -128,18 +128,12 @@ export function CinemaSeatMap({
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-                  <Badge
-                    tone={
-                      table.bookingType === 'maintenance'
-                        ? 'danger'
-                        : freeCount === 0
-                          ? 'primary'
-                          : 'success'
-                    }
-                  >
-                    {table.bookingType === 'maintenance'
-                      ? 'Blocked'
-                      : `${freeCount}/${table.seats.length} Free`}
+                  <Badge tone={
+                    table.customBookingTime || table.bookingType === 'maintenance'
+                      ? 'danger' : freeCount === 0 ? 'primary' : 'success'
+                  }>
+                    {table.customBookingTime || table.bookingType === 'maintenance'
+                      ? 'Blocked' : `${freeCount}/${table.seats.length} Free`}
                   </Badge>
                   {onEditTable && (
                     <Button
@@ -156,6 +150,12 @@ export function CinemaSeatMap({
                   )}
                 </div>
               </div>
+
+              {table.customBookingTime && (
+                <p className="typo-caption text-[var(--color-warning)]">
+                  Blocked by Custom Booking ({table.customBookingTime})
+                </p>
+              )}
 
               {/* Cinema-style 4-seat Mahjong table visual */}
               <div className="relative mx-auto flex h-36 w-full max-w-[230px] items-center justify-center">

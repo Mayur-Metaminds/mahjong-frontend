@@ -155,7 +155,7 @@ export function BookingOperations({
       header: 'Payment',
       render: (row) => (
         <div>
-          {row.paymentStatus ?? '—'}
+          {row.bookingOrderId ? <Link to={path(`bookings/${row.id}`)} className="underline">View order payment</Link> : (row.paymentStatus ?? '—')}
           <p className="typo-caption">
             {row.amountMinorUnits !== null
               ? formatPrice(row.amountMinorUnits)
@@ -189,6 +189,7 @@ export function BookingOperations({
                 (item) =>
                   item.status.some((value) => value === row.status) &&
                   allows(item.action, item.resource) &&
+                  (!row.bookingOrderId || ['check-in', 'complete', 'no-show'].includes(item.id)) &&
                   (item.id !== 'record-payment' ||
                     ['pending', 'partially_paid'].includes(row.paymentStatus ?? '')) &&
                   (item.id !== 'record-refund' ||

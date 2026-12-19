@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   Badge,
@@ -7,6 +7,7 @@ import {
   Card,
   Dropdown,
   Input,
+  Modal,
   PageHeader,
   PageSkeleton,
   Tabs,
@@ -116,7 +117,14 @@ const customerColumns: DataTableColumn<CustomerActivity>[] = [
     align: 'right',
   },
 ];
-type Section = 'employees' | 'customers' | 'features' | 'notifications';
+type Section = 'employees' | 'customers' | 'features' | 'notifications' | 'settings';
+const storeTabs: { id: Section; label: string }[] = [
+  { id: 'employees', label: 'Employees' },
+  { id: 'customers', label: 'Customers' },
+  { id: 'features', label: 'Feature flags' },
+  { id: 'notifications', label: 'Notifications' },
+  { id: 'settings', label: 'Settings' },
+];
 
 export default function PlatformStoreDetailScreen() {
   const { orgId = '', storeId = '' } = useParams<'orgId' | 'storeId'>();
@@ -132,15 +140,20 @@ function StoreDetailView({
   orgId: string;
   storeId: string;
 }) {
-  const [tab, setTab] = useState<Section>('employees');
+  const [params, setParams] = useSearchParams();
+  const selectedTab = params.get('tab');
+  const tab = storeTabs.find(({ id }) => id === selectedTab)?.id ?? 'employees';
   const [employeePage, setEmployeePage] = useState(1);
   const [customerPage, setCustomerPage] = useState(1);
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
   const [membership, setMembership] = useState<MembershipFilter | ''>('');
+  const [confirmStatus, setConfirmStatus] = useState<StoreDetail['status']>();
   const ref = { orgId, storeId };
   const store = platformApi.usePlatformStoreQuery(ref);
   const org = platformApi.usePlatformOrganizationQuery(orgId);
+  const [setStatus, savingStatus] =
+    platformApi.useSetPlatformStoreStatusMutation();
   const employees = platformApi.usePlatformEmployeesQuery(
     { ...ref, page: employeePage },
     { skip: tab !== 'employees' || !store.currentData },
@@ -166,10 +179,23 @@ function StoreDetailView({
       </div>
     );
   if (!data) return <PageSkeleton />;
-  const locked =
-    !canUpdate ||
-    data.status !== 'active' ||
-    org.currentData?.status !== 'active';
+  const canChangeStatus = canUpdate && org.currentData?.status === 'active';
+  const active = data.status === 'active';
+  const archiving = confirmStatus === 'archived';
+  const locked = !canChangeStatus || !active;
+
+  const changeStatus = async () => {
+    if (!confirmStatus || !canChangeStatus) return;
+    try {
+      await setStatus({ ...ref, status: confirmStatus }).unwrap();
+      setConfirmStatus(undefined);
+      toast.success(archiving ? 'Store archived' : 'Store restored');
+    } catch (error) {
+      toast.error(
+        (error as { message?: string }).message ?? 'Could not change store status',
+      );
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -182,21 +208,11 @@ function StoreDetailView({
       <PageHeader
         title={data.name}
         subtitle={`${data.slug} · ${data.timeZone}`}
-        actions={
-          <Badge tone={data.status === 'active' ? 'success' : 'neutral'}>
-            {data.status}
-          </Badge>
-        }
       />
       <Tabs<Section>
         value={tab}
-        onChange={setTab}
-        options={[
-          { id: 'employees', label: 'Employees' },
-          { id: 'customers', label: 'Customers' },
-          { id: 'features', label: 'Feature flags' },
-          { id: 'notifications', label: 'Notifications' },
-        ]}
+        onChange={(section) => setParams({ tab: section }, { replace: true })}
+        options={storeTabs}
       />
       {tab === 'employees' && (
         <PlatformDataTable
@@ -270,6 +286,61 @@ function StoreDetailView({
           key={JSON.stringify(data.notifications)}
         />
       )}
+      {tab === 'settings' && (
+        <Card className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <h2 className="typo-h3">Store status</h2>
+              <Badge tone={active ? 'success' : 'neutral'}>
+                {active ? 'Active' : 'Archived'}
+              </Badge>
+            </div>
+            {canChangeStatus && (
+              <Button
+                variant={active ? 'danger' : 'primary'}
+                disabled={savingStatus.isLoading || store.isFetching}
+                onClick={() => setConfirmStatus(active ? 'archived' : 'active')}
+              >
+                {active ? 'Archive store' : 'Restore store'}
+              </Button>
+            )}
+          </div>
+          {canUpdate && org.currentData?.status === 'archived' && (
+            <p className="typo-body">
+              Reactivate the organization to change this store’s status.
+            </p>
+          )}
+        </Card>
+      )}
+      <Modal
+        open={confirmStatus !== undefined}
+        onClose={() => setConfirmStatus(undefined)}
+        title={archiving ? 'Archive store?' : 'Restore store?'}
+      >
+        <div className="space-y-4">
+          <p className="typo-body">
+            {archiving
+              ? `Staff will lose access to ${data.name} until it is restored. Existing bookings and payments will be kept.`
+              : `Staff with existing assignments will regain access to ${data.name}.`}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              disabled={savingStatus.isLoading}
+              onClick={() => setConfirmStatus(undefined)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={archiving ? 'danger' : 'primary'}
+              disabled={!canChangeStatus || savingStatus.isLoading}
+              onClick={() => void changeStatus()}
+            >
+              {archiving ? 'Archive store' : 'Restore store'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -230,7 +230,7 @@ export const SIDEBAR_NAVIGATION: NavSection[] = [
       },
       {
         id: 'settings',
-        label: 'Settings',
+        label: 'Store Settings',
         to: '/settings',
         icon: Settings,
         permission: { action: 'manage', subject: 'Store' },

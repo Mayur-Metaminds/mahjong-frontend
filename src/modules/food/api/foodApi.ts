@@ -1,3 +1,4 @@
+import type { TaxTotals } from '@/modules/taxes/taxesApi';
 import { baseApi, type Page } from '@/lib/http/baseApi';
 import type { ApiError } from '@/lib/http/axiosClient';
 import { storeHeaders, type StoreScope } from '@/modules/session/tenantApi';
@@ -19,10 +20,11 @@ export interface FoodCategoryRecord {
   sortOrder: number;
   isActive: boolean;
   menuItemCount: number;
+  taxRuleId?: string | null;
 }
 export type FoodCategoryInput = Pick<
   FoodCategoryRecord,
-  'name' | 'description' | 'sortOrder' | 'isActive'
+  'name' | 'description' | 'sortOrder' | 'isActive' | 'taxRuleId'
 >;
 
 export interface FoodMenuItemRecord {
@@ -35,10 +37,11 @@ export interface FoodMenuItemRecord {
   amountMinorUnits: number;
   currency: string;
   isAvailable: boolean;
+  taxRuleId?: string | null;
 }
 export type FoodMenuInput = Pick<
   FoodMenuItemRecord,
-  'categoryId' | 'name' | 'description' | 'amountMinorUnits' | 'isAvailable'
+  'categoryId' | 'name' | 'description' | 'amountMinorUnits' | 'isAvailable' | 'taxRuleId'
 >;
 
 interface OrderLine {
@@ -46,7 +49,7 @@ interface OrderLine {
   quantity: number;
 }
 
-export interface FoodOrderRecord {
+export interface FoodOrderRecord extends TaxTotals {
   id: string;
   orderRef: string;
   tableId: string | null;
@@ -54,7 +57,7 @@ export interface FoodOrderRecord {
   customerProfileId: string | null;
   customerName: string | null;
   customerPhone: string | null;
-  items: (OrderLine & {
+  items: (OrderLine & TaxTotals & {
     itemName: string;
     unitPriceMinorUnits: number;
     lineTotalMinorUnits: number;

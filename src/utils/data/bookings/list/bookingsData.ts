@@ -1,3 +1,4 @@
+import type { TaxTotals } from '@/modules/taxes/taxesApi';
 import type { BookingGroup } from '@/modules/bookings/api/bookingsApi';
 import type { PaymentTransaction } from '@/components/payments/paymentTypes';
 
@@ -22,7 +23,7 @@ export type BookingStatus =
   | 'Completed'
   | 'No-show';
 
-export interface BookingRecord {
+export interface BookingRecord extends TaxTotals {
   group?: Omit<BookingGroup, 'bookings'> & {
     bookings: (BookingGroup['bookings'][number] & { tableName: string })[];
   };

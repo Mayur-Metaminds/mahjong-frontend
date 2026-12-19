@@ -35,6 +35,7 @@ const [amountSort, setAmountSort] = useState<'asc' | 'desc' | 'all'>('all');
   const [save, saving] = foodApi.useSaveFoodMenuItemMutation();
   const [remove, deleting] = foodApi.useDeleteFoodMenuItemMutation();
   const busy = saving.isLoading || deleting.isLoading;
+  const canUpdate = ready && allows('update', 'FoodMenuItem');
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<FoodMenuItem | null>(null);
@@ -175,7 +176,7 @@ setAmountSort,
     loading: catalog.isFetching && !catalog.currentData,
     failed: catalog.isError || categoryQuery.isError,
     canCreate: ready && allows('create', 'FoodMenuItem'),
-    canUpdate: ready && allows('update', 'FoodMenuItem'),
+    canUpdate,
     canDelete: ready && allows('delete', 'FoodMenuItem'),
     openCreate() {
       setEditingItem(null);
@@ -188,6 +189,17 @@ setAmountSort,
     closeModal,
     saveItem,
     removeItem,
+    async updateItemTax(id: string, taxRuleId: string | null) {
+      if (!canUpdate || busy) return;
+      try {
+        await save({ scope, id, data: { taxRuleId } }).unwrap();
+        toast.success('Menu item tax rule updated');
+      } catch (error) {
+        toast.error(
+          (error as { message?: string }).message ?? 'Could not update menu item tax',
+        );
+      }
+    },
     toggleAvailability,
     exportMenuCsv,
   };

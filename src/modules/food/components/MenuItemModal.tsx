@@ -1,3 +1,4 @@
+import { TaxRuleField } from '@/modules/taxes/TaxRuleField';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Button, Dropdown, FormField, Input, Modal } from '@/components';
@@ -37,6 +38,8 @@ export function MenuItemModal({
     editingItem?.isAvailable ?? true,
   );
 
+  const [taxRuleId, setTaxRuleId] = useState(editingItem?.taxRuleId ?? null);
+
   const handleSubmit = () => {
     const trimmedName = name.trim();
     const numericAmount = Number(amount);
@@ -64,6 +67,7 @@ export function MenuItemModal({
       amountMinorUnits,
       categoryId: selectedCategory,
       isAvailable,
+      taxRuleId: taxRuleId === (editingItem?.taxRuleId ?? null) ? undefined : taxRuleId,
     });
   };
 
@@ -120,6 +124,15 @@ export function MenuItemModal({
             maxLength={200}
           />
         </FormField>
+
+        <TaxRuleField
+          target="food"
+          value={taxRuleId}
+          onChange={setTaxRuleId}
+          disabled={busy}
+          categoryTaxId={categoryOptions.find(({ id }) => id === selectedCategory)?.taxRuleId}
+          prices={[{ label: 'Menu price', amount: amount === '' ? null : Number(amount) }]}
+        />
 
         <div className="flex items-center justify-between rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/35 px-3.5 py-2.5">
           <div>
