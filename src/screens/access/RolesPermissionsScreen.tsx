@@ -121,9 +121,14 @@ export default function RolesPermissionsScreen() {
     ...allPermissions,
   ]
     .filter((key) => !knownPermissions.has(key))
+    // .map((key) => ({
+    //   key,
+    //   label: key.replace(':', ' · '),
     .map((key) => ({
-      key,
-      label: key.replace(':', ' · '),
+    key,
+    label: key.includes(':')
+      ? key.split(':').slice(1).join(':')
+      : key,
     }));
 
   const permissionSections = [
