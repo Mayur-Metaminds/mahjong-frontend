@@ -1,13 +1,24 @@
+import { useState } from 'react';
+import toast from 'react-hot-toast';
 import { formatTime } from '@/lib/formatTime';
+import { useTenantAccess } from '@/modules/access/hooks/useTenantAccess';
+import {
+  setupApi,
+  type TableCategory,
+  type TableConfiguration,
+} from '@/modules/tables/api/setupApi';
 import { TableActions } from '@/modules/tables/components/TableActions';
-import { Edit2, Plus, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { TableTypesModal } from '@/modules/tables/components/TableTypesModal';
+import { Edit2, Plus, Power, ShieldAlert, ShieldCheck } from 'lucide-react';
 import {
   Badge,
   Button,
   Card,
   DataTable,
   PageHeader,
+  Tabs,
   type DataTableColumn,
+  type TabOption,
 } from '@/components';
 import {
   CreateAreaModal,
@@ -17,8 +28,31 @@ import {
 import { type ParlorTable } from '@/utils/data/tables/inventory/tablesInventory';
 import { PageEntrance, SlideUpItem } from '@/components/animation/PageEntrance';
 
+type ManageSection = 'tables' | 'areas' | 'table-types';
+
+const categoryLabels: Record<TableCategory, string> = {
+  normal: 'Normal',
+  premium: 'Premium',
+  private_room: 'Private Room',
+};
+
 export default function ManageTablesScreen() {
+  const access = useTenantAccess();
+  const [activeTab, setActiveTab] = useState<ManageSection>('tables');
+  const [tableTypesOpen, setTableTypesOpen] = useState(false);
+  const [saveSetup, savingSetup] = setupApi.useSaveSetupMutation();
+  const canUpdateAreas = access.allows('update', 'PlayingArea', 'store');
+  const canUpdateTables = access.allows('update', 'Table', 'store');
   const workspace = useTablesMap();
+  const sectionTabs: TabOption<ManageSection>[] = [
+    { id: 'tables', label: 'Tables', badge: workspace.visibleTables.length },
+    { id: 'areas', label: 'Playing Areas', badge: workspace.areas.length },
+    {
+      id: 'table-types',
+      label: 'Table Types',
+      badge: workspace.configurations.length,
+    },
+  ];
   const {
     slots,
     areas,
@@ -137,9 +171,161 @@ export default function ManageTablesScreen() {
                 </>
               )}
             </Button>
+            {canUpdateTables && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={savingSetup.isLoading}
+                onClick={async () => {
+                  try {
+                    await saveSetup({
+                      scope: workspace.scope,
+                      resource: 'tables',
+                      id: t.id,
+                      data: { enabled: false },
+                    }).unwrap();
+                    toast.success(`${t.name} disabled`);
+                  } catch (error) {
+                    toast.error(
+                      (error as { message?: string }).message ??
+                        'Could not disable table',
+                    );
+                  }
+                }}
+              >
+                <Power className="h-3.5 w-3.5" />
+                Disable
+              </Button>
+            )}
           </div>
         );
       },
+    },
+  ];
+
+  const areaColumns: DataTableColumn<(typeof areas)[number]>[] = [
+    {
+      key: 'name',
+      header: 'Playing Area',
+      sortValue: (a) => a.name,
+      render: (a) => <span className="font-medium">{a.name}</span>,
+    },
+    {
+      key: 'type',
+      header: 'Lounge Type',
+      render: (a) => (
+        <Badge tone={a.isPrivateLounge ? 'accent' : 'neutral'}>
+          {a.isPrivateLounge ? 'Private Lounge' : 'Standard Hall'}
+        </Badge>
+      ),
+    },
+    {
+      key: 'tables',
+      header: 'Tables',
+      render: (a) =>
+        visibleTables.filter((table) => table.areaId === a.id).length,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (a) => (
+        <Badge tone={a.isActive !== false ? 'success' : 'neutral'}>
+          {a.isActive !== false ? 'Active' : 'Disabled'}
+        </Badge>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (a) =>
+        canUpdateAreas ? (
+          <Button
+            size="sm"
+            variant={a.isActive !== false ? 'secondary' : 'primary'}
+            disabled={savingSetup.isLoading}
+            onClick={async () => {
+              const nextEnabled = a.isActive === false;
+              try {
+                await saveSetup({
+                  scope: workspace.scope,
+                  resource: 'areas',
+                  id: a.id,
+                  data: { enabled: nextEnabled },
+                }).unwrap();
+                toast.success(
+                  `${a.name} ${nextEnabled ? 'enabled' : 'disabled'}`,
+                );
+              } catch (error) {
+                toast.error(
+                  (error as { message?: string }).message ??
+                    'Could not update playing area',
+                );
+              }
+            }}
+          >
+            {a.isActive !== false ? 'Disable' : 'Enable'}
+          </Button>
+        ) : null,
+    },
+  ];
+
+  const configColumns: DataTableColumn<TableConfiguration>[] = [
+    {
+      key: 'name',
+      header: 'Table Type',
+      sortValue: (c) => c.name,
+      render: (c) => <span className="font-medium">{c.name}</span>,
+    },
+    {
+      key: 'category',
+      header: 'Category',
+      render: (c) => categoryLabels[c.category],
+    },
+    {
+      key: 'sharing',
+      header: 'Booking Mode',
+      render: (c) => (c.allowsSharing ? 'Shareable' : 'Whole-table only'),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (c) => (
+        <Badge tone={c.enabled ? 'success' : 'neutral'}>
+          {c.enabled ? 'Active' : 'Hidden'}
+        </Badge>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (c) =>
+        access.allows('update', 'TableConfiguration', 'organization') ? (
+          <Button
+            size="sm"
+            variant={c.enabled ? 'secondary' : 'primary'}
+            disabled={savingSetup.isLoading}
+            onClick={async () => {
+              try {
+                await saveSetup({
+                  scope: workspace.scope,
+                  resource: 'pricingTiers',
+                  id: c.id,
+                  data: { enabled: !c.enabled },
+                }).unwrap();
+                toast.success(
+                  `${c.name} ${c.enabled ? 'disabled' : 'enabled'}`,
+                );
+              } catch (error) {
+                toast.error(
+                  (error as { message?: string }).message ??
+                    'Could not update table type',
+                );
+              }
+            }}
+          >
+            {c.enabled ? 'Disable' : 'Enable'}
+          </Button>
+        ) : null,
     },
   ];
 
@@ -147,20 +333,39 @@ export default function ManageTablesScreen() {
     <div className="space-y-6">
       <PageHeader
         title="Manage Tables & Playing Areas"
-        subtitle="Create playing areas, add physical tables, and control maintenance blocks."
+        subtitle="Create and manage physical tables, playing areas, and table types."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={openCreateArea}>
-              <Plus className="h-3.5 w-3.5" />
-              Create Area
-            </Button>
-            <Button size="sm" onClick={openCreateTable}>
-              <Plus className="h-3.5 w-3.5" />
-              Create Table
-            </Button>
+            {activeTab === 'table-types' && access.allows('create', 'TableConfiguration', 'organization') && (
+              <Button size="sm" onClick={() => setTableTypesOpen(true)}>
+                <Plus className="h-3.5 w-3.5" />
+                Add Table Type
+              </Button>
+            )}
+            {activeTab === 'areas' && (
+              <Button size="sm" onClick={openCreateArea}>
+                <Plus className="h-3.5 w-3.5" />
+                Create Area
+              </Button>
+            )}
+            {activeTab === 'tables' && (
+              <Button size="sm" onClick={openCreateTable}>
+                <Plus className="h-3.5 w-3.5" />
+                Create Table
+              </Button>
+            )}
           </div>
         }
       />
+
+      <Tabs
+        options={sectionTabs}
+        value={activeTab}
+        onChange={setActiveTab}
+      />
+
+      {activeTab === 'tables' && (
+        <>
 
       {/* Time Slot Selector */}
       <div className="flex flex-wrap items-center gap-2">
@@ -224,6 +429,31 @@ export default function ManageTablesScreen() {
           t.areaName.toLowerCase().includes(q)
         }
       />
+        </>
+      )}
+
+      {activeTab === 'areas' && (
+        <DataTable
+          columns={areaColumns}
+          data={areas}
+          rowKey={(a) => a.id}
+          searchPlaceholder="Search playing areas..."
+          searchFilter={(a, q) => a.name.toLowerCase().includes(q)}
+        />
+      )}
+
+      {activeTab === 'table-types' && (
+        <DataTable
+          columns={configColumns}
+          data={workspace.configurations}
+          rowKey={(c) => c.id}
+          searchPlaceholder="Search table types..."
+          searchFilter={(c, q) =>
+            c.name.toLowerCase().includes(q) ||
+            c.code.toLowerCase().includes(q)
+          }
+        />
+      )}
 
       <CreateAreaModal
         open={createAreaOpen}
@@ -243,6 +473,11 @@ export default function ManageTablesScreen() {
         onUpdateTable={submitEditTable}
       />
       <TableActions workspace={workspace} />
+
+      <TableTypesModal
+        open={tableTypesOpen}
+        onClose={() => setTableTypesOpen(false)}
+      />
     </div>
   );
 }
