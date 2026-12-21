@@ -371,16 +371,14 @@ export default function ManagementBookingsScreen() {
         )}
 
         {(() => {
-          const normalTables = floorTables.filter(
-            (t) =>
-              t.areaId !== 'vip-suite' && !t.name.toLowerCase().includes('vip'),
-          );
-          const vipTables = floorTables.filter(
-            (t) =>
-              t.isVip ??
-              (t.areaId === 'vip-suite' ||
-                t.name.toLowerCase().includes('vip')),
-          );
+          const isVipTable = (t: (typeof floorTables)[number]) =>
+            workspace.areas.some(
+              (area) => area.id === t.areaId && area.isPrivateLounge,
+            ) ||
+            t.areaId === 'vip-suite' ||
+            t.name.toLowerCase().includes('vip');
+          const vipTables = floorTables.filter(isVipTable);
+          const normalTables = floorTables.filter((t) => !isVipTable(t));
 
           const renderMiniFloorTable = (
             table: (typeof floorTables)[number],
@@ -558,20 +556,18 @@ export default function ManagementBookingsScreen() {
           return (
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-              {/* 6 Normal Tables (2 rows x 3 cols) */}
               <div className="space-y-2 lg:col-span-7">
                 <p className="typo-label text-[var(--text-secondary)]">
-                  Main Hall ({normalTables.length})
+                  {normalTables[0]?.areaName ?? 'Main Hall'} ({normalTables.length})
                 </p>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                   {normalTables.map((t) => renderMiniFloorTable(t, false))}
                 </div>
               </div>
 
-              {/* 4 VIP Tables (2 rows x 2 cols) */}
               <div className="space-y-2 lg:col-span-5">
                 <p className="typo-label text-[var(--color-accent)]">
-                  VIP Suite ({vipTables.length} • Full Table Only)
+                  {vipTables[0]?.areaName ?? 'VIP Suite'} ({vipTables.length} • Full Table Only)
                 </p>
                 <div className="grid grid-cols-2 gap-2.5">
                   {vipTables.map((t) => renderMiniFloorTable(t, true))}
