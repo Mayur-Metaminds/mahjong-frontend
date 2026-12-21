@@ -103,15 +103,17 @@ export function TenantStoreStatus({
               {store.status === 'active' ? 'Active' : 'Archived'}
             </Badge>
           </div>
-          <Button
-            size="sm"
-            variant={store.status === 'active' ? 'danger' : 'primary'}
-            disabled={saving.isLoading || stores.isFetching}
-            aria-label={`${store.status === 'active' ? 'Archive' : 'Restore'} ${store.name}`}
-            onClick={() => setTarget(store)}
-          >
-            {store.status === 'active' ? 'Archive' : 'Restore'}
-          </Button>
+          {!(store.status === 'active' && store.id === currentStoreId) && (
+            <Button
+              size="sm"
+              variant={store.status === 'active' ? 'danger' : 'primary'}
+              disabled={saving.isLoading || stores.isFetching}
+              aria-label={`${store.status === 'active' ? 'Archive' : 'Restore'} ${store.name}`}
+              onClick={() => setTarget(store)}
+            >
+              {store.status === 'active' ? 'Archive' : 'Restore'}
+            </Button>
+          )}
         </div>
       ))}
       {(stores.currentData?.meta.totalPages ?? 0) > 1 && (

@@ -10,6 +10,7 @@ import {
   Modal,
   PageHeader,
   PageSkeleton,
+  isFutureScopeEnabled,
 } from '@/components';
 import { TenantStoreStatus } from '@/modules/session/TenantStoreStatus';
 import { getSessionIdentity } from '@/modules/session/sessionApi';
@@ -86,6 +87,7 @@ export function StoreSettings({
         title="Store settings"
         subtitle={subtitle}
         actions={
+          isFutureScopeEnabled &&
           canCreate &&
           !permissions.isError && (
             <Button onClick={() => setCreateOpen(true)}>Create store</Button>
@@ -114,7 +116,7 @@ export function StoreSettings({
         </Card>
       )}
       <Modal
-        open={createOpen && canCreate && !permissions.isError}
+        open={isFutureScopeEnabled && createOpen && canCreate && !permissions.isError}
         trapFocus
         title="Create store"
         onClose={() => setCreateOpen(false)}

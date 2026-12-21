@@ -65,3 +65,13 @@
 - [ ] Full `OverviewScreen` with ApexCharts (revenue, occupancy, cancellations)
 - [ ] Date-filtered Reports screen with CSV/Excel download
 - [ ] Venue settings (pricing, operating hours, cancellation deadlines, booking limits) & Role-based access matrix UI
+
+---
+
+## Custom Group Booking Flow (Step 2 — Custom Mode Only)
+
+*Applies only when Step 2 (`2. Schedule & Table`) is toggled to **Custom**; Normal booking flow remains unchanged.*
+
+- [x] **Always show active bookable tables:** In `BookingFlowModal.tsx`, when `useCustomTime` is `true` and `Start Time` / `End Time` are not yet selected (or `availability` is empty), fall back to `workspace.tables` (active, bookable, sufficient capacity, not `out-of-service` / maintenance) with a prompt to pick Start & End Time rather than hiding tables.
+- [x] **Render occupied seat marks across overlapping sessions:** Once Start & End Time are selected, `GroupTablePicker.tsx` renders each table's occupied seat dots and `free/4 free` count from the custom-time availability response (even when the custom window spans 2 standard sessions), while keeping overlapped tables selectable.
+- [x] **Override checkbox with affected customer names:** When `CUSTOM_TIME_CONFLICT` is returned, display the conflict alert and override checkbox listing **every overlapping customer's name** (`playerName`), table, seat count, and payment status whose booking will be cancelled (moving paid bookings to `refund_pending`), requiring a confirmation check and `Override Note`.

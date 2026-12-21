@@ -1,7 +1,7 @@
 import { TaxRuleField } from '@/modules/taxes/TaxRuleField';
 import { TaxBreakdown } from '@/modules/taxes/TaxBreakdown';
-import { formatTime } from '@/lib/formatTime';
-import { useRef, useState } from 'react';
+import { formatBookingTime, formatTime } from '@/lib/formatTime';
+import { useEffect, useId, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { AlertTriangle, UserPlus, UtensilsCrossed } from 'lucide-react';
 import { formatPrice } from '@/lib/formatPrice';
@@ -92,28 +92,66 @@ export function BookingFlowModal({
   const [customEndTime, setCustomEndTime] = useState('');
   const [useCustomPrice, setUseCustomPrice] = useState(false);
   const [customPrice, setCustomPrice] = useState('');
+  const [debouncedCustomPrice, setDebouncedCustomPrice] = useState('');
   const [taxRuleId, setTaxRuleId] = useState<string | null>(null);
   const [customPriceReason, setCustomPriceReason] = useState('');
   const noteInput = useRef<HTMLInputElement>(null);
+  const affectedBookingsId = useId();
   const [noteErrorKey, setNoteErrorKey] = useState('');
   const [review, setReview] = useState({ key: '', confirmed: false, note: '' });
+  const [debouncedReviewNote, setDebouncedReviewNote] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedCustomPrice(customPrice);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [customPrice]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedReviewNote(review.note);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [review.note]);
   const customTime = useCustomTime ? { customStartTime, customEndTime } : undefined;
   const workspace = useTablesMap(date || undefined, slotId, open, customTime);
   const { scope, ready, slots, visibleTables, availability, hasEnded } = workspace;
   const flow = useCustomTime ? 'private' : standardFlow;
   const bookingWindow = customTime ?? { slotId: workspace.selectedSlotId };
-  const [rupees, paise = ''] = customPrice.split('.');
-  const minorUnits = /^\d{1,14}(?:\.\d{1,2})?$/.test(customPrice)
-    ? Number(rupees + paise.padEnd(2, '0'))
-    : NaN;
-  const customPriceValid = !useCustomPrice || (
-    Number.isSafeInteger(minorUnits) && minorUnits <= Math.floor(Number.MAX_SAFE_INTEGER / 4)
-  );
-  const priceOptions: CustomBookingTerms = useCustomPrice && customPriceValid ? {
-    customTotalMinorUnits: minorUnits,
-    taxRuleId: taxRuleId ?? undefined,
-    customPriceReason: customPriceReason.trim() || undefined,
-  } : {};
+  const parseMinorUnits = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const [rupees, paise = ''] = trimmed.split('.');
+    return /^\d{1,14}(?:\.\d{1,2})?$/.test(trimmed)
+      ? Number(rupees + paise.padEnd(2, '0'))
+      : NaN;
+  };
+  const minorUnits = parseMinorUnits(customPrice);
+  const debouncedMinorUnits = parseMinorUnits(debouncedCustomPrice);
+  const customPriceValid =
+    !useCustomPrice ||
+    minorUnits === null ||
+    (Number.isSafeInteger(minorUnits) &&
+      minorUnits <= Math.floor(Number.MAX_SAFE_INTEGER / 4));
+  const debouncedPriceValid =
+    !useCustomPrice ||
+    debouncedMinorUnits === null ||
+    (Number.isSafeInteger(debouncedMinorUnits) &&
+      debouncedMinorUnits <= Math.floor(Number.MAX_SAFE_INTEGER / 4));
+  const quotePriceOptions: CustomBookingTerms =
+    useCustomPrice && debouncedPriceValid && debouncedMinorUnits !== null
+      ? {
+          customTotalMinorUnits: debouncedMinorUnits,
+          taxRuleId: taxRuleId ?? undefined,
+        }
+      : {};
+  const priceOptions: CustomBookingTerms =
+    useCustomPrice && customPriceValid && minorUnits !== null
+      ? {
+          customTotalMinorUnits: minorUnits,
+          taxRuleId: taxRuleId ?? undefined,
+          customPriceReason: customPriceReason.trim() || undefined,
+        }
+      : {};
   const [lookup, lookingUp] = customersApi.useLazyCustomersQuery();
   const [createCustomer, creating] = customersApi.useCreateCustomerMutation();
   const [submitBooking, saving] = bookingsApi.useChangeBookingMutation();
@@ -160,7 +198,12 @@ export function BookingFlowModal({
     : visibleTables.filter(({ id }) => {
         const table = availability.find((item) => item.id === id);
         if (!table || table.isBookable === false) return false;
-        if (useCustomTime) return !['blocked', 'out-of-service'].includes(table.status);
+        if (useCustomTime)
+          return (
+            table.status !== 'out-of-service' &&
+            (table.status !== 'blocked' ||
+              (!!table.blockedByCustomBooking && workspace.canOverrideBooking))
+          );
         if (flow === 'open_join') {
           return (
             table.session?.bookingMode === 'open' &&
@@ -211,7 +254,7 @@ export function BookingFlowModal({
   const groupContext = JSON.stringify([
     scope,
     workspace.date,
-    bookingWindow,
+    useCustomTime ? 'custom' : bookingWindow,
     activeFormat,
     activeLevel,
   ]);
@@ -241,10 +284,24 @@ export function BookingFlowModal({
       refetchOnFocus: true,
     },
   );
+  const customWindowReady = !!(customStartTime && customEndTime);
+  const tableInventory = bookingsApi.useAvailabilityForSlotsQuery(
+    { ...scope, date: workspace.date, slotIds: [], inventoryOnly: true },
+    {
+      skip: !multiTable || !useCustomTime || !open || !ready || !workspace.date,
+      refetchOnMountOrArgChange: true,
+    },
+  );
+  const liveCustomTables = workspace.currentCustomAvailability ?? [];
+  const hasCustomAvailability =
+    customWindowReady && !workspace.error && liveCustomTables.length > 0;
+  const customGroupTables = hasCustomAvailability
+    ? liveCustomTables
+    : (tableInventory.currentData ?? []).map(({ table }) => table);
   const groupTables =
     !multiTable || !activeFormat || !activeLevel || hasEnded
       ? []
-      : (useCustomTime ? availability : (groupAvailability.currentData ?? []).map(({ table }) => table))
+      : (useCustomTime ? customGroupTables : (groupAvailability.currentData ?? []).map(({ table }) => table))
         .flatMap((table) => {
           const configuration = workspace.configurations.find(
             ({ id }) => id === table.configurationId,
@@ -257,7 +314,15 @@ export function BookingFlowModal({
             workspace.formats.find(({ id }) => id === activeFormat)
               ?.seatsPerTable ?? 4;
           if (useCustomTime) {
-            if (table.isBookable === false || ['blocked', 'out-of-service'].includes(table.status) || capacity > table.seats.length)
+            const blockedForOverride =
+              table.status === 'blocked' &&
+              (!table.blockedByCustomBooking || !workspace.canOverrideBooking);
+            if (
+              table.isBookable === false ||
+              table.status === 'out-of-service' ||
+              blockedForOverride ||
+              capacity > table.seats.length
+            )
               return [];
             return [{ table, seats: table.seats.map(({ position }) => position), bookingMode: 'private' as const }];
           }
@@ -278,23 +343,26 @@ export function BookingFlowModal({
   const eligibleTables = new Map(
     groupTables.map((entry) => [entry.table.id, entry]),
   );
-  const allocations = allocateGroupSeats(
-    selectedIds.flatMap((id) => {
-      const row = eligibleTables.get(id);
-      return row ? [row] : [];
-    }),
-    requestedSeats,
-  );
+  const hideSeatInput = multiTable && useCustomTime;
+  const selectedEligibleTables = selectedIds.flatMap((id) => {
+    const row = eligibleTables.get(id);
+    return row ? [row] : [];
+  });
+  const allocations = hideSeatInput
+    ? selectedEligibleTables
+    : allocateGroupSeats(selectedEligibleTables, requestedSeats);
   const allocatedSeats = allocations.reduce(
     (sum, { seats }) => sum + seats.length,
     0,
   );
-  const canQuoteGroup = allocations.length > 1 && requestedSeats > 0 && allocatedSeats === requestedSeats;
+  const effectiveRequestedSeats = hideSeatInput ? allocatedSeats : requestedSeats;
+  const canQuoteGroup = (!useCustomTime || hasCustomAvailability) &&
+    allocations.length > 1 && effectiveRequestedSeats > 0 && allocatedSeats === effectiveRequestedSeats;
   const groupQuoteInput = {
     ...scope,
     date: workspace.date,
     ...bookingWindow,
-    ...priceOptions,
+    ...quotePriceOptions,
     tables: allocations.map(({ table, seats, bookingMode }) => ({
       tableId: table.id,
       bookingMode,
@@ -361,7 +429,7 @@ export function BookingFlowModal({
     ...scope,
     date: workspace.date,
     ...bookingWindow,
-    ...priceOptions,
+    ...quotePriceOptions,
     tableId: activeTable?.id ?? '',
     bookingMode,
     seatCount: flow === 'private' ? undefined : count,
@@ -375,9 +443,11 @@ export function BookingFlowModal({
   const quoteError = (multiTable ? baseGroupQuote.error : baseQuote.error) as ApiError | undefined;
   const conflictDetails = useCustomTime && quoteError?.errorCode === 'CUSTOM_TIME_CONFLICT'
     ? quoteError.details as BookingConflict | undefined : undefined;
-  const reviewKey = JSON.stringify([groupContext, multiTable ? groupQuoteInput.tables : quoteInput.tableId, conflictDetails]);
+  const reviewKey = JSON.stringify([groupContext, bookingWindow, multiTable ? groupQuoteInput.tables : quoteInput.tableId, conflictDetails]);
   const confirmed = review.key === reviewKey && review.confirmed;
   const overrideNote = review.key === reviewKey ? review.note : '';
+  const debouncedOverrideNote =
+    review.key === reviewKey ? debouncedReviewNote.trim() : '';
   const overrideOptions: CustomBookingTerms | undefined =
     conflictDetails?.canOverride && confirmed && overrideNote.trim().length >= 5
       ? {
@@ -386,17 +456,25 @@ export function BookingFlowModal({
           reviewedConflictIds: conflictDetails.bookings.map(({ bookingId }) => bookingId),
         }
       : undefined;
+  const quoteOverrideOptions: CustomBookingTerms | undefined =
+    conflictDetails?.canOverride && confirmed && debouncedOverrideNote.length >= 5
+      ? {
+          overrideConflicts: true,
+          overrideNote: debouncedOverrideNote,
+          reviewedConflictIds: conflictDetails.bookings.map(({ bookingId }) => bookingId),
+        }
+      : undefined;
   const reviewedQuote = bookingsApi.useQuoteQuery(
-    { ...quoteInput, ...overrideOptions },
-    { skip: skipQuote || !overrideOptions, refetchOnMountOrArgChange: true },
+    { ...quoteInput, ...quoteOverrideOptions },
+    { skip: skipQuote || !quoteOverrideOptions, refetchOnMountOrArgChange: true },
   );
   const reviewedGroupQuote = bookingsApi.useGroupQuoteQuery(
-    { ...groupQuoteInput, ...overrideOptions },
-    { skip: skipGroupQuote || !overrideOptions, refetchOnMountOrArgChange: true },
+    { ...groupQuoteInput, ...quoteOverrideOptions },
+    { skip: skipGroupQuote || !quoteOverrideOptions, refetchOnMountOrArgChange: true },
   );
   const overrideQuoteError = (multiTable ? reviewedGroupQuote.error : reviewedQuote.error) as ApiError | undefined;
-  const quote = overrideOptions ? reviewedQuote : baseQuote;
-  const groupQuote = overrideOptions ? reviewedGroupQuote : baseGroupQuote;
+  const quote = quoteOverrideOptions ? reviewedQuote : baseQuote;
+  const groupQuote = quoteOverrideOptions ? reviewedGroupQuote : baseGroupQuote;
   const groupFrozen = !!group.order;
   const quotedGroupTotal = group.order
     ? Number(group.order.amountMinorUnits)
@@ -968,6 +1046,10 @@ export function BookingFlowModal({
                       type="button"
                       onClick={() => {
                         setUseCustomTime(true);
+                        if (!customStartTime && !customEndTime && workspace.activeSlot) {
+                          setCustomStartTime(workspace.activeSlot.start);
+                          setCustomEndTime(workspace.activeSlot.end);
+                        }
                         setReview({ key: '', confirmed: false, note: '' });
                       }}
                       className={`cursor-pointer rounded-[calc(var(--radius-md)-2px)] px-2.5 py-1 text-xs font-medium transition-colors ${
@@ -1213,54 +1295,56 @@ export function BookingFlowModal({
               <p className="typo-label text-[var(--color-primary)]">
                 3. Seats, Format & Difficulty
               </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <FormField label="No. of Seats">
-                  <Input
-                    type="number"
-                    min={1}
-                    aria-label="Number of seats"
-                    max={multiTable ? undefined : Math.max(1, freeCount)}
-                    step={1}
-                    disabled={
-                      !multiTable && (flow === 'private' || !activeTable)
-                    }
-                    value={
-                      multiTable
-                        ? seatCount
-                        : hold
-                          ? hold.positions.length
-                          : !activeTable
-                            ? ''
-                            : flow === 'private'
-                              ? freeCount
-                              : seatCount
-                    }
-                    onChange={(e) => {
-                      const raw = e.target.value;
-                      if (multiTable) {
-                        setSeatCount(raw);
-                        return;
+              <div className={`grid grid-cols-1 gap-3 ${hideSeatInput ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+                {!hideSeatInput && (
+                  <FormField label="No. of Seats">
+                    <Input
+                      type="number"
+                      min={1}
+                      aria-label="Number of seats"
+                      max={multiTable ? undefined : Math.max(1, freeCount)}
+                      step={1}
+                      disabled={
+                        !multiTable && (flow === 'private' || !activeTable)
                       }
-                      if (raw === '') {
-                        setSeatCount('');
-                        return;
+                      value={
+                        multiTable
+                          ? seatCount
+                          : hold
+                            ? hold.positions.length
+                            : !activeTable
+                              ? ''
+                              : flow === 'private'
+                                ? freeCount
+                                : seatCount
                       }
-                      const num = Number(raw);
-                      if (!Number.isNaN(num)) {
-                        setSeatCount(
-                          String(
-                            Math.min(Math.max(1, num), Math.max(1, freeCount)),
-                          ),
-                        );
-                      }
-                    }}
-                    onBlur={() => {
-                      if (seatCount === '' || Number(seatCount) < 1) {
-                        setSeatCount('1');
-                      }
-                    }}
-                  />
-                </FormField>
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (multiTable) {
+                          setSeatCount(raw);
+                          return;
+                        }
+                        if (raw === '') {
+                          setSeatCount('');
+                          return;
+                        }
+                        const num = Number(raw);
+                        if (!Number.isNaN(num)) {
+                          setSeatCount(
+                            String(
+                              Math.min(Math.max(1, num), Math.max(1, freeCount)),
+                            ),
+                          );
+                        }
+                      }}
+                      onBlur={() => {
+                        if (seatCount === '' || Number(seatCount) < 1) {
+                          setSeatCount('1');
+                        }
+                      }}
+                    />
+                  </FormField>
+                )}
 
                 <FormField label="Game Format">
                   <Dropdown
@@ -1330,14 +1414,16 @@ export function BookingFlowModal({
                 <div className="flex justify-between gap-2">
                   <h3 className="typo-label">Available Tables</h3>
                   <span className="typo-caption">
-                    {allocatedSeats} of {requestedSeats} seats selected
+                    {hideSeatInput
+                      ? `${allocations.length} ${allocations.length === 1 ? 'table' : 'tables'} selected (${allocatedSeats} seats)`
+                      : `${allocatedSeats} of ${requestedSeats} seats selected`}
                   </span>
                 </div>
                 {hasEnded ? (
                   <p className="typo-caption">
                     This slot has ended. Choose a later slot or date.
                   </p>
-                ) : groupAvailability.isError ? (
+                ) : !useCustomTime && groupAvailability.isError ? (
                   <Button
                     type="button"
                     variant="secondary"
@@ -1345,40 +1431,69 @@ export function BookingFlowModal({
                   >
                     Retry table availability
                   </Button>
-                ) : groupAvailability.isLoading ? (
+                ) : !useCustomTime && groupAvailability.isLoading ? (
                   <p role="status" className="typo-caption">
                     Loading tables…
                   </p>
                 ) : (
-                  <GroupTablePicker
-                    tables={groupTables}
-                    selected={allocations}
-                    canAdd={allocatedSeats < requestedSeats}
-                    slotTime={
-                      customTime ? `${formatTime(customStartTime)} – ${formatTime(customEndTime)}` : workspace.activeSlot
-                        ? `${workspace.activeSlot.label} (${formatTime(workspace.activeSlot.start)} – ${formatTime(workspace.activeSlot.end)})`
-                        : ''
-                    }
-                    onToggle={(id) => {
-                      const active = allocations.map(({ table }) => table.id);
-                      setSelection({
-                        key: groupContext,
-                        ids: active.includes(id)
-                          ? active.filter((item) => item !== id)
-                          : [...active, id],
-                      });
-                    }}
-                  />
+                  <>
+                    {useCustomTime && !hasCustomAvailability && (
+                      <div className="space-y-2">
+                        <p role="status" className="typo-caption">
+                          {!customWindowReady
+                            ? 'Choose a start and end time to check seat availability.'
+                            : workspace.switching
+                              ? 'Checking seat availability for these times…'
+                              : 'Seat availability is unavailable for these times. Check the start and end time or retry.'}
+                        </p>
+                        {tableInventory.isLoading && <p role="status" className="typo-caption">Loading bookable tables…</p>}
+                        {(tableInventory.isError || (customWindowReady && !workspace.switching)) && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => {
+                              if (tableInventory.isError) void tableInventory.refetch();
+                              if (customWindowReady) void workspace.refetchCustomAvailability();
+                            }}
+                          >
+                            Retry table availability
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                    <GroupTablePicker
+                      tables={groupTables}
+                      custom={useCustomTime}
+                      showSeatAvailability={!useCustomTime || hasCustomAvailability}
+                      selected={allocations}
+                      canAdd={hideSeatInput ? true : allocatedSeats < requestedSeats}
+                      slotTime={
+                        customTime ? (customWindowReady ? `${formatTime(customStartTime)} – ${formatTime(customEndTime)}` : '') : workspace.activeSlot
+                          ? `${workspace.activeSlot.label} (${formatTime(workspace.activeSlot.start)} – ${formatTime(workspace.activeSlot.end)})`
+                          : ''
+                      }
+                      onToggle={(id) => {
+                        const active = allocations.map(({ table }) => table.id);
+                        setSelection({
+                          key: groupContext,
+                          ids: active.includes(id)
+                            ? active.filter((item) => item !== id)
+                            : [...active, id],
+                        });
+                      }}
+                    />
+                  </>
                 )}
               </section>
             )}
             {conflictDetails && (
               <section className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-warning)]/40 bg-[var(--color-warning-soft)] p-3.5" aria-label="Overlapping bookings">
                 <p role="alert" className="text-sm font-semibold">{quoteError?.message}</p>
-                <ul className="space-y-1 text-sm">
+                <ul id={affectedBookingsId} className="space-y-1 text-sm">
                   {conflictDetails.bookings.map((booking) => (
                     <li key={booking.bookingId}>
-                      {booking.playerName ?? 'Customer'} · {availability.find(({ id }) => id === booking.tableId)?.name ?? 'Group table'} · {booking.ref ?? 'Booking'}
+                      {booking.playerName ?? 'Customer'} · {booking.tableName ?? (multiTable ? customGroupTables : availability).find(({ id }) => id === booking.tableId)?.name ?? 'Group table'} · {booking.ref ?? 'Booking'}
+                      {booking.startsAt && booking.endsAt && ` · ${formatBookingTime(booking.startsAt, booking.endsAt, workspace.timeZone)}`}
                       {booking.orderRef ? ` · Order ${booking.orderRef}` : ''}
                       {' · '}{booking.seats} seat(s) · {booking.status} · {booking.paymentStatus?.replaceAll('_', ' ') ?? 'Payment status unavailable'}
                     </li>
@@ -1398,6 +1513,7 @@ export function BookingFlowModal({
                         setReview({ key: reviewKey, confirmed: checked, note: overrideNote });
                         if (checked && overrideNote.trim().length < 5) noteInput.current?.focus();
                       }}
+                      aria-describedby={affectedBookingsId}
                       label="Cancel overlapping bookings and move paid ones to Refund Pending"
                     />
                     <FormField label="Override Note" required>
@@ -1517,19 +1633,22 @@ export function BookingFlowModal({
             <GroupBookingActions
               group={group}
               lines={groupLines}
-              requestedSeats={requestedSeats}
+              requestedSeats={effectiveRequestedSeats}
               total={quotedGroupTotal}
               busy={busy}
               canCheckout={groupCanLock || (!!conflictDetails?.canOverride && !overrideOptions)}
               canLock={groupCanLock && workspace.canManageFormHold && !overrideOptions}
               quoteStatus={
-                groupQuote.isError
+                groupQuote.isError && !conflictDetails
                   ? 'error'
-                  : canQuoteGroup
+                  : canQuoteGroup && !conflictDetails
                     ? 'loading'
                     : 'idle'
               }
-              retryQuote={() => void groupQuote.refetch()}
+              retryQuote={() => {
+                if (skipGroupQuote) return;
+                void groupQuote.refetch();
+              }}
               onClose={() => void handleClose()}
               onSubmit={(lockSeats) => void handleSubmit(lockSeats)}
             />

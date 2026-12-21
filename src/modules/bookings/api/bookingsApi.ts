@@ -160,6 +160,9 @@ export type BookingConflict = {
   bookings: {
     bookingId: string;
     tableId: string;
+    tableName?: string | null;
+    startsAt?: string;
+    endsAt?: string;
     ref: string | null;
     orderRef?: string;
     playerName: string | null;
@@ -298,17 +301,17 @@ export const bookingsApi = baseApi.injectEndpoints({
     }),
     availabilityForSlots: build.query<
       { slotId: string; table: TableAvailability }[],
-      StoreScope & { date: string; slotIds: string[]; customTime?: CustomTime }
+      StoreScope & { date: string; slotIds: string[]; customTime?: CustomTime; inventoryOnly?: boolean }
     >({
-      async queryFn({ date, slotIds, customTime, ...scope }, _api, _extra, request) {
+      async queryFn({ date, slotIds, customTime, inventoryOnly, ...scope }, _api, _extra, request) {
         const pages = await Promise.all(
-          (customTime ? [''] : slotIds).map(async (slotId) => {
+          (customTime || inventoryOnly ? [''] : slotIds).map(async (slotId) => {
             const tables: { slotId: string; table: TableAvailability }[] = [];
             let page = 1;
             while (true) {
               const result = await request({
                 url: '/store/tables/availability',
-                params: { date, ...(customTime ?? { slotId }), page, limit: 100 },
+                params: { date, ...(inventoryOnly ? { inventoryOnly: 'true' } : customTime ?? { slotId }), page, limit: 100 },
                 headers: storeHeaders(scope),
               });
               if (result.error) return result;

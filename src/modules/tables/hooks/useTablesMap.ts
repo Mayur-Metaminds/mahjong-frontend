@@ -268,6 +268,8 @@ export function useTablesMap(
         ({ slotId }) => !!customTime || slotId === (activeAction?.slotId ?? selectedSlotId),
       )
       .map(({ table }): TableAvailability => table),
+    currentCustomAvailability: customTime ? bySlot.currentData?.map(({ table }) => table) : undefined,
+    refetchCustomAvailability: bySlot.refetch,
     loading:
       slotsQuery.isFetching ||
       (allSlots || customTime ? bySlot.isFetching : floor.isFetching),
