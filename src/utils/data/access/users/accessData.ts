@@ -13,6 +13,7 @@ export interface StaffUserRecord {
   email: string;
   phone: string;
   role: StaffRoleName;
+  storeId?: string | null;
   storeScope: string;
   status: 'Active' | 'Disabled';
 }

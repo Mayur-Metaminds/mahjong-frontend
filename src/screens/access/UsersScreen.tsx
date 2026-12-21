@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Plus } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -20,58 +20,114 @@ import type { RoleGrant } from '@/modules/access/api/accessApi';
 export default function UsersScreen() {
   const vm = useAccess();
   const [email, setEmail] = useState('');
-  const [method, setMethod] = useState<'email' | 'userId'>('email');
-  const useUserId = method === 'userId';
-  const [userId, setUserId] = useState('');
+  const [password, setPassword] = useState('');
+  const [method, setMethod] = useState<'create' | 'invite'>('create');
+  const sendInviteEmail = method === 'invite';
+  const [displayName, setDisplayName] = useState('');
   const [role, setRole] = useState<RoleGrant>('StoreStaff');
   const [storeId, setStoreId] = useState('');
+  const [editingUser, setEditingUser] = useState<StaffUserRecord | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editRole, setEditRole] = useState<RoleGrant>('StoreStaff');
+  const [editStoreId, setEditStoreId] = useState('');
+  const [removingUser, setRemovingUser] = useState<StaffUserRecord | null>(
+    null,
+  );
   const selectedStore =
     vm.stores.find((store) => store.id === storeId) ??
     vm.stores.find((store) => store.id === vm.activeStoreId) ??
     vm.stores[0];
+  const selectedEditStore =
+    vm.stores.find((store) => store.id === editStoreId) ??
+    vm.stores.find((store) => store.id === vm.activeStoreId) ??
+    vm.stores[0];
 
   const noStore = role !== 'OrgAdmin' && !selectedStore;
+  const noEditStore = editRole !== 'OrgAdmin' && !selectedEditStore;
   const openAddStaff = () => {
-    setMethod('email');
+    setMethod('create');
     setEmail('');
-    setUserId('');
+    setPassword('');
+    setDisplayName('');
     setRole('StoreStaff');
     setStoreId('');
     vm.setUserModalOpen(true);
   };
 
-  const handleCreate = async () => {
-    if (vm.busy || (!useUserId && !email.trim())) return;
-    if (
-      useUserId &&
-      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(userId.trim())
-    ) {
-      toast.error('Enter the existing account’s user ID');
+  const openEditStaff = (user: StaffUserRecord) => {
+    setEditingUser(user);
+    setEditName(user.name);
+    setEditRole(
+      user.role === 'OrgAdmin' ||
+        user.role === 'StoreManager' ||
+        user.role === 'StoreStaff'
+        ? user.role
+        : 'StoreStaff',
+    );
+    setEditStoreId(user.storeId ?? '');
+  };
+
+  const handleUpdate = async () => {
+    if (!editingUser || vm.busy) return;
+    if (noEditStore) {
+      toast.error('Choose a store');
       return;
     }
+    if (
+      await vm.updateUser({
+        user: editingUser,
+        displayName: editName.trim() || undefined,
+        role: editRole,
+        storeId: editRole === 'OrgAdmin' ? undefined : selectedEditStore?.id,
+      })
+    ) {
+      setEditingUser(null);
+    }
+  };
+
+  const handleRemove = async () => {
+    if (!removingUser || vm.busy) return;
+    if (await vm.removeUser(removingUser)) {
+      setRemovingUser(null);
+    }
+  };
+
+  const handleCreate = async () => {
+    if (vm.busy || !email.trim()) return;
     if (noStore) {
       toast.error('Choose a store');
       return;
     }
-    if (!useUserId) {
+    if (sendInviteEmail) {
       if (
         await vm.inviteUser(
           email.trim(),
           role,
           role === 'OrgAdmin' ? undefined : selectedStore?.id,
+          displayName.trim() || undefined,
         )
-      )
+      ) {
         setEmail('');
+        setDisplayName('');
+      }
+      return;
+    }
+    if (password.length < 8) {
+      toast.error('Password must be at least 8 characters');
       return;
     }
     if (
-      await vm.addUser({
-        userId: userId.trim(),
+      await vm.createUser({
+        email: email.trim(),
+        password,
+        displayName: displayName.trim() || undefined,
         role,
         storeId: role === 'OrgAdmin' ? undefined : selectedStore?.id,
       })
     ) {
-      setUserId('');
+      setEmail('');
+      setPassword('');
+      setDisplayName('');
     }
   };
 
@@ -79,6 +135,7 @@ export default function UsersScreen() {
     {
       key: 'name',
       header: 'User',
+      className: 'px-2.5',
       sortValue: (u) => u.name,
       render: (u) => (
         <div>
@@ -90,21 +147,25 @@ export default function UsersScreen() {
     {
       key: 'phone',
       header: 'Phone',
+      className: 'px-2.5 whitespace-nowrap',
       render: (u) => <span className="typo-mono text-xs">{u.phone}</span>,
     },
     {
       key: 'role',
       header: 'Role',
+      className: 'px-2.5 whitespace-nowrap',
       render: (u) => <Badge tone="primary">{u.role}</Badge>,
     },
     {
       key: 'store',
       header: 'Store Scope',
+      className: 'px-2.5 whitespace-nowrap',
       render: (u) => <span className="text-xs">{u.storeScope}</span>,
     },
     {
       key: 'status',
       header: 'Status',
+      className: 'px-2.5 whitespace-nowrap',
       render: (u) => (
         <Badge tone={u.status === 'Active' ? 'success' : 'danger'}>
           {u.status}
@@ -114,16 +175,40 @@ export default function UsersScreen() {
     {
       key: 'actions',
       header: 'Actions',
-      render: (u) => (
-        <Button
-          size="sm"
-          variant={u.status === 'Active' ? 'danger' : 'primary'}
-          onClick={() => void vm.toggleUserStatus(u)}
-          disabled={!vm.canManage || vm.busy || u.role === 'OrgOwner'}
-        >
-          {u.status === 'Active' ? 'Disable' : 'Enable'}
-        </Button>
-      ),
+      className: 'px-2.5 whitespace-nowrap',
+      render: (u) => {
+        const disabled = !vm.canManage || vm.busy || u.role === 'OrgOwner';
+        return (
+          <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => openEditStaff(u)}
+              disabled={disabled}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit
+            </Button>
+            <Button
+              size="sm"
+              variant={u.status === 'Active' ? 'danger' : 'primary'}
+              onClick={() => void vm.toggleUserStatus(u)}
+              disabled={disabled}
+            >
+              {u.status === 'Active' ? 'Disable' : 'Enable'}
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => setRemovingUser(u)}
+              disabled={disabled}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete
+            </Button>
+          </div>
+        );
+      },
     },
   ];
 
@@ -169,9 +254,9 @@ export default function UsersScreen() {
         onClose={() => vm.setUserModalOpen(false)}
         title="Add Staff"
         subtitle={
-          useUserId
-            ? 'Grant access to an existing account by its user ID.'
-            : 'Access begins after the staff member accepts the invitation.'
+          sendInviteEmail
+            ? 'Access begins after the staff member accepts the invitation.'
+            : 'Create a staff account directly with an initial password.'
         }
       >
         <form
@@ -184,37 +269,50 @@ export default function UsersScreen() {
           <Tabs
             value={method}
             onChange={(value) =>
-              setMethod(value === 'userId' ? 'userId' : 'email')
+              setMethod(value === 'invite' ? 'invite' : 'create')
             }
             options={[
-              { id: 'email', label: 'Invite by email' },
-              { id: 'userId', label: 'Existing user ID' },
+              { id: 'create', label: 'Create directly' },
+              { id: 'invite', label: 'Invite by email' },
             ]}
           />
-          {useUserId ? (
-            <FormField label="User ID" required>
+          <FormField label="Staff Email" required>
+            <Input
+              type="email"
+              aria-label="Staff Email"
+              placeholder="name@example.com"
+              autoComplete="off"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+              maxLength={254}
+            />
+          </FormField>
+          {!sendInviteEmail && (
+            <FormField label="Initial Password" required>
               <Input
-                aria-label="User ID"
-                placeholder="Enter account UUID"
-                value={userId}
-                onChange={(event) => setUserId(event.target.value)}
+                type="password"
+                aria-label="Initial Password"
+                placeholder="Minimum 8 characters"
+                autoComplete="new-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
                 required
-              />
-            </FormField>
-          ) : (
-            <FormField label="Staff Email" required>
-              <Input
-                type="email"
-                aria-label="Staff Email"
-                placeholder="name@example.com"
-                autoComplete="off"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-                maxLength={254}
+                minLength={8}
+                maxLength={72}
               />
             </FormField>
           )}
+          <FormField label="Staff Name">
+            <Input
+              aria-label="Staff Name"
+              placeholder="e.g. Aarav Sharma"
+              autoComplete="off"
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+              maxLength={120}
+            />
+          </FormField>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <FormField label="Role" required>
               <Dropdown
@@ -255,7 +353,7 @@ export default function UsersScreen() {
               A store is required for this role.
             </p>
           )}
-          {!useUserId && import.meta.env.DEV && (
+          {sendInviteEmail && import.meta.env.DEV && (
             <p className="typo-caption">
               With development link logging enabled, the invitation URL appears
               in the backend console.
@@ -271,15 +369,128 @@ export default function UsersScreen() {
             </Button>
             <Button type="submit" disabled={vm.busy || noStore}>
               {vm.busy
-                ? useUserId
-                  ? 'Granting access…'
-                  : 'Creating invitation…'
-                : useUserId
-                  ? 'Grant Access'
-                  : 'Send Invitation'}
+                ? sendInviteEmail
+                  ? 'Creating invitation…'
+                  : 'Creating staff…'
+                : sendInviteEmail
+                  ? 'Send Invitation'
+                  : 'Create Staff'}
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(editingUser)}
+        onClose={() => setEditingUser(null)}
+        title="Edit Staff"
+        subtitle={
+          editingUser
+            ? `Update name, position, and store scope for ${editingUser.email}`
+            : ''
+        }
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleUpdate();
+          }}
+        >
+          <FormField label="Staff Name">
+            <Input
+              aria-label="Edit Staff Name"
+              placeholder="e.g. Aarav Sharma"
+              autoComplete="off"
+              value={editName}
+              onChange={(event) => setEditName(event.target.value)}
+              maxLength={120}
+            />
+          </FormField>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <FormField label="Role" required>
+              <Dropdown
+                fullWidth
+                ariaLabel="Edit staff role"
+                value={editRole}
+                onChange={(v) => setEditRole(v as RoleGrant)}
+                options={[
+                  ...(vm.canReadOrg
+                    ? [{ label: 'Organization Admin', value: 'OrgAdmin' }]
+                    : []),
+                  { label: 'Store Manager', value: 'StoreManager' },
+                  { label: 'Store Staff', value: 'StoreStaff' },
+                ]}
+              />
+            </FormField>
+            <FormField label="Store access" required={editRole !== 'OrgAdmin'}>
+              <Dropdown
+                fullWidth
+                ariaLabel="Edit store access"
+                placeholder="Select a store"
+                value={
+                  editRole === 'OrgAdmin' ? 'all' : (selectedEditStore?.id ?? '')
+                }
+                onChange={setEditStoreId}
+                disabled={editRole === 'OrgAdmin'}
+                options={
+                  editRole === 'OrgAdmin'
+                    ? [{ label: 'All stores', value: 'all' }]
+                    : vm.stores.map(({ id, name }) => ({
+                        label: name,
+                        value: id,
+                      }))
+                }
+              />
+            </FormField>
+          </div>
+          {noEditStore && (
+            <p role="status" className="typo-caption">
+              A store is required for this role.
+            </p>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setEditingUser(null)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={vm.busy || noEditStore}>
+              {vm.busy ? 'Saving…' : 'Save Changes'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(removingUser)}
+        onClose={() => setRemovingUser(null)}
+        title="Remove Staff Access"
+        subtitle={
+          removingUser
+            ? `Revoke ${removingUser.role} access for ${removingUser.name} (${removingUser.email})?`
+            : ''
+        }
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setRemovingUser(null)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            onClick={() => void handleRemove()}
+            disabled={vm.busy}
+          >
+            {vm.busy ? 'Removing…' : 'Delete Staff'}
+          </Button>
+        </div>
       </Modal>
     </div>
   );

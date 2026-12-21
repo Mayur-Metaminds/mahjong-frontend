@@ -8,6 +8,7 @@ import {
 export type RoleGrant = "OrgAdmin" | "StoreManager" | "StoreStaff";
 export interface StaffMember {
   userId: string;
+  displayName?: string | null;
   email: string | null;
   mobileNumber: string | null;
   enabled: boolean;
@@ -53,14 +54,21 @@ export const accessApi = baseApi.injectEndpoints({
     }),
     inviteStaff: build.mutation<
       null,
-      { scope: Scope; email: string; role: RoleGrant; targetStoreId?: string }
+      {
+        scope: Scope;
+        email: string;
+        displayName?: string;
+        role: RoleGrant;
+        targetStoreId?: string;
+      }
     >({
-      query: ({ scope, email, role, targetStoreId }) => ({
+      query: ({ scope, email, displayName, role, targetStoreId }) => ({
         ...request(scope),
         url: `/${scope.storeId ? "store" : "organization"}/staff-invitations`,
         method: "POST",
         data: {
           email,
+          ...(displayName?.trim() ? { displayName: displayName.trim() } : {}),
           role,
           ...(targetStoreId && !scope.storeId
             ? { storeId: targetStoreId }
@@ -68,23 +76,69 @@ export const accessApi = baseApi.injectEndpoints({
         },
       }),
     }),
+    createStaff: build.mutation<
+      unknown,
+      {
+        scope: Scope;
+        email: string;
+        password: string;
+        displayName?: string;
+        role: RoleGrant;
+        targetStoreId?: string;
+      }
+    >({
+      query: ({
+        scope,
+        email,
+        password,
+        displayName,
+        role,
+        targetStoreId,
+      }) => ({
+        ...request(scope),
+        url: `/${scope.storeId ? "store" : "organization"}/members/create`,
+        method: "POST",
+        data: {
+          email,
+          password,
+          ...(displayName?.trim() ? { displayName: displayName.trim() } : {}),
+          role,
+          ...(targetStoreId && !scope.storeId
+            ? { storeId: targetStoreId }
+            : {}),
+        },
+      }),
+      invalidatesTags: (_, __, { scope }) => [
+        { type: "Members", id: scope.organizationId },
+        { type: "Permissions", id: scope.organizationId },
+      ],
+    }),
     grant: build.mutation<
       unknown,
       {
         scope: Scope;
         userId: string;
+        displayName?: string;
         role: RoleGrant;
         targetStoreId?: string;
         operation: "grant" | "revoke";
       }
     >({
-      query: ({ scope, userId, role, targetStoreId, operation }) => ({
+      query: ({
+        scope,
+        userId,
+        displayName,
+        role,
+        targetStoreId,
+        operation,
+      }) => ({
         ...request(scope),
         url: `/${scope.storeId ? "store" : "organization"}/members/${userId}`,
         method: "PATCH",
         data: {
           role,
           operation,
+          ...(displayName?.trim() ? { displayName: displayName.trim() } : {}),
           ...(targetStoreId && !scope.storeId
             ? { storeId: targetStoreId }
             : {}),
