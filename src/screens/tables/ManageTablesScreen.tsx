@@ -142,10 +142,11 @@ export default function ManageTablesScreen() {
     {
       key: 'actions',
       header: 'Actions',
+      className: 'w-[270px] whitespace-nowrap',
       render: (t) => {
         const isBlocked = t.bookingType === 'maintenance';
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 whitespace-nowrap">
             <Button
               size="sm"
               variant="secondary"
