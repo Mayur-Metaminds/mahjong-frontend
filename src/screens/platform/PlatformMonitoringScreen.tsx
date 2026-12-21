@@ -72,6 +72,8 @@ const auditLabels: Record<string, string> = {
   'store.featureFlags.update': 'Updated store feature flags',
   'store.notifications.update': 'Updated store notifications',
   'store.notifications.reset': 'Restored organization notification defaults',
+  'store.archive': 'Archived store',
+  'store.restore': 'Restored store',
   'organization.notifications.update':
     'Updated organization notification defaults',
   'organization.suspend': 'Suspended organization',

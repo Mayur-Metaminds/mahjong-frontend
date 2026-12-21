@@ -3,7 +3,9 @@ import {
   Badge,
   Button,
   DataTable,
+  FutureScopeBox,
   PageHeader,
+  isFutureScopeEnabled,
   type DataTableColumn,
 } from '@/components';
 import {
@@ -22,6 +24,21 @@ export default function EventBookingsScreen() {
     closeBookModal,
     submitBookEvent,
   } = useEvents();
+
+  if (!isFutureScopeEnabled) {
+    return (
+      <div className="flex min-h-[calc(100vh-8.5rem)] flex-col gap-6">
+        <PageHeader
+          title="Event Bookings"
+          subtitle="View attendee registrations and event ticket bookings."
+        />
+        <FutureScopeBox
+          title="Event Bookings"
+          description="Event ticket registrations and attendee management will be available in a future release."
+        />
+      </div>
+    );
+  }
 
   const columns: DataTableColumn<EventBookingRecord>[] = [
     {

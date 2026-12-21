@@ -10,8 +10,10 @@ import {
   DateTimeButton,
   Dropdown,
   FormField,
+  FutureScopeBox,
   Input,
   PageHeader,
+  isFutureScopeEnabled,
 } from '@/components';
 import { useEvents } from '@/modules/events';
 import type { EventStatus, ParlorEvent } from '@/utils/data/events/list/eventsData';
@@ -63,6 +65,21 @@ export default function CreateEventScreen() {
     });
     navigate(path('events'));
   };
+
+  if (!isFutureScopeEnabled) {
+    return (
+      <div className="flex min-h-[calc(100vh-8.5rem)] flex-col gap-6">
+        <PageHeader
+          title="Create Event"
+          subtitle="Set up a new workshop, social meetup, or Mahjerie tournament."
+        />
+        <FutureScopeBox
+          title="Create Event"
+          description="Creating workshops, meetups, and tournaments will be available in a future release."
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

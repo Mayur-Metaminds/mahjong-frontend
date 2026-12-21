@@ -1,3 +1,4 @@
+import { formatBookingTime } from '@/lib/formatTime';
 import { useConfirmation } from '@/lib/confirmation';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
@@ -16,7 +17,7 @@ import {
   type ParlorTable,
 } from '@/utils/data/tables/inventory/tablesInventory';
 import type { TableBookingSelection } from '../components/TableBookingDetailsModal';
-import { bookingsApi, type Booking, type BookingGroup } from '../api/bookingsApi';
+import { bookingsApi, type Booking } from '../api/bookingsApi';
 import {
   closeBookingModal,
   openBookingModal,
@@ -46,12 +47,7 @@ function paymentLabel(paymentStatus: Booking['paymentStatus']): BookingRecord['p
   }
 }
 
-function groupPaymentLabel(group: BookingGroup): BookingRecord['paymentStatus'] {
-  const statuses = group.bookings.map(({ paymentStatus }) => paymentStatus);
-  if (statuses.every((status) => status === statuses[0])) return paymentLabel(statuses[0]);
-  if (statuses.includes('refund_pending')) return 'Refund pending';
-  return BigInt(group.paidAmountMinorUnits) > 0n ? 'Partially paid' : 'Pending';
-}
+
 
 export function useBookings({
   bookingId,
@@ -74,6 +70,7 @@ export function useBookings({
   const tables =
     bookingsApi.useOptionsQuery({ ...scope, name: 'tables' }, { skip: !ready })
       .currentData?.items ?? [];
+  const timeZone = bookingsApi.useStoreHoursQuery(scope, { skip: !ready }).currentData?.timeZone;
   const formats =
     bookingsApi.useOptionsQuery(
       { ...scope, name: 'game-formats' },
@@ -112,6 +109,8 @@ export function useBookings({
     : (query.currentData?.items ?? []);
   const meta = query.currentData?.meta;
   const [change, saving] = bookingsApi.useChangeBookingMutation();
+  const [changeOrder, savingOrder] = bookingsApi.useChangeBookingOrderMutation();
+  const busy = saving.isLoading || savingOrder.isLoading;
   const [preferredBooking, setPreferredBooking] = useState<{
     tableId: string;
     date?: string;
@@ -123,56 +122,61 @@ export function useBookings({
   const [tableDetails, setTableDetails] = useState<TableBookingSelection>();
   const submission = useSubmissionKey();
   const records = rawBookings
-    .map((row): BookingRecord & { paymentAmountLabel: string } => ({
-      group: row.group && {
-        ...row.group,
-        bookings: row.group.bookings.map((entry) => ({
-          ...entry,
-          tableName: tables.find(({ id }) => id === entry.tableId)?.name ?? 'Table',
-        })),
-      },
-      id: row.id,
-      ref: row.ref ?? row.id,
-      flow:
-        row.bookingFlow === 'join'
-          ? 'open_join'
-          : row.bookingFlow === 'host'
-            ? 'open_host'
-            : 'private',
-      hostName: row.customerName,
-      tableName: row.group?.bookings.map((entry) => tables.find(({ id }) => id === entry.tableId)?.name ?? 'Table').join(', ') ??
-        tables.find(({ id }) => id === row.tableId)?.name ?? '—',
-      format: formats.find(({ id }) => id === row.gameFormatId)?.name ?? '—',
-      skill: levels.find(({ id }) => id === row.skillLevelId)?.name ?? '—',
-      slotLabel:
-        slots.find(({ id }) => id === row.slotTemplateId)?.label ?? '—',
-      seatsBooked: row.group ? row.group.bookedSeatCount : row.bookedSeatCount,
-      seatNumbers: (row.seatPositions ?? []).map(
-        (wind) => winds.indexOf(wind) + 1,
-      ),
-      maxSeats: 4,
-      amountInr:
-        Number(row.group?.amountMinorUnits ?? row.amountMinorUnits ?? 0) / 100,
-      paymentStatus: row.group ? groupPaymentLabel(row.group) : paymentLabel(row.paymentStatus),
-      paymentMode: row.paymentMode ?? undefined,
-      paymentMethod: row.paymentMethod ?? undefined,
-      paymentRef: row.paymentRef ?? undefined,
-      payments: row.group
-        ? row.group.bookings.flatMap((entry) => entry.payments ?? [])
-        : row.payments,
-      paidAmountMinorUnits: Number(
-        row.group?.paidAmountMinorUnits ?? row.paidAmountMinorUnits ?? 0,
-      ),
-      paymentAmountLabel: formatPrice(row.group ? BigInt(row.group.paidAmountMinorUnits) : row.paidAmountMinorUnits),
-      remainingAmountMinorUnits: row.group
-        ? Math.max(
-            0,
-            Number(row.group.amountMinorUnits) -
-              Number(row.group.paidAmountMinorUnits),
-          )
-        : row.remainingAmountMinorUnits,
-      status: status[row.status],
-    }))
+    .map((row): BookingRecord & { paymentAmountLabel: string } => {
+      const summary = bookingId ? undefined : row.group;
+      return {
+        group: row.group && {
+          ...row.group,
+          bookings: row.group.bookings.map((entry) => ({
+            ...entry,
+            tableName: tables.find(({ id }) => id === entry.tableId)?.name ?? 'Table',
+          })),
+        },
+        subtotalMinorUnits: row.subtotalMinorUnits,
+        totalAmountMinorUnits: row.totalAmountMinorUnits,
+        taxBreakdown: row.taxBreakdown,
+        id: row.id,
+        ref: row.group?.ref ?? row.ref ?? row.id,
+        flow:
+          row.bookingFlow === 'join'
+            ? 'open_join'
+            : row.bookingFlow === 'host'
+              ? 'open_host'
+              : 'private',
+        hostName: row.customerName,
+        tableName: summary?.bookings.map((entry) => tables.find(({ id }) => id === entry.tableId)?.name ?? 'Table').join(', ') ??
+          tables.find(({ id }) => id === row.tableId)?.name ?? '—',
+        format: formats.find(({ id }) => id === row.gameFormatId)?.name ?? '—',
+        skill: levels.find(({ id }) => id === row.skillLevelId)?.name ?? '—',
+        slotLabel: !row.slotTemplateId && row.slotDate
+          ? `Custom Time (${formatBookingTime(row.startsAt, row.endsAt, timeZone)})`
+          : slots.find(({ id }) => id === row.slotTemplateId)?.label ?? (row.slotDate && row.endsAt ? formatBookingTime(row.startsAt, row.endsAt, timeZone) : '—'),
+        seatsBooked: summary ? summary.bookedSeatCount : row.bookedSeatCount,
+        seatNumbers: (row.seatPositions ?? []).map(
+          (wind) => winds.indexOf(wind) + 1,
+        ),
+        maxSeats: 4,
+        amountInr:
+          Number(summary?.amountMinorUnits ?? row.amountMinorUnits ?? 0) / 100,
+        paymentStatus: paymentLabel((row.group ?? row).paymentStatus),
+        paymentMode: row.paymentMode ?? undefined,
+        paymentMethod: row.paymentMethod ?? undefined,
+        paymentRef: row.paymentRef ?? undefined,
+        payments: row.group?.payments ?? row.payments,
+        paidAmountMinorUnits: Number(
+          summary?.paidAmountMinorUnits ?? row.paidAmountMinorUnits ?? 0,
+        ),
+        paymentAmountLabel: formatPrice(summary ? BigInt(summary.paidAmountMinorUnits) : row.paidAmountMinorUnits),
+        remainingAmountMinorUnits: summary
+          ? Math.max(
+              0,
+              Number(summary.amountMinorUnits) -
+                Number(summary.paidAmountMinorUnits),
+            )
+          : row.remainingAmountMinorUnits,
+        status: status[summary?.status ?? row.status],
+      };
+    })
     .filter(
       (row) =>
         !!bookingId ||
@@ -197,7 +201,16 @@ export function useBookings({
     });
     dispatch(openBookingModal());
   };
+  function changeFinancial(id: string, action: 'record-payment' | 'record-refund' | 'cancel', data: object) {
+    const record = rawBookings.find((row) => row.id === id);
+    const orderId = record?.group?.id ?? record?.bookingOrderId;
+    const payload = { scope, id: orderId ?? id, action, data, key: submission.for({ id: orderId ?? id, action, data }) };
+    return orderId ? changeOrder(payload).unwrap() : change(payload).unwrap();
+  }
+
   return {
+    canCancel: access.allows('cancel', 'Booking', 'store'),
+    canRefund: access.allows('refund', 'Payment', 'store'),
     pagination: meta
       ? {
           page,
@@ -215,7 +228,7 @@ export function useBookings({
     isLoading: bookingId
       ? access.loading || (detail.isFetching && !detail.currentData)
       : query.isLoading,
-    busy: saving.isLoading,
+    busy,
     ready,
     preferredBooking,
     tableDetails,
@@ -277,7 +290,7 @@ export function useBookings({
       skipConfirm?: boolean;
     }) => {
       if (
-        saving.isLoading ||
+        busy ||
         !access.allows('recordPayment', 'Payment', 'store')
       )
         return false;
@@ -291,13 +304,7 @@ export function useBookings({
       )
         return false;
       try {
-        const booking = await change({
-          scope,
-          id: bookingId,
-          action: 'record-payment',
-          data,
-          key: submission.for({ id: bookingId, data }),
-        }).unwrap();
+        const booking = await changeFinancial(bookingId, 'record-payment', data);
         submission.clear();
         toast.success(
           booking.paymentStatus === 'partially_paid'
@@ -313,22 +320,17 @@ export function useBookings({
       }
     },
     cancelBooking: (bookingId: string, overrideReason?: string) => {
-      if (saving.isLoading || !access.allows('cancel', 'Booking', 'store'))
+      if (busy || !access.allows('cancel', 'Booking', 'store'))
         return;
       const trimmed = overrideReason?.trim();
       const data =
         trimmed && trimmed.length >= 5 ? { overrideReason: trimmed } : {};
-      void change({
-        scope,
-        id: bookingId,
-        action: 'cancel',
-        data,
-        key: submission.for({ id: bookingId, action: 'cancel', data }),
-      })
-        .unwrap()
-        .then(() => {
+      void changeFinancial(bookingId, 'cancel', data)
+        .then((booking) => {
           submission.clear();
-          toast.success('Booking cancelled and seats released');
+          toast.success(booking.paymentStatus === 'refund_pending'
+            ? 'Booking cancelled. The paid amount is now Refund Pending.'
+            : 'Booking cancelled and seats released');
         })
         .catch((error: { message?: string }) =>
           toast.error(error.message ?? 'Cancel failed'),
@@ -338,21 +340,13 @@ export function useBookings({
       bookingId: string,
       reason = 'Refund issued at parlor counter',
     ) => {
-      if (saving.isLoading || !access.allows('refund', 'Payment', 'store'))
+      if (busy || !access.allows('refund', 'Payment', 'store'))
         return;
       const trimmed = reason.trim();
       const data = {
-        reason:
-          trimmed.length >= 5 ? trimmed : 'Refund issued at parlor counter',
+        reason: trimmed,
       };
-      void change({
-        scope,
-        id: bookingId,
-        action: 'record-refund',
-        data,
-        key: submission.for({ id: bookingId, action: 'record-refund', data }),
-      })
-        .unwrap()
+      void changeFinancial(bookingId, 'record-refund', data)
         .then((booking) => {
           submission.clear();
           toast.success(

@@ -33,11 +33,14 @@ export interface ParlorTable {
   areaName: string;
   isVip?: boolean;
   configurationId?: string;
+  pricingPlanId?: string | null;
+  isBookable?: boolean;
   isShareable?: boolean;
   format: string;
   skillLevel?: string;
   slotId: string;
   bookingRef?: string;
+  customBookingTime?: string;
   bookingType?: 'private' | 'open' | 'maintenance';
   maintenanceReason?: string;
   seats: TableSeat[];

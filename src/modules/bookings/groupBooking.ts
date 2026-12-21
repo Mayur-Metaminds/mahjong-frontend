@@ -1,4 +1,3 @@
-import type { PaymentInput } from '@/components/payments/paymentTypes';
 import type { TableAvailability, Wind } from './api/bookingsApi';
 
 export interface GroupTable {
@@ -14,13 +13,17 @@ export function groupTableOption(
   capacity: number,
   requiresPrivateBooking = false,
 ): GroupTable | undefined {
-  if (['blocked', 'out-of-service'].includes(table.status)) return;
+  if (
+    table.isBookable === false ||
+    ['blocked', 'out-of-service'].includes(table.status)
+  )
+    return;
   const free = table.seats
     .filter(({ status }) => status === 'free')
     .map(({ position }) => position);
   const privateBooking = requiresPrivateBooking || !table.isShareable;
   if (!table.session) {
-    const seatsNeeded = privateBooking ? table.seats.length : 4;
+    const seatsNeeded = table.seats.length;
     if (
       table.status !== 'available' ||
       !seatsNeeded ||
@@ -52,29 +55,5 @@ export function allocateGroupSeats(selected: GroupTable[], total: number) {
     const positions = seats.slice(0, remaining);
     remaining -= positions.length;
     return positions.length ? [{ ...entry, seats: positions }] : [];
-  });
-}
-
-export function allocateGroupPayments(
-  payment: PaymentInput,
-  amounts: number[],
-): PaymentInput[] {
-  if (!payment.payments) return amounts.map(() => payment);
-
-  const parts = payment.payments.map((part) => ({ ...part }));
-  let index = 0;
-  return amounts.map((amount) => {
-    const payments: NonNullable<PaymentInput['payments']> = [];
-    let remaining = amount;
-    while (remaining > 0) {
-      const part = parts[index];
-      if (!part) throw new Error('Split payments must cover all table totals');
-      const allocated = Math.min(remaining, part.amountMinorUnits);
-      payments.push({ ...part, amountMinorUnits: allocated });
-      remaining -= allocated;
-      part.amountMinorUnits -= allocated;
-      if (part.amountMinorUnits === 0) index += 1;
-    }
-    return payments.length ? { payments } : { paymentMethod: parts[0]?.method };
   });
 }

@@ -174,6 +174,20 @@ export const platformApi = baseApi.injectEndpoints({
         'PlatformOrganizations',
       ],
     }),
+    setPlatformStoreStatus: build.mutation<
+      Omit<StoreSummary, 'featureFlags'>,
+      StoreRef & { status: StoreSummary['status'] }
+    >({
+      query: ({ status, ...ref }) => ({
+        ...platform(`${storePath(ref)}/status`),
+        method: 'PUT',
+        data: { status },
+      }),
+      invalidatesTags: (_, error, { orgId, storeId }) =>
+        error
+          ? []
+          : [storeTag(orgId), storeTag(storeId), 'PlatformOrganizations', 'PlatformAudit'],
+    }),
     platformEmployees: build.query<Page<Employee>, Paging & StoreRef>({
       query: ({ orgId, storeId, ...params }) => ({
         ...platform(`${storePath({ orgId, storeId })}/employees`),

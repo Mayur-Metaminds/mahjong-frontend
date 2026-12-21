@@ -14,6 +14,13 @@ export interface AuthorizedStore {
   organizationId: string;
 }
 
+export interface AccountRole {
+  role: string;
+  scope: 'platform' | 'organization' | 'store';
+  organizationId: string | null;
+  storeId: string | null;
+}
+
 export interface BrowserSession {
   tokens: SessionTokens;
   organizationId: string | null;
@@ -25,6 +32,7 @@ interface SessionState {
   sessionId: string | null;
   platformPermissions: string[];
   authorizedStores: AuthorizedStore[];
+  roles: AccountRole[];
   organizationId: string | null;
   storeId: string | null;
   portalRole: PortalRole;
@@ -37,6 +45,7 @@ const initialState: SessionState = {
   sessionId: null,
   platformPermissions: [],
   authorizedStores: [],
+  roles: [],
   organizationId: null,
   storeId: null,
   portalRole: "tenant",
@@ -57,6 +66,7 @@ const session = createSlice({
           userEmail?: string | null;
           platformPermissions: string[];
           authorizedStores: AuthorizedStore[];
+          roles?: AccountRole[];
           organizationId?: string | null;
           storeId?: string | null;
         }
@@ -66,6 +76,7 @@ const session = createSlice({
       sessionId: action.payload.sessionId,
       platformPermissions: action.payload.platformPermissions,
       authorizedStores: action.payload.authorizedStores,
+      roles: action.payload.roles ?? [],
       organizationId: action.payload.organizationId ?? null,
       storeId: action.payload.storeId ?? null,
       tokens: {
@@ -100,6 +111,14 @@ const session = createSlice({
     ) => {
       if (state.sessionId === payload.sessionId) state.authorizedStores = payload.stores;
     },
+    removeAuthorizedStore: (
+      state,
+      { payload }: PayloadAction<{ sessionId: string; storeId: string }>,
+    ) => {
+      if (state.sessionId !== payload.sessionId) return;
+      state.authorizedStores = state.authorizedStores.filter(({ id }) => id !== payload.storeId);
+      if (state.storeId === payload.storeId) state.storeId = null;
+    },
   },
 });
 
@@ -111,5 +130,6 @@ export const {
   tokensRotated,
   activateStore,
   refreshAuthorizedStores,
+  removeAuthorizedStore,
 } = session.actions;
 export const sessionReducer = session.reducer;

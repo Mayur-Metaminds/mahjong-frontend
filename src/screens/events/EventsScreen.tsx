@@ -1,7 +1,15 @@
 import { useStorePath } from '@/modules/session/storePath';
 import { Calendar, Plus, Ticket, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { Badge, Button, Card, Drawer, PageHeader } from '@/components';
+import {
+  Badge,
+  Button,
+  Card,
+  Drawer,
+  FutureScopeBox,
+  PageHeader,
+  isFutureScopeEnabled,
+} from '@/components';
 import { BookEventModal, useEvents } from '@/modules/events';
 import { PageEntrance, SlideUpItem } from '@/components/animation/PageEntrance';
 
@@ -20,6 +28,21 @@ export default function EventsScreen() {
     setStatus,
     submitBookEvent,
   } = useEvents();
+
+  if (!isFutureScopeEnabled) {
+    return (
+      <div className="flex min-h-[calc(100vh-8.5rem)] flex-col gap-6">
+        <PageHeader
+          title="Events & Ticketing"
+          subtitle="Browse, publish, cancel workshops & tournaments, or book event tickets."
+        />
+        <FutureScopeBox
+          title="Events & Ticketing"
+          description="Workshops, tournaments, and event ticketing will be available in a future release."
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

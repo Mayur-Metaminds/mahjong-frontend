@@ -21,6 +21,8 @@ export function toFoodMenuItem(item: FoodMenuItemRecord) {
     amountMinorUnits: item.amountMinorUnits,
     amountInr: item.amountMinorUnits / 100,
     isAvailable: item.isAvailable,
+    taxRuleId: item.taxRuleId,
+    dietaryTags: item.dietaryTags ?? [],
   };
 }
 
@@ -29,6 +31,12 @@ export type FoodMenuItem = ReturnType<typeof toFoodMenuItem>;
 export interface FoodOrderItem {
   menuItemId: string;
   name: string;
+  dietaryTags: string[];
+  addOns: Array<{
+    name: string;
+    priceMinorUnits: number;
+  }>;
+  baseUnitPriceInr: number;
   unitPriceInr: number;
   quantity: number;
   lineTotalInr: number;
@@ -61,13 +69,26 @@ export function toFoodOrder(order: FoodOrderRecord) {
     totalAmountInr: order.totalAmountMinorUnits / 100,
     payments,
     paymentSummary,
-    items: order.items.map((item) => ({
-      menuItemId: item.menuItemId,
-      name: item.itemName,
-      unitPriceInr: item.unitPriceMinorUnits / 100,
-      quantity: item.quantity,
-      lineTotalInr: item.lineTotalMinorUnits / 100,
-    })),
+    items: order.items.map((item) => {
+      const addOns = item.addOns ?? [];
+      const addOnTotalMinorUnits = addOns.reduce(
+        (total, addOn) => total + addOn.priceMinorUnits,
+        0,
+      );
+
+      return {
+        menuItemId: item.menuItemId,
+        name: item.itemName,
+        dietaryTags: item.dietaryTags ?? [],
+        addOns,
+        baseUnitPriceInr:
+          (item.unitPriceMinorUnits - addOnTotalMinorUnits) / 100,
+        unitPriceInr: item.unitPriceMinorUnits / 100,
+        quantity: item.quantity,
+        lineTotalInr: item.lineTotalMinorUnits / 100,
+        taxBreakdown: item.taxBreakdown,
+      };
+    }),
   };
 }
 

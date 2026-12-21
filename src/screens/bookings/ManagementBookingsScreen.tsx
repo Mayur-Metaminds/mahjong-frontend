@@ -4,6 +4,8 @@ import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
 import { useStorePath } from '@/modules/session/storePath';
 import { shouldShowTableBookings } from '@/utils/data/tables/inventory/tablesInventory';
 import { TableBookingDetailsModal } from '@/modules/bookings/components/TableBookingDetailsModal';
+import { BookingRulesDialog } from '@/modules/bookings/components/BookingRulesDialog';
+import { useTenantAccess } from '@/modules/access/hooks/useTenantAccess';
 import { TableActions } from '@/modules/tables/components/TableActions';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -26,13 +28,19 @@ import {
   RecordPaymentModal,
   useBookings,
 } from '@/modules/bookings';
+import type { CustomTime } from '@/modules/bookings/api/bookingsApi';
+import { useCustomDaySlots } from '@/modules/bookings/hooks/useCustomDaySlots';
 import { FoodOrderPosModal } from '@/modules/food';
 import { useTablesMap } from '@/modules/tables';
 import type { BookingRecord } from '@/utils/data/bookings/list/bookingsData';
+import type { ParlorTable } from '@/utils/data/tables/inventory/tablesInventory';
 
 export default function ManagementBookingsScreen() {
   const navigate = useNavigate();
   const path = useStorePath();
+  const access = useTenantAccess();
+  const [bookingRulesOpen, setBookingRulesOpen] = useState(false);
+  const canReadRules = access.allows('read', 'BookingPolicy', 'store');
   const [paymentTarget, setPaymentTarget] = useState<BookingRecord | null>(
     null,
   );
@@ -40,6 +48,9 @@ export default function ManagementBookingsScreen() {
     'tables' | 'all' | 'open' | 'waitlist'
   >('tables');
   const [foodOrderOpen, setFoodOrderOpen] = useState(false);
+  //
+  const [foodOrderTable, setFoodOrderTable] =
+  useState<ParlorTable | null>(null);
   const [groupBookingOpen, setGroupBookingOpen] = useState(false);
   const foodEnabled = useStoreFeatures().enabled('food_pos_enabled');
   const {
@@ -69,11 +80,25 @@ export default function ManagementBookingsScreen() {
 
   const [chosenFloorDate, setFloorDate] = useState<string>();
   const [floorSlotChoice, setFloorSlotId] = useState('');
-  const workspace = useTablesMap(chosenFloorDate, floorSlotChoice);
+  const [floorCustomSlot, setFloorCustomSlot] = useState<CustomTime>();
+  const workspace = useTablesMap(
+    chosenFloorDate,
+    floorSlotChoice,
+    true,
+    floorCustomSlot,
+  );
   const floorDate = workspace.date;
   const floorSlotId = workspace.selectedSlotId;
-  const floorTables = workspace.visibleTables;
+  const [showAllCustomTables, setShowAllCustomTables] = useState(false);
+  const exactBookings = new Map(workspace.availability.map(({ id, session }) => [id, session?.bookingId]));
+  const floorTables = floorCustomSlot && !showAllCustomTables
+    ? workspace.visibleTables.filter(({ id }) => exactBookings.get(id))
+    : workspace.visibleTables;
   const { slots } = workspace;
+  const floorCustomSlots = useCustomDaySlots(floorDate);
+  const floorCustomKey = floorCustomSlot
+    ? `${floorCustomSlot.customStartTime}-${floorCustomSlot.customEndTime}`
+    : undefined;
   const [chosenDate, setSelectedDate] = useState<string>();
   const [tableSlotChoice, setTableSlotId] = useState('');
   const available = useTablesMap(chosenDate, tableSlotChoice);
@@ -214,6 +239,11 @@ export default function ManagementBookingsScreen() {
         subtitle="Book private tables, host open tables, join existing seats, or manage waitlists."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {canReadRules && (
+              <Button variant="secondary" onClick={() => setBookingRulesOpen(true)}>
+                Booking rules
+              </Button>
+            )}
             {foodEnabled && (
               <Button variant="secondary" onClick={() => setFoodOrderOpen(true)}>
                 <UtensilsCrossed className="h-4 w-4" />
@@ -231,6 +261,13 @@ export default function ManagementBookingsScreen() {
           </div>
         }
       />
+      {bookingRulesOpen && canReadRules && access.storeId && (
+        <BookingRulesDialog
+          scope={{ ...access.scope, storeId: access.storeId }}
+          editable={access.allows('update', 'BookingPolicy', 'store')}
+          onClose={() => setBookingRulesOpen(false)}
+        />
+      )}
 
       {/* Staff Quick Floor View — Date + Slot + All 10 Tables at Once */}
       <Card className="space-y-4">
@@ -278,15 +315,21 @@ export default function ManagementBookingsScreen() {
               size="sm"
               color="primary"
               value={floorDate}
-              onChange={setFloorDate}
+              onChange={(nextDate) => {
+                setFloorDate(nextDate);
+                setFloorCustomSlot(undefined);
+              }}
             />
             {slots.map((slot) => (
               <button
                 key={slot.id}
                 type="button"
-                onClick={() => setFloorSlotId(slot.id)}
+                onClick={() => {
+                  setFloorCustomSlot(undefined);
+                  setFloorSlotId(slot.id);
+                }}
                 className={`cursor-pointer rounded-[var(--radius-md)] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                  floorSlotId === slot.id
+                  !floorCustomKey && floorSlotId === slot.id
                     ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
                     : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
@@ -294,20 +337,48 @@ export default function ManagementBookingsScreen() {
                 {slot.label} ({formatTime(slot.start)}–{formatTime(slot.end)})
               </button>
             ))}
+            {floorCustomSlots.map((slot) => (
+              <button
+                key={slot.key}
+                type="button"
+                onClick={() => {
+                  setShowAllCustomTables(false);
+                  setFloorCustomSlot({
+                    customStartTime: slot.customStartTime,
+                    customEndTime: slot.customEndTime,
+                  });
+                }}
+                className={`cursor-pointer rounded-[var(--radius-md)] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  floorCustomKey === slot.key
+                    ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                    : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Custom ({formatTime(slot.customStartTime)}–{formatTime(slot.customEndTime)})
+              </button>
+            ))}
           </div>
         </div>
 
+        {floorCustomSlot && (
+          <label className="flex items-center gap-2 text-sm">
+            Show
+            <select value={showAllCustomTables ? 'all' : 'booked'} onChange={(event) => setShowAllCustomTables(event.target.value === 'all')}>
+              <option value="booked">Booked tables only</option>
+              <option value="all">All tables</option>
+            </select>
+          </label>
+        )}
+
         {(() => {
-          const normalTables = floorTables.filter(
-            (t) =>
-              t.areaId !== 'vip-suite' && !t.name.toLowerCase().includes('vip'),
-          );
-          const vipTables = floorTables.filter(
-            (t) =>
-              t.isVip ??
-              (t.areaId === 'vip-suite' ||
-                t.name.toLowerCase().includes('vip')),
-          );
+          const isVipTable = (t: (typeof floorTables)[number]) =>
+            workspace.areas.some(
+              (area) => area.id === t.areaId && area.isPrivateLounge,
+            ) ||
+            t.areaId === 'vip-suite' ||
+            t.name.toLowerCase().includes('vip');
+          const vipTables = floorTables.filter(isVipTable);
+          const normalTables = floorTables.filter((t) => !isVipTable(t));
 
           const renderMiniFloorTable = (
             table: (typeof floorTables)[number],
@@ -352,7 +423,8 @@ export default function ManagementBookingsScreen() {
           ? `${seat.playerName} • ${seat.playerSkill ?? table.skillLevel ?? 'Skill not specified'}`
           : `${direction}: ${seat?.status ?? 'Unknown'}`
       }
-      className={`absolute ${positionClass} z-10 flex h-8 w-12 flex-col items-center justify-center rounded-[4px] border text-center ${chairClass(seat?.status)}`}
+      // className={`absolute ${positionClass} z-10 flex h-8 w-12 flex-col items-center justify-center rounded-[4px] border text-center ${chairClass(seat?.status)}`}
+      className={`absolute ${positionClass} z-10 flex h-8 w-12 flex-col items-center justify-center rounded-[4px] border text-center transition-colors duration-400 ease-in-out ${chairClass(seat?.status)}`}
     >
       {hasPlayer ? (
         <>
@@ -382,13 +454,18 @@ export default function ManagementBookingsScreen() {
               <button
                 key={table.id}
                 type="button"
-                onClick={() => openModalForTable(table, floorDate, floorSlotId)}
-                className={`group cursor-pointer rounded-[var(--radius-md)] border p-2.5 text-left transition-all ${
+                onClick={() => {
+                  if (!floorCustomSlot) return openModalForTable(table, floorDate, floorSlotId);
+                  const bookingId = exactBookings.get(table.id);
+                  if (bookingId && workspace.canReadBooking) navigate(path(`bookings/${bookingId}`));
+                }}
+                className={`group cursor-pointer rounded-[var(--radius-md)] border p-2.5 text-left transition-all duration-300 ${
                   isVip
                     ? 'border-[var(--color-accent)]/50 bg-[var(--color-accent-soft)]/30 hover:border-[var(--color-accent)]'
                     : 'border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--color-primary)]'
                 }`}
               >
+                {table.customBookingTime && <p className="typo-caption">Blocked by Custom Booking ({table.customBookingTime})</p>}
                 <div className="flex items-center justify-between gap-1">
                   <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
                     {table.name}
@@ -477,21 +554,20 @@ export default function ManagementBookingsScreen() {
           };
 
           return (
+
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-              {/* 6 Normal Tables (2 rows x 3 cols) */}
               <div className="space-y-2 lg:col-span-7">
                 <p className="typo-label text-[var(--text-secondary)]">
-                  Main Hall ({normalTables.length})
+                  {normalTables[0]?.areaName ?? 'Main Hall'} ({normalTables.length})
                 </p>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                   {normalTables.map((t) => renderMiniFloorTable(t, false))}
                 </div>
               </div>
 
-              {/* 4 VIP Tables (2 rows x 2 cols) */}
               <div className="space-y-2 lg:col-span-5">
                 <p className="typo-label text-[var(--color-accent)]">
-                  VIP Suite ({vipTables.length} • Full Table Only)
+                  {vipTables[0]?.areaName ?? 'VIP Suite'} ({vipTables.length} • Full Table Only)
                 </p>
                 <div className="grid grid-cols-2 gap-2.5">
                   {vipTables.map((t) => renderMiniFloorTable(t, true))}
@@ -739,7 +815,9 @@ export default function ManagementBookingsScreen() {
                   (s) => s.status === 'free',
                 ).length;
                 const isMaint = t.bookingType === 'maintenance';
-                return isMaint ? (
+                return t.customBookingTime ? (
+                  <Badge tone="warning">Blocked by Custom Booking ({t.customBookingTime})</Badge>
+                ) : isMaint ? (
                   <Badge tone="danger">Blocked</Badge>
                 ) : freeCount === 4 ? (
                   <Badge tone="success">Free</Badge>
@@ -904,12 +982,27 @@ export default function ManagementBookingsScreen() {
         </div>
       )}
 
-      {foodEnabled && (
+      {/* {foodEnabled && (
         <FoodOrderPosModal
           open={foodOrderOpen}
           onClose={() => setFoodOrderOpen(false)}
+          date={selectedDate}
+    slotId={tableSlotId}
         />
-      )}
+      )} */}
+
+      {foodEnabled && (
+  <FoodOrderPosModal
+    open={foodOrderOpen}
+    onClose={() => {
+      setFoodOrderOpen(false);
+      setFoodOrderTable(null);
+    }}
+    date={selectedDate}
+    slotId={tableSlotId}
+    defaultTableId={foodOrderTable?.id}
+  />
+)}
 
       <RecordPaymentModal
         key={paymentTarget?.id}
@@ -919,14 +1012,28 @@ export default function ManagementBookingsScreen() {
         onConfirm={(input) => recordPayment({ ...input, skipConfirm: true })}
       />
 
-      {tableDetails && (
+      {/* {tableDetails && (
         <TableBookingDetailsModal
           selection={tableDetails}
           slot={slots.find(({ id }) => id === tableDetails.slotId)}
           onClose={closeTableDetails}
           onOpenBooking={() => showBookingForm(tableDetails)}
         />
-      )}
+      )} */}
+
+      {tableDetails && (
+  <TableBookingDetailsModal
+    selection={tableDetails}
+    slot={slots.find(({ id }) => id === tableDetails.slotId)}
+    onClose={closeTableDetails}
+    onOpenBooking={() => showBookingForm(tableDetails)}
+    onOpenFoodOrder={(table) => {
+      setFoodOrderTable(table);
+      setFoodOrderOpen(true);
+      closeTableDetails();
+    }}
+  />
+)}
 
       {groupBookingOpen && (
         <BookingFlowModal multiTable open onClose={() => setGroupBookingOpen(false)}

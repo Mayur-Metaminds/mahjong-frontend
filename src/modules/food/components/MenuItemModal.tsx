@@ -1,8 +1,16 @@
+import { TaxRuleField } from '@/modules/taxes/TaxRuleField';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Button, Dropdown, FormField, Input, Modal } from '@/components';
 import type { FoodMenuItem } from '@/utils/data/food/foodData';
 import type { FoodCategoryRecord, FoodMenuInput } from '../api/foodApi';
+
+const DIETARY_TAGS = [
+  { value: 'VEGETARIAN', label: 'Vegetarian' },
+  { value: 'CONTAINS_EGG', label: 'Contains egg' },
+  { value: 'MEAT_POULTRY', label: 'Meat / poultry' },
+  { value: 'JAIN_FRIENDLY', label: 'Jain-friendly' },
+];
 
 interface MenuItemModalProps {
   open: boolean;
@@ -36,6 +44,19 @@ export function MenuItemModal({
   const [isAvailable, setIsAvailable] = useState(
     editingItem?.isAvailable ?? true,
   );
+  const [dietaryTags, setDietaryTags] = useState<string[]>(
+  editingItem?.dietaryTags ?? [],
+);
+
+const toggleDietaryTag = (tag: string) => {
+  setDietaryTags((current) =>
+    current.includes(tag)
+      ? current.filter((item) => item !== tag)
+      : [...current, tag],
+  );
+};
+
+  const [taxRuleId, setTaxRuleId] = useState(editingItem?.taxRuleId ?? null);
 
   const handleSubmit = () => {
     const trimmedName = name.trim();
@@ -64,6 +85,8 @@ export function MenuItemModal({
       amountMinorUnits,
       categoryId: selectedCategory,
       isAvailable,
+      taxRuleId: taxRuleId === (editingItem?.taxRuleId ?? null) ? undefined : taxRuleId,
+      dietaryTags,
     });
   };
 
@@ -119,6 +142,45 @@ export function MenuItemModal({
             onChange={(e) => setDescription(e.target.value)}
             maxLength={200}
           />
+        </FormField>
+
+        <TaxRuleField
+          target="food"
+          value={taxRuleId}
+          onChange={setTaxRuleId}
+          disabled={busy}
+          categoryTaxId={categoryOptions.find(({ id }) => id === selectedCategory)?.taxRuleId}
+          prices={[{ label: 'Menu price', amount: amount === '' ? null : Number(amount) }]}
+        />
+
+        <FormField label="Dietary Classification">
+          <div className="grid grid-cols-2 gap-2">
+            {DIETARY_TAGS.map((tag) => {
+              const selected = dietaryTags.includes(tag.value);
+
+              return (
+                <label
+                  key={tag.value}
+                  className={`flex cursor-pointer items-center gap-2 rounded-[var(--radius-md)] border px-3 py-2.5 text-sm transition-colors ${
+                    selected
+                      ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                      : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected}
+                    onChange={() => toggleDietaryTag(tag.value)}
+                    className="accent-[var(--color-primary)]"
+                  />
+                  <span>{tag.label}</span>
+                </label>
+              );
+            })}
+          </div>
+          <p className="typo-caption mt-1">
+            Select all classifications that apply to this item.
+          </p>
         </FormField>
 
         <div className="flex items-center justify-between rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/35 px-3.5 py-2.5">

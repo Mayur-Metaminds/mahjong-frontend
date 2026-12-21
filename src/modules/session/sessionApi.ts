@@ -1,5 +1,5 @@
 import { axiosClient } from "@/lib/http/axiosClient";
-import type { AuthorizedStore, PortalRole, SessionTokens } from "./sessionSlice";
+import type { AccountRole, AuthorizedStore, PortalRole, SessionTokens } from "./sessionSlice";
 
 export interface TenantOption {
   id: string;
@@ -94,7 +94,7 @@ export async function getSessionIdentity(
       : undefined,
   };
   const [profile, access] = await Promise.all([
-    axiosClient.get<Envelope<{ email: string | null; stores: AuthorizedStore[] }>>("/auth/me", options),
+    axiosClient.get<Envelope<{ email: string | null; stores: AuthorizedStore[]; roles: AccountRole[] }>>("/auth/me", options),
     axiosClient.get<
       Envelope<{ permissions: { action: string; resource: string }[] }>
     >("/me/permissions", options),
@@ -110,6 +110,7 @@ export async function getSessionIdentity(
   return {
     userEmail: profile.data.data.email,
     authorizedStores: profile.data.data.stores ?? [],
+    roles: profile.data.data.roles ?? [],
     platformPermissions,
     portalRole,
   };

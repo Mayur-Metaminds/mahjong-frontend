@@ -5,9 +5,10 @@ import { useAppDispatch } from '@/app/hooks';
 import type { RootState } from '@/app/store';
 import { axiosClient, type ApiError } from '@/lib/http/axiosClient';
 import { storeHeaders, type StoreScope } from '@/modules/session/tenantApi';
+import type { TaxTotals } from '@/modules/taxes/taxesApi';
 import { bookingsApi, type Wind } from '../api/bookingsApi';
 
-export interface BookingFormHold {
+export interface BookingFormHold extends TaxTotals {
   id: string;
   token: string;
   expiresAt: string;
@@ -32,7 +33,7 @@ export function useBookingFormHold(confirming: boolean) {
       const session = store.getState().session;
       if (!session.tokens || session.sessionId !== hold.scope.sessionId) return;
       void fetch(
-        axiosClient.getUri({ url: `/store/bookings/${hold.id}/release-hold` }),
+        axiosClient.getUri({ url: `/v1/store/bookings/${hold.id}/release-hold` }),
         {
           method: 'POST',
           keepalive: true,
@@ -86,7 +87,7 @@ export function useBookingFormHold(confirming: boolean) {
     let stopped = false;
     const timers = holds.map((hold) => {
       let pending = false;
-      return window.setInterval(() => {
+      const renew = () => {
         if (pending || !current.current.includes(hold)) return;
         pending = true;
         void dispatch(
@@ -122,11 +123,20 @@ export function useBookingFormHold(confirming: boolean) {
           .finally(() => {
             pending = false;
           });
-      }, 8_000);
+      };
+      const onVisibilityChange = () => {
+        if (document.visibilityState === 'visible') renew();
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      const interval = window.setInterval(renew, 8_000);
+      return () => {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+        window.clearInterval(interval);
+      };
     });
     return () => {
       stopped = true;
-      timers.forEach((timer) => window.clearInterval(timer));
+      timers.forEach((cleanup) => cleanup());
     };
   }, [holds, confirming, isReleasing, dispatch]);
 

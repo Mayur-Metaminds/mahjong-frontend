@@ -531,6 +531,7 @@ export default function BookingsScreen() {
 
       <CreateTableModal
         configurations={workspace.configurations}
+        pricingPlans={workspace.pricingPlans}
         open={createTableOpen}
         areas={areas}
         editingTable={editingTable}

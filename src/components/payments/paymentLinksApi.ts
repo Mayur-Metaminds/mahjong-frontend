@@ -1,10 +1,10 @@
 import { baseApi } from '@/lib/http/baseApi';
 import { storeHeaders, type StoreScope } from '@/modules/session/tenantApi';
 
-export type PaymentLinkTarget = 'bookings' | 'food-orders';
+export type PaymentLinkTarget = 'bookings' | 'booking-orders' | 'food-orders';
 
 export const paymentLinkTags = (target: PaymentLinkTarget, storeId: string) =>
-  target === 'bookings'
+  target !== 'food-orders'
     ? [
         { type: 'Bookings' as const, id: storeId },
         { type: 'Availability' as const, id: storeId },

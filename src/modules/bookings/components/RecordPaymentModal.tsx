@@ -1,8 +1,12 @@
+import { TaxBreakdown } from '@/modules/taxes/TaxBreakdown';
+import { Link } from 'react-router-dom';
 import { Badge, Button, Modal } from '@/components';
 import { PaymentSettlement } from '@/components/payments/PaymentSettlement';
 import { PaymentTimeline } from '@/components/payments/PaymentTimeline';
+import { formatPrice } from '@/lib/formatPrice';
 import type { PaymentInput } from '@/components/payments/paymentTypes';
 import type { BookingRecord } from '@/utils/data/bookings/list/bookingsData';
+import { useStorePath } from '@/modules/session/storePath';
 
 interface RecordPaymentModalProps {
   booking: BookingRecord | null;
@@ -17,7 +21,11 @@ export function RecordPaymentModal({
   onClose,
   onConfirm,
 }: RecordPaymentModalProps) {
+  const path = useStorePath();
   if (!booking) return null;
+  const group = booking.group;
+  const payments = group?.payments ?? booking.payments;
+  const remaining = group ? Math.max(0, Number(group.amountMinorUnits) - Number(group.paidAmountMinorUnits)) : (booking.remainingAmountMinorUnits ?? Math.round(booking.amountInr * 100));
 
   const canRecord =
     (booking.status === 'Confirmed' || booking.status === 'Checked in') &&
@@ -55,22 +63,30 @@ export function RecordPaymentModal({
           <Badge tone={statusTone}>{booking.paymentStatus}</Badge>
         </div>
 
-        <PaymentTimeline payments={booking.payments} />
+        <TaxBreakdown
+          label={booking.group ? 'Group tax breakdown' : undefined}
+          totals={booking.group
+            ? { ...booking.group, totalAmountMinorUnits: booking.group.amountMinorUnits }
+            : booking}
+        />
+        <PaymentTimeline
+          heading={booking.group ? 'Group payment history' : undefined}
+          payments={payments}
+        />
         {booking.group && (
           <div className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] p-3 text-xs">
-            <p className="typo-caption">Tables in Group ({booking.group.bookings.length})</p>
+            <p className="typo-caption">Table charges</p>
             <div className="space-y-1">
               {booking.group.bookings.map((entry) => (
                 <div
                   key={entry.id}
                   className="flex items-center justify-between text-[var(--text-primary)]"
                 >
-                  <span>
-                    {entry.ref ?? entry.id.slice(0, 8)} • {entry.bookedSeatCount}{' '}
-                    seat(s)
-                  </span>
+                  <Link className="underline" to={path(`bookings/${entry.id}`)}>
+                    {entry.tableName} · #{entry.ref ?? entry.id.slice(0, 8)}
+                  </Link>
                   <span className="typo-mono font-medium">
-                    ₹{entry.paidAmountMinorUnits / 100}
+                    {formatPrice(entry.amountMinorUnits ?? 0)}
                   </span>
                 </div>
               ))}
@@ -79,13 +95,10 @@ export function RecordPaymentModal({
         )}
         {canRecord && (
           <PaymentSettlement
-            target="bookings"
-            id={booking.id}
-            remainingAmountMinorUnits={
-              booking.remainingAmountMinorUnits ??
-              Math.round(booking.amountInr * 100)
-            }
-            payments={booking.payments}
+            target={group ? 'booking-orders' : 'bookings'}
+            id={group?.id ?? booking.id}
+            remainingAmountMinorUnits={remaining}
+            payments={payments}
             busy={busy}
             onRecord={async (data) => {
               if (await onConfirm({ ...data, bookingId: booking.id }))

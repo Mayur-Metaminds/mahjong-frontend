@@ -49,7 +49,7 @@ export function StoreFloor({
     (timeZone
       ? new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date())
       : "");
-  const slots = bookingsApi.useTimeSlotsQuery(scope);
+  const slots = bookingsApi.useTimeSlotsQuery({ ...scope, date }, { skip: !date });
   const areas = bookingsApi.useOptionsQuery({ ...scope, name: "areas" });
   const active =
     slots.currentData?.items.filter(({ isActive }) => isActive) ?? [];

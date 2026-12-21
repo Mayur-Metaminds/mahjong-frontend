@@ -1,3 +1,5 @@
+import { TaxBreakdown } from '@/modules/taxes/TaxBreakdown';
+import { formatPrice } from '@/lib/formatPrice';
 import { Badge, Button, Modal } from '@/components';
 import { PaymentSettlement } from '@/components/payments/PaymentSettlement';
 import { PaymentTimeline } from '@/components/payments/PaymentTimeline';
@@ -59,20 +61,62 @@ export function SettleOrderPaymentModal({
 
         <div className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] p-3 text-xs">
           {order.items.map((item) => (
-            <div
-              key={item.menuItemId}
-              className="flex items-center justify-between"
+  <div
+    key={item.menuItemId}
+    className="flex items-start justify-between gap-3"
+  >
+    <div className="min-w-0">
+      <p className="text-[var(--text-primary)]">
+        {item.quantity} × {item.name}
+      </p>
+      {item.taxBreakdown?.map((line) => (
+        <p key={line.taxRuleId} className="typo-caption">
+          {line.name} ({line.rateBps / 100}%) · {formatPrice(line.taxMinorUnits)}
+        </p>
+      ))}
+
+      {item.addOns?.length > 0 && (
+        <div className="ml-4 mt-1 space-y-0.5">
+          {item.addOns.map((addOn, index) => (
+            <p
+              key={`${item.menuItemId}-addon-${index}`}
+              className=" text-[var(--text-primary)]"
             >
-              <span className="text-[var(--text-primary)]">
-                {item.quantity} × {item.name}
-              </span>
-              <span className="typo-mono font-medium">
-                ₹{item.lineTotalInr}
-              </span>
-            </div>
+              + {addOn.name}
+            </p>
           ))}
         </div>
+      )}
+    </div>
 
+    {/* <span className="shrink-0 typo-mono font-medium"> */}
+      {/* ₹{item.lineTotalInr} */}
+      {/* ₹{(item.baseUnitPriceInr * item.quantity).toFixed(2)}
+    </span> */}
+
+    <div className="shrink-0 text-right">
+  <p className="typo-mono font-medium">
+    ₹{(item.baseUnitPriceInr * item.quantity).toFixed(2)}
+  </p>
+
+  {item.addOns?.length > 0 && (
+    <div className="mt-1 space-y-0.5">
+      {item.addOns.map((addOn, index) => (
+        <p
+          key={`${item.menuItemId}-addon-price-${index}`}
+          className="typo-mono text-[11px] text-[var(--text-muted)]"
+        >
+          ₹{((addOn.priceMinorUnits * item.quantity) / 100).toFixed(2)}
+        </p>
+      ))}
+    </div>
+  )}
+</div>
+  </div>
+))}
+        </div>
+
+        <TaxBreakdown totals={order} />
         <PaymentTimeline payments={order.payments} />
         {canRecord && (
           <PaymentSettlement

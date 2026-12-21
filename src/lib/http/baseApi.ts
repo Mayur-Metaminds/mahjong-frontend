@@ -42,6 +42,7 @@ export const baseApi = createApi({
     "Permissions",
     "Roles",
     "Tables",
+    "TaxRules",
     "Customers",
     "Bookings",
     "Availability",

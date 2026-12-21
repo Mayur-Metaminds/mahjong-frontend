@@ -1,355 +1,585 @@
-import { useState } from 'react';
-import type { TableCategory } from '@/modules/tables/api/setupApi';
-import { Plus } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import toast from 'react-hot-toast';
 import {
   Badge,
   Button,
-  DataTable,
+  Card,
   FormField,
   Input,
   Modal,
   PageHeader,
   Tabs,
-  type DataTableColumn,
 } from '@/components';
+import { useConfirmation } from '@/lib/confirmation';
+import { formatPrice } from '@/lib/formatPrice';
+import { useTenantAccess } from '@/modules/access/hooks/useTenantAccess';
+import { TaxRuleField } from '@/modules/taxes/TaxRuleField';
 import {
-  BasePricingGrid,
-  SpecialDateModal,
-  useTablePricing,
-  WeekdayRuleModal,
-} from '@/modules/tables';
-import type {
-  SpecialDatePricingRule,
-  WeekdayPricingRule,
-} from '@/utils/data/tables/pricing/pricingData';
+  setupApi,
+  type PricingPlan,
+  type SetupRow,
+} from '@/modules/tables/api/setupApi';
+
+const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const selectClass =
+  'h-9 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm';
+type RuleTab = 'weekdays' | 'specialDates';
+type Editor =
+  { kind: 'plan'; plan?: PricingPlan } | { kind: RuleTab; rule?: SetupRow };
 
 export default function TablePricingScreen() {
-  const vm = useTablePricing();
-  const [category, setCategory] = useState<TableCategory>('normal');
-
-  const weekdayColumns: DataTableColumn<WeekdayPricingRule>[] = [
-    {
-      key: 'name',
-      header: 'Rule',
-      render: (r) => (
-        <div>
-          <p className="font-medium">{r.name}</p>
-          <p className="typo-caption">{r.slotLabel}</p>
-        </div>
-      ),
-    },
-    {
-      key: 'days',
-      header: 'Days',
-      render: (r) => (
-        <div className="flex flex-wrap gap-1">
-          {r.days.map((d) => (
-            <Badge key={d} tone="neutral">
-              {d}
-            </Badge>
-          ))}
-        </div>
-      ),
-    },
-    {
-      key: 'prices',
-      header: 'Rates (Seat / Private / VIP)',
-      render: (r) => (
-        <span className="typo-mono text-xs">
-          ₹{r.normalSeatPriceInr} / ₹{r.normalPrivatePriceInr} / ₹
-          {r.vipPrivatePriceInr}
-        </span>
-      ),
-    },
-    {
-      key: 'status',
-      header: 'Status',
-      render: (r) => (
-        <Badge tone={r.isActive ? 'success' : 'danger'}>
-          {r.isActive ? 'Active' : 'Disabled'}
-        </Badge>
-      ),
-    },
-    {
-      key: 'actions',
-      header: 'Actions',
-      render: (r) => (
-        <Button
-          size="sm"
-          variant={r.isActive ? 'danger' : 'primary'}
-          disabled={!vm.canEditRules || vm.busy}
-          onClick={() => vm.toggleWeekdayRule(r.id)}
-        >
-          {r.isActive ? 'Disable' : 'Enable'}
-        </Button>
-      ),
-    },
-  ];
-
-  const specialColumns: DataTableColumn<SpecialDatePricingRule>[] = [
-    {
-      key: 'date',
-      header: 'Date & Slot',
-      render: (r) => (
-        <div>
-          <p className="typo-mono font-medium">{r.date}</p>
-          <p className="typo-caption">{r.slotLabel}</p>
-        </div>
-      ),
-    },
-    {
-      key: 'reason',
-      header: 'Occasion / Reason',
-      render: (r) => <span className="font-medium">{r.reason}</span>,
-    },
-    {
-      key: 'prices',
-      header: 'Rates (Seat / Private / VIP)',
-      render: (r) => (
-        <span className="typo-mono text-xs">
-          ₹{r.normalSeatPriceInr} / ₹{r.normalPrivatePriceInr} / ₹
-          {r.vipPrivatePriceInr}
-        </span>
-      ),
-    },
-    {
-      key: 'status',
-      header: 'Status',
-      render: (r) => (
-        <Badge tone={r.isActive ? 'success' : 'danger'}>
-          {r.isActive ? 'Active' : 'Disabled'}
-        </Badge>
-      ),
-    },
-    {
-      key: 'actions',
-      header: 'Actions',
-      render: (r) => (
-        <Button
-          size="sm"
-          variant={r.isActive ? 'danger' : 'primary'}
-          disabled={!vm.canEditRules || vm.busy}
-          onClick={() => vm.toggleSpecialRule(r.id)}
-        >
-          {r.isActive ? 'Disable' : 'Enable'}
-        </Button>
-      ),
-    },
-  ];
-
+  const access = useTenantAccess();
+  const scope = { ...access.scope, storeId: access.storeId ?? '' };
   return (
-    <div className="space-y-6">
+    <PricingWorkspace
+      key={`${scope.sessionId}:${scope.organizationId}:${scope.storeId}`}
+      access={access}
+      scope={scope}
+    />
+  );
+}
+
+function PricingWorkspace({
+  access,
+  scope,
+}: {
+  access: ReturnType<typeof useTenantAccess>;
+  scope: ReturnType<typeof useTenantAccess>['scope'] & { storeId: string };
+}) {
+  const [tab, setTab] = useState<'plans' | RuleTab>('plans');
+  const [page, setPage] = useState(1);
+  const [editor, setEditor] = useState<Editor>();
+  const canReadStore =
+    !!scope.storeId && access.allows('read', 'PricingRule', 'store');
+  const canReadOrg = access.allows('read', 'PricingRule', 'organization');
+  const canEditOrg = access.allows('update', 'PricingRule', 'organization');
+  const canCreateOrg = access.allows('create', 'PricingRule', 'organization');
+  const canEditStore =
+    canReadStore && access.allows('update', 'PricingRule', 'store');
+  const canCreateStore =
+    canReadStore && access.allows('create', 'PricingRule', 'store');
+  const plans = setupApi.usePricingPlansQuery(
+    canReadStore ? scope : { ...scope, storeId: '' },
+    {
+      skip: !access.enabled || (!canReadStore && !canReadOrg),
+    },
+  );
+  const slots = setupApi.useSetupRowsQuery(
+    { ...scope, resource: 'slots', page: 1 },
+    {
+      skip: !scope.storeId || !access.allows('read', 'TimeSlot', 'store'),
+    },
+  );
+  const rules = setupApi.useSetupRowsQuery(
+    { ...scope, resource: tab === 'plans' ? 'weekdays' : tab, page },
+    {
+      skip: !canReadStore || tab === 'plans',
+    },
+  );
+  const [save, saving] = setupApi.useSaveSetupMutation();
+  const [remove, deleting] = setupApi.useRemovePricingPlanMutation();
+  const confirm = useConfirmation();
+  const busy = saving.isLoading || deleting.isLoading;
+  const failedQuery = plans.isError
+    ? plans
+    : tab !== 'plans' && rules.isError
+      ? rules
+      : null;
+  const failure = failedQuery?.error;
+  const status =
+    failure && 'statusCode' in failure ? failure.statusCode : undefined;
+  const loadError =
+    status === 404
+      ? 'Pricing plans require the updated backend and database migrations.'
+      : status === 403
+        ? 'Your account needs permission to view this pricing.'
+        : status === 0
+          ? 'The pricing server is unreachable. Try again when it is available.'
+          : 'The pricing server returned an error. Try again.';
+  const loading =
+    access.loading || plans.isLoading || (tab !== 'plans' && rules.isLoading);
+  const availablePlans = plans.currentData ?? [];
+  const planNames = new Map(availablePlans.map(({ id, name }) => [id, name]));
+  return (
+    <div className="space-y-5">
       <PageHeader
-        title="Table & Seat Pricing"
-        subtitle="Configure base seat/table rates, weekday & slot rules, and special date overrides."
+        title="Table pricing"
+        subtitle="Assign named pricing plans to tables. Use overrides for specific days or slots."
         actions={
-          vm.tab === 'weekday' ? (
+          tab === 'plans' ? (
             <Button
               size="sm"
-              disabled={!vm.canCreate}
-              onClick={() => vm.setWkModalOpen(true)}
+              disabled={
+                !plans.currentData || (!canCreateOrg && !canCreateStore)
+              }
+              onClick={() => setEditor({ kind: 'plan' })}
             >
-              <Plus className="h-3.5 w-3.5" />
-              Add Weekday Rule
+              Add pricing plan
             </Button>
-          ) : vm.tab === 'special' ? (
+          ) : (
             <Button
               size="sm"
-              disabled={!vm.canCreate}
-              onClick={() => vm.setSpModalOpen(true)}
+              disabled={
+                !rules.currentData || !canCreateStore || !availablePlans.length
+              }
+              onClick={() => setEditor({ kind: tab })}
             >
-              <Plus className="h-3.5 w-3.5" />
-              Add Special Date
+              Add override
             </Button>
-          ) : vm.canCreateTier ? (
-            <Button
-              size="sm"
-              onClick={() => {
-                setCategory('normal');
-                vm.setTierModalOpen(true);
-              }}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Create Pricing Tier
-            </Button>
-          ) : undefined
+          )
         }
       />
-
       <Tabs
-        value={vm.tab}
-        onChange={(v) => vm.setTab(v as 'base' | 'weekday' | 'special')}
+        value={tab}
+        onChange={(id) => {
+          setTab(id as typeof tab);
+          setPage(1);
+        }}
         options={[
-          { id: 'base', label: 'Base Table Pricing' },
-          {
-            id: 'weekday',
-            label: 'Weekday & Slot Rules',
-            badge: vm.weekdayRules.length,
-          },
-          {
-            id: 'special',
-            label: 'Special Date Overrides',
-            badge: vm.specialRules.length,
-          },
+          { id: 'plans', label: 'Pricing plans' },
+          { id: 'weekdays', label: 'Weekday & slot overrides' },
+          { id: 'specialDates', label: 'Special dates' },
         ]}
       />
-
-      {vm.tab === 'base' ? (
-        <>
-          {vm.baseError && <p role="alert">Could not load pricing tiers.</p>}
-          {vm.baseLoading && vm.basePricing.length === 0 && (
-            <p role="status">Loading pricing tiers…</p>
+      {failedQuery && (
+        <Card className="flex flex-wrap items-center justify-between gap-3">
+          <div role="alert">
+            <p className="font-medium">
+              {plans.isError
+                ? 'Could not load pricing plans'
+                : 'Could not load pricing overrides'}
+            </p>
+            <p className="typo-caption">{loadError}</p>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={failedQuery.isFetching}
+            onClick={() => void failedQuery.refetch()}
+          >
+            Retry
+          </Button>
+        </Card>
+      )}
+      {loading && !failedQuery && <p role="status">Loading pricing…</p>}
+      {!loading && !failedQuery && !canReadOrg && !canReadStore && (
+        <p>Your account needs permission to view pricing.</p>
+      )}
+      {tab === 'plans' ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {availablePlans.map((plan) => (
+            <Card key={plan.id} className="space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="typo-h3">{plan.name}</h3>
+                  <p className="typo-caption">
+                    {plan.storeId ? 'Store' : 'Organization'}
+                  </p>
+                </div>
+                <Badge tone={plan.isActive ? 'success' : 'neutral'}>
+                  {plan.isActive ? 'Active' : 'Inactive'}
+                </Badge>
+              </div>
+              <p>
+                {formatPrice(plan.privateTablePriceMinorUnits)} per table
+                {plan.openSeatPriceMinorUnits !== null &&
+                  ` · ${formatPrice(plan.openSeatPriceMinorUnits)} per seat`}
+              </p>
+              {(plan.storeId ? canEditStore : canEditOrg) && (
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => setEditor({ kind: 'plan', plan })}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    disabled={busy}
+                    onClick={async () => {
+                      if (
+                        !(await confirm({
+                          title: 'Delete pricing plan',
+                          confirmLabel: 'Delete',
+                          message: `Delete “${plan.name}”?`,
+                          danger: true,
+                        }))
+                      )
+                        return;
+                      try {
+                        await remove({
+                          scope,
+                          id: plan.id,
+                          organization: !plan.storeId,
+                        }).unwrap();
+                        toast.success('Pricing plan deleted');
+                      } catch (error) {
+                        toast.error(
+                          (error as { message?: string }).message ??
+                            'Could not delete pricing plan',
+                        );
+                      }
+                    }}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              )}
+            </Card>
+          ))}
+          {!plans.isFetching && plans.currentData?.length === 0 && (
+            <p>No pricing plans configured.</p>
           )}
-          <BasePricingGrid
-            items={vm.basePricing}
-            disabled={!vm.canEditBase || vm.busy || vm.baseLoading}
-            onChangePrice={vm.updateBasePrice}
-            onSave={vm.saveBasePricing}
-          />
-          {vm.baseTotalPages > 1 && (
-            <div className="flex items-center gap-3">
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {rules.currentData?.items.map((rule) => (
+            <Card
+              key={rule.id}
+              className="flex flex-wrap items-center justify-between gap-3"
+            >
+              <div>
+                <h3 className="typo-h3">{rule.name ?? rule.reason}</h3>
+                <p className="typo-caption">
+                  {planNames.get(rule.pricingPlanId ?? '') ?? 'Pricing plan'} ·{' '}
+                  {rule.date ??
+                    rule.daysOfWeek
+                      ?.map((day) => weekdays[day - 1])
+                      .join(', ')}{' '}
+                  ·{' '}
+                  {rule.slotTemplateId
+                    ? (slots.currentData?.items.find(
+                        ({ id }) => id === rule.slotTemplateId,
+                      )?.label ?? 'Selected slot')
+                    : 'All slots'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge tone={rule.isActive ? 'success' : 'neutral'}>
+                  {rule.isActive ? 'Active' : 'Inactive'}
+                </Badge>
+                {canEditStore && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setEditor({ kind: tab, rule })}
+                  >
+                    Edit
+                  </Button>
+                )}
+              </div>
+            </Card>
+          ))}
+          {rules.currentData?.items.length === 0 && (
+            <p>No overrides configured.</p>
+          )}
+          {(rules.currentData?.meta.totalPages ?? 0) > 1 && (
+            <div className="flex gap-2">
               <Button
                 size="sm"
-                variant="secondary"
-                disabled={vm.basePage <= 1}
-                onClick={() => vm.setBasePage(vm.basePage - 1)}
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
               >
                 Previous
               </Button>
-              <span>
-                Page {vm.basePage} of {vm.baseTotalPages}
-              </span>
               <Button
                 size="sm"
-                variant="secondary"
-                disabled={vm.basePage >= vm.baseTotalPages}
-                onClick={() => vm.setBasePage(vm.basePage + 1)}
+                disabled={page >= (rules.currentData?.meta.totalPages ?? 0)}
+                onClick={() => setPage(page + 1)}
               >
                 Next
               </Button>
             </div>
           )}
-        </>
-      ) : (
-        <p className="typo-caption">
-          Overrides apply by category. One full-table rate covers both Premium
-          and Private Room tiers.
-        </p>
+        </div>
       )}
-
-      <Modal
-        open={vm.tierModalOpen}
-        title="Create Pricing Tier"
-        subtitle="Set base rates on the tier card after creating it."
-        onClose={() => vm.setTierModalOpen(false)}
-      >
-        <form
-          className="space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const form = new FormData(event.currentTarget);
-            const name = String(form.get('name')).trim();
-            const code = String(form.get('code')).trim();
-            if (!name || !code || vm.busy) return;
-            void vm.addTier({
-              name,
-              code,
-              category,
-              allowsSharing: category === 'normal' && form.has('sharing'),
-            });
+      {editor && (
+        <PricingEditor
+          editor={editor}
+          plans={availablePlans}
+          slots={slots.currentData?.items ?? []}
+          canCreateOrg={canCreateOrg}
+          canCreateStore={canCreateStore}
+          busy={busy}
+          close={() => setEditor(undefined)}
+          submit={async (data, organization) => {
+            try {
+              await save({
+                scope,
+                resource:
+                  editor.kind === 'plan'
+                    ? organization
+                      ? 'pricing'
+                      : 'storePricing'
+                    : editor.kind,
+                id: editor.kind === 'plan' ? editor.plan?.id : editor.rule?.id,
+                data,
+              }).unwrap();
+              toast.success('Pricing saved');
+              setEditor(undefined);
+            } catch (error) {
+              toast.error(
+                (error as { message?: string }).message ??
+                  'Could not save pricing',
+              );
+            }
           }}
-        >
-          <FormField label="Tier Name" required>
-            <Input
-              name="name"
-              aria-label="Tier Name"
-              placeholder="e.g. Main Hall Plus"
-              maxLength={120}
-              required
-            />
-          </FormField>
-          <FormField label="Tier Code" required>
-            <Input
-              name="code"
-              aria-label="Tier Code"
-              placeholder="e.g. MAIN_HALL_PLUS"
-              maxLength={32}
-              pattern="[a-zA-Z0-9]+((?:-|_)[a-zA-Z0-9]+)*"
-              required
-            />
-          </FormField>
-          <FormField label="Category" required>
+        />
+      )}
+    </div>
+  );
+}
+
+function PricingEditor({
+  editor,
+  plans,
+  slots,
+  canCreateOrg,
+  canCreateStore,
+  busy,
+  close,
+  submit,
+}: {
+  editor: Editor;
+  plans: PricingPlan[];
+  slots: SetupRow[];
+  canCreateOrg: boolean;
+  canCreateStore: boolean;
+  busy: boolean;
+  close: () => void;
+  submit: (data: object, organization: boolean) => Promise<void>;
+}) {
+  const plan = editor.kind === 'plan' ? editor.plan : undefined;
+  const rule = editor.kind === 'plan' ? undefined : editor.rule;
+  const current = plan ?? rule;
+  const [organization, setOrganization] = useState(
+    plan ? !plan.storeId : !canCreateStore,
+  );
+  const [planId, setPlanId] = useState(
+    rule?.pricingPlanId ?? plans[0]?.id ?? '',
+  );
+  const [taxId, setTaxId] = useState<string | null | undefined>();
+  const [whole, setWhole] = useState(
+    current?.privateTablePriceMinorUnits == null
+      ? ''
+      : String(current.privateTablePriceMinorUnits / 100),
+  );
+  const [seat, setSeat] = useState(
+    current?.openSeatPriceMinorUnits == null
+      ? ''
+      : String(current.openSeatPriceMinorUnits / 100),
+  );
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const name = String(form.get('name')).trim();
+    if (!name || busy) return;
+    const values = {
+      privateTablePriceMinorUnits: Math.round(Number(whole) * 100),
+      openSeatPriceMinorUnits:
+        seat === '' ? null : Math.round(Number(seat) * 100),
+      taxRuleId: taxId,
+      isActive: form.has('active'),
+    };
+    if (editor.kind === 'plan') {
+      void submit({ ...values, name }, organization);
+      return;
+    }
+    const occurrence =
+      editor.kind === 'weekdays'
+        ? { name, daysOfWeek: form.getAll('days').map(Number) }
+        : { reason: name, date: form.get('date') };
+    if ('daysOfWeek' in occurrence && !occurrence.daysOfWeek?.length) {
+      toast.error('Choose at least one weekday');
+      return;
+    }
+    void submit(
+      {
+        ...values,
+        ...occurrence,
+        pricingPlanId: form.get('plan'),
+        slotTemplateId: form.get('slot') || null,
+      },
+      false,
+    );
+  }
+
+  return (
+    <Modal
+      open
+      title={editor.kind === 'plan' ? 'Pricing plan' : 'Pricing override'}
+      onClose={busy ? () => undefined : close}
+    >
+      <form className="space-y-4" onSubmit={handleSubmit}>
+        {editor.kind === 'plan' && !plan && canCreateOrg && canCreateStore && (
+          <FormField label="Scope">
             <select
-              aria-label="Category"
-              value={category}
-              onChange={(event) =>
-                setCategory(event.target.value as TableCategory)
-              }
-              className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm"
+              className={selectClass}
+              value={organization ? 'organization' : 'store'}
+              aria-label="Scope"
+              onChange={(event) => {
+                setOrganization(event.target.value === 'organization');
+                setTaxId(undefined);
+              }}
             >
-              <option value="normal">Normal</option>
-              <option value="premium">Premium</option>
-              <option value="private_room">Private Room</option>
+              <option value="store">Current store</option>
+              <option value="organization">Organization</option>
             </select>
           </FormField>
-          {category === 'normal' && (
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="sharing" defaultChecked /> Allow
-              per-seat bookings
-            </label>
-          )}
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => vm.setTierModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={vm.busy || !vm.canCreateTier}>
-              Create Tier
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {vm.tab === 'weekday' && (
-        <DataTable
-          columns={weekdayColumns}
-          data={vm.weekdayRules}
-          rowKey={(r) => r.id}
-          stickyHeader
-          pageSize={8}
-          searchPlaceholder="Search weekday rule..."
-          searchKeys={['name', 'slotLabel']}
+        )}
+        <FormField
+          label={editor.kind === 'specialDates' ? 'Occasion' : 'Name'}
+          required
+        >
+          <Input
+            name="name"
+            aria-label="Name"
+            required
+            maxLength={120}
+            defaultValue={rule?.reason ?? current?.name}
+          />
+        </FormField>
+        {editor.kind !== 'plan' && (
+          <>
+            <FormField label="Pricing plan" required>
+              <select
+                className={selectClass}
+                aria-label="Pricing plan"
+                name="plan"
+                required
+                value={planId}
+                onChange={(event) => setPlanId(event.target.value)}
+              >
+                {plans.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label="Time slot">
+              <select
+                className={selectClass}
+                aria-label="Time slot"
+                name="slot"
+                defaultValue={rule?.slotTemplateId ?? ''}
+              >
+                <option value="">All slots</option>
+                {slots.map(({ id, label }) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            {editor.kind === 'specialDates' ? (
+              <FormField label="Date" required>
+                <Input
+                  type="date"
+                  name="date"
+                  aria-label="Date"
+                  required
+                  defaultValue={rule?.date}
+                />
+              </FormField>
+            ) : (
+              <fieldset className="flex flex-wrap gap-3">
+                <legend className="typo-label mb-2">Days</legend>
+                {weekdays.map((day, idx) => (
+                  <label key={day} className="flex items-center gap-1 text-sm">
+                    <input
+                      type="checkbox"
+                      name="days"
+                      value={idx + 1}
+                      defaultChecked={
+                        rule ? rule.daysOfWeek?.includes(idx + 1) : idx >= 5
+                      }
+                    />{' '}
+                    {day}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          </>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField label="Whole-table price (₹)" required>
+            <Input
+              type="number"
+              name="whole"
+              aria-label="Whole-table price"
+              step="0.01"
+              min={0}
+              required
+              value={whole}
+              onChange={(event) => setWhole(event.target.value)}
+            />
+          </FormField>
+          <FormField
+            label="Per-seat price (₹)"
+            hint={
+              editor.kind === 'plan'
+                ? undefined
+                : 'Blank uses the plan’s per-seat price.'
+            }
+          >
+            <Input
+              type="number"
+              aria-label="Per-seat price"
+              step="0.01"
+              min={0}
+              value={seat}
+              onChange={(event) => setSeat(event.target.value)}
+            />
+          </FormField>
+        </div>
+        <TaxRuleField
+          target="booking"
+          organizationOnly={editor.kind === 'plan' && organization}
+          value={taxId === undefined ? current?.taxRuleId : taxId}
+          onChange={setTaxId}
+          categoryTaxId={
+            editor.kind === 'plan'
+              ? undefined
+              : plans.find(({ id }) => id === planId)?.taxRuleId
+          }
+          inheritLabel={
+            editor.kind === 'plan' ? undefined : 'Inherit pricing plan tax'
+          }
+          prices={[
+            {
+              label: 'Whole table',
+              amount: whole === '' ? null : Number(whole),
+            },
+            { label: 'Per seat', amount: seat === '' ? null : Number(seat) },
+          ]}
         />
-      )}
-
-      {vm.tab === 'special' && (
-        <DataTable
-          columns={specialColumns}
-          data={vm.specialRules}
-          rowKey={(r) => r.id}
-          stickyHeader
-          pageSize={8}
-          searchPlaceholder="Search date or occasion..."
-          searchKeys={['date', 'reason', 'slotLabel']}
-        />
-      )}
-
-      <WeekdayRuleModal
-        open={vm.wkModalOpen}
-        slots={vm.slots}
-        onClose={() => vm.setWkModalOpen(false)}
-        onSave={vm.addWeekdayRule}
-      />
-
-      <SpecialDateModal
-        open={vm.spModalOpen}
-        slots={vm.slots}
-        onClose={() => vm.setSpModalOpen(false)}
-        onSave={vm.addSpecialRule}
-      />
-    </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            name="active"
+            type="checkbox"
+            defaultChecked={current?.isActive ?? true}
+          />{' '}
+          Active
+        </label>
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={close}
+            disabled={busy}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={busy}>
+            Save
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

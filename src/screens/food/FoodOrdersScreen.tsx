@@ -15,6 +15,13 @@ import {
 } from '@/modules/food';
 import type { FoodOrder } from '@/utils/data/food/foodData';
 
+const dietaryTagLabels: Record<string, string> = {
+  VEGETARIAN: 'Vegetarian',
+  CONTAINS_EGG: 'Contains egg',
+  MEAT_POULTRY: 'Meat / poultry',
+  JAIN_FRIENDLY: 'Jain-friendly',
+};
+
 export default function FoodOrdersScreen() {
   const vm = useFoodOrders();
   const [posOpen, setPosOpen] = useState(false);
@@ -51,16 +58,69 @@ export default function FoodOrdersScreen() {
         </div>
       ),
     },
+    // {
+    //   key: 'items',
+    //   header: 'Items',
+    //   className: 'w-[30%]',
+    //   render: (o) => (
+    //     <p className="max-w-xs truncate text-xs text-[var(--text-secondary)]">
+    //       {o.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
+    //     </p>
+    //   ),
+    // },
     {
-      key: 'items',
-      header: 'Items',
-      className: 'w-[30%]',
-      render: (o) => (
-        <p className="max-w-xs truncate text-xs text-[var(--text-secondary)]">
-          {o.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
-        </p>
-      ),
-    },
+    key: 'items',
+    header: 'Items',
+    className: 'w-[30%]',
+    render: (o) => (
+      <div className="flex flex-col gap-1">
+        {o.items.map((item) => (
+          <p
+            key={item.menuItemId}
+            className="text-xs text-[var(--text-secondary)]"
+          >
+            {item.quantity}× {item.name}
+
+                      {item.addOns?.length > 0 && (
+            <div className="ml-3 mt-0.5 flex flex-col gap-0.5">
+              {item.addOns.map((addOn, index) => (
+                <p
+                  key={`${item.menuItemId}-addon-${index}`}
+                  className="text-[11px] text-[var(--text-muted)]"
+                >
+                  Dip: {addOn.name} (+₹
+                  {(addOn.priceMinorUnits / 100).toFixed(2)})
+                </p>
+              ))}
+            </div>
+          )}
+          </p>
+        ))}
+      </div>
+    ),
+  },
+  {
+    key: 'dietary',
+    header: 'Dietary Classification',
+    className: 'w-[20%]',
+    render: (o) => (
+      <div className="flex flex-col gap-2">
+        {o.items.map((item) => (
+          <div key={item.menuItemId} className="flex flex-wrap gap-1">
+            {(item.dietaryTags ?? []).length > 0 ? (
+              item.dietaryTags.map((tag) => (
+                <Badge key={tag} tone="neutral">
+                  {dietaryTagLabels[tag] ?? tag}
+                </Badge>
+              ))
+            ) : (
+              <span className="text-xs text-[var(--text-muted)]">—</span>
+            )}
+          </div>
+        ))}
+      </div>
+    ),
+  },
     {
       key: 'total',
       header: 'Total',
@@ -156,7 +216,7 @@ export default function FoodOrdersScreen() {
         title="Food & Beverage Orders"
         subtitle="Place table food orders and track Paid or To Be Paid status."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between px-2">
             <Button
               size="sm"
               variant="secondary"
@@ -213,6 +273,20 @@ export default function FoodOrdersScreen() {
             onChange: vm.setPaymentFilter,
             showInToolbar: false,
           },
+          {
+  key: 'dietary',
+  label: 'Dietary Classification',
+  value: vm.dietaryFilter,
+  options: [
+    { label: 'Vegetarian', value: 'VEGETARIAN' },
+    { label: 'Contains egg', value: 'CONTAINS_EGG' },
+    { label: 'Meat / poultry', value: 'MEAT_POULTRY' },
+    { label: 'Jain-friendly', value: 'JAIN_FRIENDLY' },
+  ],
+  predicate: () => true,
+  onChange: vm.setDietaryFilter,
+  showInToolbar: false,
+},
           {
             key: 'total',
             label: 'Total',

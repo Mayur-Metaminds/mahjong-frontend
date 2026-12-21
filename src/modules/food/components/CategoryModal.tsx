@@ -1,3 +1,4 @@
+import { TaxRuleField } from '@/modules/taxes/TaxRuleField';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Button, FormField, Input, Modal } from '@/components';
@@ -29,6 +30,8 @@ export function CategoryModal({
   );
   const [isActive, setIsActive] = useState(editingCategory?.isActive ?? true);
 
+  const [taxRuleId, setTaxRuleId] = useState(editingCategory?.taxRuleId ?? null);
+
   const handleSubmit = () => {
     const trimmed = name.trim();
     if (!trimmed) {
@@ -45,6 +48,7 @@ export function CategoryModal({
       description: description.trim() || null,
       sortOrder: order,
       isActive,
+      taxRuleId: taxRuleId === (editingCategory?.taxRuleId ?? null) ? undefined : taxRuleId,
     });
   };
 
@@ -88,6 +92,13 @@ export function CategoryModal({
             maxLength={160}
           />
         </FormField>
+
+        <TaxRuleField
+          target="food"
+          value={taxRuleId}
+          onChange={setTaxRuleId}
+          disabled={busy}
+        />
 
         <div className="flex items-center justify-between rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/35 px-3.5 py-2.5">
           <div>

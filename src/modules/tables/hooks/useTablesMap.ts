@@ -1,9 +1,11 @@
+import { formatBookingTime } from '@/lib/formatTime';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTenantAccess } from '@/modules/access/hooks/useTenantAccess';
 import {
   bookingsApi,
   type TableAvailability,
+  type CustomTime,
 } from '@/modules/bookings/api/bookingsApi';
 import type { ParlorTable } from '@/utils/data/tables/inventory/tablesInventory';
 import { setupApi } from '../api/setupApi';
@@ -20,6 +22,7 @@ export function useTablesMap(
   date?: string,
   requestedSlot?: string,
   enabled = true,
+  customTime?: CustomTime,
 ) {
   const access = useTenantAccess();
   const scope = { ...access.scope, storeId: access.storeId ?? '' };
@@ -53,7 +56,6 @@ export function useTablesMap(
   }>();
   const activeEditor = editor?.key === scopeKey ? editor : undefined;
   const activeAction = action?.key === scopeKey ? action : undefined;
-  const slotsQuery = bookingsApi.useTimeSlotsQuery(scope, { skip: !ready });
   const hours = bookingsApi.useStoreHoursQuery(scope, { skip: !ready });
   const timeZone = hours.currentData?.timeZone;
   const [openedAt] = useState(() => new Date());
@@ -69,6 +71,10 @@ export function useTablesMap(
       })
     : undefined;
   const selectedDate = date ?? storeDate?.format(openedAt) ?? '';
+  const slotsQuery = bookingsApi.useTimeSlotsQuery({ ...scope, date: selectedDate }, {
+    skip: !ready || !selectedDate,
+    refetchOnMountOrArgChange: true,
+  });
   const hasSlotEnded = (slot: { end: string } | undefined, now: Date) => {
     if (!storeDate || !storeTime || !selectedDate || !slot) return false;
     const localDate = storeDate.format(now);
@@ -85,6 +91,7 @@ export function useTablesMap(
       start: slot.startsAtTime.slice(0, 5),
       end: slot.endsAtTime.slice(0, 5),
     }));
+  const customReady = !!(customTime?.customStartTime && customTime.customEndTime);
   const allSlots = requestedSlot === 'all';
   const activeSlot =
     slots.find(
@@ -110,6 +117,9 @@ export function useTablesMap(
     setupApi.useTableConfigurationsQuery(scope, {
       skip: !ready || !access.allows('read', 'TableConfiguration', 'store'),
     }).currentData ?? [];
+  const pricingPlans = setupApi.usePricingPlansQuery(scope, {
+    skip: !ready || !access.allows('read', 'PricingRule', 'store'),
+  }).currentData ?? [];
   const selectedArea = areas.some(({ id }) => id === current.area)
     ? current.area!
     : 'all';
@@ -122,10 +132,11 @@ export function useTablesMap(
       page: 1,
     },
     {
-      skip: !ready || allSlots || !selectedSlotId || !selectedDate,
+      skip: !ready || !!customTime || allSlots || !selectedSlotId || !selectedDate,
       pollingInterval: 10_000,
       skipPollingIfUnfocused: true,
       refetchOnFocus: true,
+      refetchOnMountOrArgChange: true,
     },
   );
   const bySlot = bookingsApi.useAvailabilityForSlotsQuery(
@@ -133,21 +144,27 @@ export function useTablesMap(
       ...scope,
       date: selectedDate,
       slotIds: slots.map(({ id }) => id),
+      customTime,
     },
     {
-      skip: !ready || !allSlots || !selectedDate || !slots.length,
+      skip: !ready || !selectedDate || (customTime ? !customReady : !allSlots || !slots.length),
       pollingInterval: 10_000,
       skipPollingIfUnfocused: true,
+      refetchOnFocus: true,
+      refetchOnMountOrArgChange: true,
     },
   );
-  const snapshotTime = floor.currentData?.asOf
-    ? new Date(floor.currentData.asOf)
-    : openedAt;
-  const hasEnded = hasSlotEnded(activeSlot, snapshotTime);
-  const floorRows = allSlots
-    ? (bySlot.currentData ?? [])
-    : (floor.currentData?.items ?? []).map((table) => ({
-        slotId: selectedSlotId,
+  // NOTE: `data` (not `currentData`) is used for the floor queries on purpose.
+  // `data` keeps the previous response while a new date/slot is loading, so the
+  // floor view doesn't collapse to empty and make the page jump.
+  const snapshotTime = floor.data?.asOf ? new Date(floor.data.asOf) : openedAt;
+  const hasEnded = !customTime && hasSlotEnded(activeSlot, snapshotTime);
+  const floorRows = allSlots || customTime
+    ? (bySlot.data ?? [])
+    : (floor.data?.items ?? []).map((table) => ({
+        // Keep the slot id the rows were actually fetched for, so stale rows
+        // are never labelled with the newly selected slot.
+        slotId: floor.originalArgs?.slotId ?? selectedSlotId,
         table,
       }));
   const visibleTables: ParlorTable[] = floorRows.map(({ table, slotId }) => ({
@@ -155,6 +172,11 @@ export function useTablesMap(
     name: table.name,
     slotId,
     configurationId: table.configurationId,
+    pricingPlanId: table.pricingPlanId,
+    isBookable: table.isBookable,
+    customBookingTime: table.blockedByCustomBooking
+      ? formatBookingTime(table.blockedByCustomBooking.startsAt, table.blockedByCustomBooking.endsAt, timeZone)
+      : undefined,
     isShareable: table.isShareable,
     isVip:
       configs.some(
@@ -169,14 +191,20 @@ export function useTablesMap(
     skillLevel: levels.find(({ id }) => id === table.session?.skillLevelId)
       ?.name,
     bookingType:
-      table.status === 'blocked' || table.status === 'out-of-service'
+      (table.status === 'blocked' && !table.blockedByCustomBooking) || table.status === 'out-of-service'
         ? 'maintenance'
         : (table.session?.bookingMode ??
           (table.status === 'in-use' || table.status === 'reserved'
             ? 'private'
             : undefined)),
     seats: table.seats.map(
-      ({ position, status, playerName, playerSkillLevelName, paymentStatus }) => ({
+      ({
+        position,
+        status,
+        playerName,
+        playerSkillLevelName,
+        paymentStatus,
+      }) => ({
         id: `${table.id}:${position}`,
         wind: winds[position],
         seatNumber: positions[position],
@@ -184,7 +212,6 @@ export function useTablesMap(
         playerName: playerName ?? undefined,
         playerSkill: playerSkillLevelName ?? undefined,
         paymentSuccessful: paymentStatus === 'paid',
-
       }),
     ),
   }));
@@ -229,48 +256,35 @@ export function useTablesMap(
       slotId: selectedSlotId,
     });
   };
-  const tableData = (
-    payload: { name: string; areaId: string; configurationId: string },
-    existing?: ParlorTable,
-  ) => {
-    const config = configs.find(({ id }) => id === payload.configurationId);
-    if (!config || (!config.enabled && config.id !== existing?.configurationId))
-      return null;
-    const area = areas.find(({ id }) => id === payload.areaId);
-    const sharingAllowed =
-      config.category === 'normal' &&
-      config.allowsSharing &&
-      !area?.isPrivateLounge;
-    return {
-      name: payload.name.trim(),
-      areaId: payload.areaId || null,
-      configurationId: config.id,
-      isShareable:
-        config.id === existing?.configurationId
-          ? !!existing?.isShareable &&
-            (payload.areaId === existing.areaId || sharingAllowed)
-          : sharingAllowed,
-    };
-  };
   return {
     ready,
     scope,
     date: selectedDate,
+    timeZone,
     hasEnded,
     hasSlotEnded,
     availability: floorRows
       .filter(
-        ({ slotId }) => slotId === (activeAction?.slotId ?? selectedSlotId),
+        ({ slotId }) => !!customTime || slotId === (activeAction?.slotId ?? selectedSlotId),
       )
       .map(({ table }): TableAvailability => table),
+    currentCustomAvailability: customTime ? bySlot.currentData?.map(({ table }) => table) : undefined,
+    refetchCustomAvailability: bySlot.refetch,
     loading:
       slotsQuery.isFetching ||
-      (allSlots ? bySlot.isFetching : floor.isFetching),
-    error: allSlots ? bySlot.isError : floor.isError,
+      (allSlots || customTime ? bySlot.isFetching : floor.isFetching),
+    // True only while switching date/slot and no data exists yet for the new
+    // arguments (not on background polls). Use it to dim the stale floor view.
+    switching: allSlots || customTime
+      ? bySlot.isFetching && !bySlot.currentData
+      : floor.isFetching && !floor.currentData,
+    error: allSlots || customTime ? bySlot.isError : floor.isError,
+    availabilityError: customTime ? bySlot.error : floor.error,
     slots,
     activeSlot,
     areas,
     configurations: configs,
+    pricingPlans,
     formats,
     levels,
     positions,
@@ -289,6 +303,7 @@ export function useTablesMap(
     openBooking,
     canReadBooking: access.allows('read', 'Booking', 'store'),
     canCreateBooking: access.allows('create', 'Booking', 'store'),
+    canOverrideBooking: access.allows('override', 'Booking', 'store'),
     canRecordPayment: access.allows('recordPayment', 'Payment', 'store'),
     canManageFormHold:
       access.allows('update', 'Booking', 'store') &&
@@ -327,9 +342,10 @@ export function useTablesMap(
       name: string;
       areaId: string;
       configurationId: string;
+      pricingPlanId: string | null;
+      isShareable: boolean;
     }) => {
-      const data = tableData(payload);
-      if (!data) return toast.error('Choose an enabled pricing tier');
+      const data = { ...payload, areaId: payload.areaId || null };
       try {
         await save({ scope, resource: 'tables', data }).unwrap();
         edit(undefined);
@@ -343,14 +359,16 @@ export function useTablesMap(
       name: string;
       areaId: string;
       configurationId: string;
+      pricingPlanId: string | null;
+      isShareable: boolean;
     }) => {
-      const data = tableData(payload, activeEditor?.row);
-      if (!data) return toast.error('Choose an enabled pricing tier');
+      const { id, ...changes } = payload;
+      const data = { ...changes, areaId: payload.areaId || null };
       try {
         await save({
           scope,
           resource: 'tables',
-          id: payload.id,
+          id,
           data,
         }).unwrap();
         edit(undefined);
