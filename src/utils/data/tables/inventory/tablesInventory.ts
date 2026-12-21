@@ -44,6 +44,7 @@ export interface ParlorTable {
   bookingType?: 'private' | 'open' | 'maintenance';
   maintenanceReason?: string;
   seats: TableSeat[];
+  sku?: string;
 }
 
 export function shouldShowTableBookings(table: ParlorTable) {

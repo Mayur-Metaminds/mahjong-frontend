@@ -545,7 +545,8 @@ export default function ManagementBookingsScreen() {
                     }`}
                   >
                     <span className={isVip ? '-rotate-45' : ''}>
-                      {isVip ? 'VIP' : table.name.replace('Table ', 'T')}
+                      {/* {isVip ? 'VIP' : table.name.replace('Table ', 'T')} */}
+                      {table.sku}
                     </span>
                   </div>
                 </div>
@@ -756,7 +757,8 @@ export default function ManagementBookingsScreen() {
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <span className="font-semibold">{t.name}</span>
+                        {/* <span className="font-semibold">{t.name}</span> */}
+                        <span className="font-semibold">{t.sku}</span>
                         {isVip && <Badge tone="accent">VIP</Badge>}
                       </div>
                       <p className="typo-caption">

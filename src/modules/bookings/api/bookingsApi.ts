@@ -39,6 +39,7 @@ export interface TableAvailability {
     gameFormatId: string;
     skillLevelId: string;
   } | null;
+  sku?:string;
 }
 export interface TableSlotBooking {
   bookingId: string;

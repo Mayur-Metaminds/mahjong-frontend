@@ -170,6 +170,7 @@ export function useTablesMap(
   const visibleTables: ParlorTable[] = floorRows.map(({ table, slotId }) => ({
     id: table.id,
     name: table.name,
+    sku: table.sku,
     slotId,
     configurationId: table.configurationId,
     pricingPlanId: table.pricingPlanId,
