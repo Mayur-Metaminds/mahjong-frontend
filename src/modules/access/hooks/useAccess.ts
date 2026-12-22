@@ -23,6 +23,7 @@ export function useAccess() {
     storeId: canReadOrg ? undefined : (access.storeId ?? undefined),
   };
   const [invite, inviting] = accessApi.useInviteStaffMutation();
+  const [createStaff, creating] = accessApi.useCreateStaffMutation();
   const [page, setPage] = useState(1);
   const members = accessApi.useMembersQuery(
     { ...scope, page },
@@ -53,10 +54,14 @@ export function useAccess() {
         id: `${member.userId}:${role.role}:${role.storeId ?? ''}`,
         userId: member.userId,
         name:
-          member.email?.split('@')[0] ?? member.mobileNumber ?? member.userId,
+          member.displayName?.trim() ||
+          member.email?.split('@')[0] ||
+          member.mobileNumber ||
+          member.userId,
         email: member.email ?? '—',
         phone: member.mobileNumber ?? '—',
         role: role.role,
+        storeId: role.storeId,
         storeScope: role.storeId
           ? (stores.find(({ id }) => id === role.storeId)?.name ?? role.storeId)
           : 'All Stores',
@@ -95,15 +100,58 @@ export function useAccess() {
     canManage,
     busy:
       inviting.isLoading ||
+      creating.isLoading ||
       granting.isLoading ||
       changing.isLoading ||
       saving.isLoading,
     userModalOpen: modalScope === scopeKey,
     setUserModalOpen: (open: boolean) => setModalScope(open ? scopeKey : ''),
-    async inviteUser(email: string, role: RoleGrant, storeId?: string) {
+    async createUser({
+      email,
+      password,
+      displayName,
+      role,
+      storeId,
+    }: {
+      email: string;
+      password: string;
+      displayName?: string;
+      role: RoleGrant;
+      storeId?: string;
+    }) {
+      if (creating.isLoading || (!canReadOrg && !canReadStore)) return false;
+      try {
+        await createStaff({
+          scope,
+          email,
+          password,
+          displayName,
+          role,
+          targetStoreId: storeId,
+        }).unwrap();
+        setModalScope('');
+        toast.success('Staff account created');
+        return true;
+      } catch (error) {
+        report(error);
+        return false;
+      }
+    },
+    async inviteUser(
+      email: string,
+      role: RoleGrant,
+      storeId?: string,
+      displayName?: string,
+    ) {
       if (inviting.isLoading || (!canReadOrg && !canReadStore)) return false;
       try {
-        await invite({ scope, email, role, targetStoreId: storeId }).unwrap();
+        await invite({
+          scope,
+          email,
+          displayName,
+          role,
+          targetStoreId: storeId,
+        }).unwrap();
         setModalScope('');
         toast.success('Staff invitation created');
         return true;
@@ -114,10 +162,12 @@ export function useAccess() {
     },
     async addUser({
       userId,
+      displayName,
       role,
       storeId,
     }: {
       userId: string;
+      displayName?: string;
       role: RoleGrant;
       storeId?: string;
     }) {
@@ -126,6 +176,7 @@ export function useAccess() {
         await grant({
           scope,
           userId,
+          displayName,
           role,
           targetStoreId: storeId,
           operation: 'grant',
@@ -149,6 +200,75 @@ export function useAccess() {
         toast.success('User status updated');
       } catch (error) {
         report(error);
+      }
+    },
+    async updateUser({
+      user,
+      displayName,
+      role,
+      storeId,
+    }: {
+      user: StaffUserRecord;
+      displayName?: string;
+      role: RoleGrant;
+      storeId?: string;
+    }) {
+      if (
+        !canManage ||
+        !user.userId ||
+        user.role === 'OrgOwner' ||
+        granting.isLoading
+      )
+        return false;
+      const nextStoreId = role === 'OrgAdmin' ? undefined : storeId;
+      const roleChanged =
+        role !== user.role || (nextStoreId ?? null) !== (user.storeId ?? null);
+      try {
+        await grant({
+          scope,
+          userId: user.userId,
+          displayName,
+          role,
+          targetStoreId: nextStoreId,
+          operation: 'grant',
+        }).unwrap();
+        if (roleChanged) {
+          await grant({
+            scope,
+            userId: user.userId,
+            role: user.role as RoleGrant,
+            targetStoreId: user.storeId ?? undefined,
+            operation: 'revoke',
+          }).unwrap();
+        }
+        toast.success('Staff member updated');
+        return true;
+      } catch (error) {
+        report(error);
+        return false;
+      }
+    },
+    async removeUser(user: StaffUserRecord) {
+      if (
+        !canManage ||
+        !user.userId ||
+        user.role === 'OrgOwner' ||
+        granting.isLoading
+      )
+        return false;
+      try {
+        await grant({
+          scope,
+          userId: user.userId,
+          role: user.role as RoleGrant,
+          targetStoreId: user.storeId ?? undefined,
+          operation: 'revoke',
+        }).unwrap();
+        toast.success('Staff access removed');
+        return true;
+      } catch (error) {
+        report(error);
+        return false;
       }
     },
     async toggleRolePermission(roleId: string, key: string) {

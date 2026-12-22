@@ -120,6 +120,17 @@ export async function registerAccount(email: string, password: string) {
   await axiosClient.post("/auth/register", { email, password });
 }
 
+export async function changeAccountPassword(
+  currentPassword: string,
+  newPassword: string,
+) {
+  await axiosClient.post(
+    "/auth/change-password",
+    { currentPassword, newPassword },
+    { tenantScope: "none" },
+  );
+}
+
 export async function submitAccountAccess(
   mode: "forgot" | "reset" | "invitation" | "recovery" | "staffInvitation",
   values: {
