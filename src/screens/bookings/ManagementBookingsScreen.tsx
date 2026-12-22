@@ -10,7 +10,7 @@ import { TableActions } from '@/modules/tables/components/TableActions';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Copy, Edit2, Plus, UserPlus, UtensilsCrossed, Check } from 'lucide-react';
+import { Copy, Edit2, Plus, UserPlus, UtensilsCrossed, Check, Download } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -53,30 +53,36 @@ export default function ManagementBookingsScreen() {
   useState<ParlorTable | null>(null);
   const [groupBookingOpen, setGroupBookingOpen] = useState(false);
   const foodEnabled = useStoreFeatures().enabled('food_pos_enabled');
-  const {
-    records,
-    formats,
-    levels,
-    pagination,
-    openTables,
-    waitlist,
-    filterFormat,
-    filterSkill,
-    modalOpen,
-    openModal,
-    openModalForTable,
-    tableDetails,
-    closeTableDetails,
-    showBookingForm,
-    closeModal,
-    setFormat,
-    setSkill,
-    preferredBooking,
-    reserveOpenSeat,
-    recordPayment,
-    busy,
-    joinWaitlist,
-  } = useBookings({ view: activeTab === 'open' ? 'table' : undefined });
+
+  // const {
+  //   records,
+  //   formats,
+  //   levels,
+  //   pagination,
+  //   openTables,
+  //   waitlist,
+  //   filterFormat,
+  //   filterSkill,
+  //   modalOpen,
+  //   openModal,
+  //   openModalForTable,
+  //   tableDetails,
+  //   closeTableDetails,
+  //   showBookingForm,
+  //   closeModal,
+  //   setFormat,
+  //   setSkill,
+  //   preferredBooking,
+  //   reserveOpenSeat,
+  //   recordPayment,
+  //   busy,
+  //   joinWaitlist,
+  // } = useBookings({ view: activeTab === 'open' ? 'table' : undefined,
+  //    fromDate: selectedDate,
+  // toDate: selectedDate,
+  //  });
+
+  // console.log('BOOKING RECORDS:', records);
 
   const [chosenFloorDate, setFloorDate] = useState<string>();
   const [floorSlotChoice, setFloorSlotId] = useState('');
@@ -100,15 +106,54 @@ export default function ManagementBookingsScreen() {
     ? `${floorCustomSlot.customStartTime}-${floorCustomSlot.customEndTime}`
     : undefined;
   const [chosenDate, setSelectedDate] = useState<string>();
-  const [tableSlotChoice, setTableSlotId] = useState('');
+  // const [tableSlotChoice, setTableSlotId] = useState('');
+  const [tableSlotChoice, setTableSlotId] = useState('all');
   const available = useTablesMap(chosenDate, tableSlotChoice);
-  const selectedDate = available.date;
-  const tableSlotId =
-    tableSlotChoice === 'all' ? 'all' : available.selectedSlotId;
-  const availableSectionTables = available.visibleTables;
+
   const [tableTypeFilter, setTableTypeFilter] = useState<
     'All' | 'Normal' | 'VIP'
   >('All');
+
+  const selectedDate = available.date;
+
+   const {
+    records,
+    formats,
+    levels,
+    pagination,
+    openTables,
+    waitlist,
+    filterFormat,
+    filterSkill,
+    modalOpen,
+    openModal,
+    openModalForTable,
+    tableDetails,
+    closeTableDetails,
+    showBookingForm,
+    closeModal,
+    setFormat,
+    setSkill,
+    preferredBooking,
+    reserveOpenSeat,
+    recordPayment,
+    busy,
+    exportBookingsCsv,
+    joinWaitlist,
+  } = useBookings({ view: activeTab === 'open' ? 'table' : undefined,
+     fromDate: selectedDate,
+    toDate: selectedDate,
+    slotId: tableSlotChoice === 'all' ? undefined : tableSlotChoice,
+    tableType: tableTypeFilter === 'All' ? undefined : tableTypeFilter,
+
+
+   });
+  const tableSlotId =
+    tableSlotChoice === 'all' ? 'all' : available.selectedSlotId;
+  const availableSectionTables = available.visibleTables;
+  // const [tableTypeFilter, setTableTypeFilter] = useState<
+  //   'All' | 'Normal' | 'VIP'
+  // >('All');
   const [openCloseFilter, setOpenCloseFilter] = useState<
     'All' | 'Free' | 'Open' | 'Private'
   >('All');
@@ -133,7 +178,8 @@ export default function ManagementBookingsScreen() {
             <p className="font-medium">{r.hostName}</p>
             <p className="typo-caption">
               {r.group ? 'Group Booking' : r.flow === 'private' ? 'Private Table' : 'Open Table'} •{' '}
-              {r.tableName} • {seatLabel}
+              {r.tableName}
+              {/* • {seatLabel} */}
             </p>
           </div>
         );
@@ -150,10 +196,23 @@ export default function ManagementBookingsScreen() {
       ),
     },
     {
-      key: 'slot',
-      header: 'Time Slot',
-      render: (r) => <span className="text-xs">{r.slotLabel}</span>,
-    },
+  key: 'slot',
+  header: 'Time Slot',
+  render: (r) => {
+    const rowSlot = slots.find((s) => s.label === r.slotLabel);
+
+    return (
+      <div className="flex flex-col gap-0.5">
+        <span className="text-xs font-medium">{r.slotLabel}</span>
+        {rowSlot && (
+          <span className="typo-caption">
+            {formatTime(rowSlot.start)} – {formatTime(rowSlot.end)}
+          </span>
+        )}
+      </div>
+    );
+  },
+},
     {
       key: 'seats',
       header: 'Seats',
@@ -182,6 +241,24 @@ export default function ManagementBookingsScreen() {
         </Badge>
       ),
     },
+    {
+  key: 'slotDate',
+  header: 'Booking Date',
+  render: (booking) => (
+    <span className="whitespace-nowrap text-xs font-medium">
+      {booking.slotDate
+        ? new Intl.DateTimeFormat('en-IN', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            timeZone: 'UTC',
+          }).format(new Date(`${booking.slotDate}T00:00:00`))
+          .replace(/\//g, '-')
+
+        : '—'}
+    </span>
+  ),
+},
     {
       key: 'actions',
       header: 'Actions',
@@ -222,13 +299,21 @@ export default function ManagementBookingsScreen() {
       key: 'format',
       label: 'Formats',
       options: [...formats.map(({ name }) => ({ label: name, value: name }))],
-      predicate: (r, v) => r.format === v,
+      // predicate: (r, v) => r.format === v,
+       value: filterFormat,
+    onChange: (value) => setFormat(String(value)),
+    predicate: (r, value) =>
+      value === 'All' || r.format === value,
     },
     {
       key: 'skill',
       label: 'Skill Levels',
       options: [...levels.map(({ name }) => ({ label: name, value: name }))],
-      predicate: (r, v) => r.skill === v,
+      // predicate: (r, v) => r.skill === v,
+       value: filterSkill,
+    onChange: (value) => setSkill(String(value)),
+    predicate: (r, value) =>
+      value === 'All' || r.skill === value,
     },
   ];
 
@@ -907,11 +992,24 @@ export default function ManagementBookingsScreen() {
               : ''
           }
           onRowClick={(r) => setPaymentTarget(r)}
-          filters={tableFilters}
+          // filters={tableFilters}
           pageSize={10}
           serverPagination={pagination}
           searchPlaceholder="Search booking ref, host, or table..."
           searchKeys={['ref', 'hostName', 'tableName']}
+            toolbarRight={
+    // <Button size="sm" variant="secondary" className='' onClick={exportBookingsCsv}>
+    //   Export CSV
+    // </Button>
+    <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={exportBookingsCsv}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Export CSV
+                </Button>
+  }
         />
       )}
 

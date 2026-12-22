@@ -179,7 +179,7 @@ export default function UsersScreen() {
       render: (u) => {
         const disabled = !vm.canManage || vm.busy || u.role === 'OrgOwner';
         return (
-          <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap">
+          <div className="flex flex-nowrap items-center justify-evenly whitespace-nowrap">
             <Button
               size="sm"
               variant="secondary"
@@ -210,6 +210,12 @@ export default function UsersScreen() {
         );
       },
     },
+//     {
+//   key: 'testBackground',
+//   header: 'New Column Test',
+//   className: 'min-w-[450px] whitespace-nowrap',
+//   render: () => <span>Testing background overflow</span>,
+// },
   ];
 
   return (

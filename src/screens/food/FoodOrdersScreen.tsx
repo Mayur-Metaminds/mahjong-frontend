@@ -216,7 +216,7 @@ export default function FoodOrdersScreen() {
         title="Food & Beverage Orders"
         subtitle="Place table food orders and track Paid or To Be Paid status."
         actions={
-          <div className="flex items-center justify-between px-2">
+          <div className="flex items-center justify-between gap-2">
             <Button
               size="sm"
               variant="secondary"

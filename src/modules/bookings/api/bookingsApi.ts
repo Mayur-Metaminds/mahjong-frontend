@@ -357,6 +357,8 @@ export const bookingsApi = baseApi.injectEndpoints({
         slotId?: string;
         customerProfileId?: string;
         view?: 'group' | 'table';
+        tableType?: 'Normal' | 'VIP'; // ADD
+
       }
     >({
       query: ({
@@ -368,6 +370,7 @@ export const bookingsApi = baseApi.injectEndpoints({
         fromDate,
         toDate,
         slotId,
+        tableType,
         customerProfileId,
         ...scope
       }) => ({
@@ -381,6 +384,7 @@ export const bookingsApi = baseApi.injectEndpoints({
           fromDate,
           toDate,
           slotId,
+          tableType,
           customerProfileId,
           view,
         },

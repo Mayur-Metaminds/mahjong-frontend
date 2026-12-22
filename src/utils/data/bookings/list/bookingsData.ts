@@ -35,6 +35,7 @@ export interface BookingRecord extends TaxTotals {
   skill: string;
   slotLabel: string;
   tableName: string;
+  slotDate: string | null;
   seatsBooked: number;
   seatNumbers?: number[];
   maxSeats: number;

@@ -426,11 +426,16 @@ export function DataTable<T>({
             </div>
           )}
 
-          <div
+          {/* <div
             className={`overflow-x-auto ${stickyHeader ? `overflow-y-auto ${maxHeightClass}` : ''
               }`}
-          >
-            <table className="w-full table-fixed border-collapse text-sm">
+          > */}
+          <div
+  className={`w-full min-w-0 overflow-x-auto ${
+    stickyHeader ? `overflow-y-auto ${maxHeightClass}` : ''
+  }`}
+>
+            <table className="w-full min-w-full table-auto border-collapse text-sm">
               <thead
                 className={
                   stickyHeader
@@ -517,7 +522,7 @@ export function DataTable<T>({
                   })}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--table-border)]">
+              <tbody className="divide-y divide-[var(--table-border)] min-w-max">
                 {pagedRows.length === 0 ? (
                   <tr>
                     <td colSpan={columns.length} className="p-6">
@@ -537,19 +542,25 @@ export function DataTable<T>({
                       <tr
                         key={rowKey(row)}
                         onClick={onRowClick ? () => onRowClick(row) : undefined}
-                        className={`transition-colors hover:bg-[var(--table-row-hover)] ${rowBg} ${onRowClick ? 'cursor-pointer' : ''
+                        className={`transition-colors min-w-max overflow-x-auto hover:bg-[var(--table-row-hover)] ${rowBg} ${onRowClick ? 'cursor-pointer' : ''
                           } ${isHighlighted
                             ? 'shadow-[inset_3px_0_0_0_var(--color-primary)]'
                             : ''
                           } ${rowClassName ? rowClassName(row) : ''}`}
                       >
                         {columns.map((col) => {
+                          // const stickyCellCls =
+                          //   col.sticky === 'left'
+                          //     ? `sticky left-0 z-10 ${isHighlighted ? 'bg-[var(--table-row-selected)]' : 'bg-[var(--bg-card)]'} shadow-[2px_0_6px_-2px_rgba(0,0,0,0.12)]`
+                          //     : col.sticky === 'right'
+                          //       ? `sticky right-0 z-10 ${isHighlighted ? 'bg-[var(--table-row-selected)]' : 'bg-[var(--bg-card)]'} shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.12)]`
+                          //       : '';
                           const stickyCellCls =
-                            col.sticky === 'left'
-                              ? `sticky left-0 z-10 ${isHighlighted ? 'bg-[var(--table-row-selected)]' : 'bg-[var(--bg-card)]'} shadow-[2px_0_6px_-2px_rgba(0,0,0,0.12)]`
-                              : col.sticky === 'right'
-                                ? `sticky right-0 z-10 ${isHighlighted ? 'bg-[var(--table-row-selected)]' : 'bg-[var(--bg-card)]'} shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.12)]`
-                                : '';
+  col.sticky === 'left'
+    ? `sticky left-0 z-10 ${rowBg} shadow-[2px_0_6px_-2px_rgba(0,0,0,0.12)]`
+    : col.sticky === 'right'
+      ? `sticky right-0 z-10 ${rowBg} shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.12)]`
+      : '';
 
                           let content: ReactNode;
                           if (col.render) {
@@ -567,7 +578,7 @@ export function DataTable<T>({
                           return (
                             <td
                               key={col.key}
-                              className={`${cellPad} text-[var(--text-primary)] ${alignClasses[col.align ?? 'center']} ${stickyCellCls} ${col.className ?? ''}`}
+                              className={`${cellPad} ${rowBg} text-[var(--text-primary)] ${alignClasses[col.align ?? 'center']} ${stickyCellCls} ${col.className ?? ''}`}
                             >
                               {content}
                             </td>
