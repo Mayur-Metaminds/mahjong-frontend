@@ -1,5 +1,3 @@
-import { useNavigate } from 'react-router-dom';
-import { useStorePath } from '@/modules/session/storePath';
 import { formatTime } from '@/lib/formatTime';
 import {
   TableBookingDetailsModal,
@@ -19,8 +17,6 @@ import {
 } from '@/utils/data/tables/inventory/tablesInventory';
 
 export default function TablesMapScreen() {
-  const navigate = useNavigate();
-  const path = useStorePath();
   const [showAll, setShowAll] = useState(false);
   const [chosenDate, setSelectedDate] = useState<string>();
   const [selectedCustom, setSelectedCustom] = useState<CustomTime>();
@@ -143,8 +139,9 @@ export default function TablesMapScreen() {
           const table = visibleTables.find((t) => t.id === id);
           if (!table) return;
           if (selectedCustom) {
-            const bookingId = exactBookings.get(id);
-            if (bookingId && workspace.canReadBooking) navigate(path(`bookings/${bookingId}`));
+            if (!workspace.switching && exactBookings.get(id) && workspace.canReadBooking) {
+              setTableDetails({ table, date: selectedDate, slotId: table.slotId, customTime: selectedCustom });
+            }
             return;
           }
           if (table.bookingType === 'maintenance') {

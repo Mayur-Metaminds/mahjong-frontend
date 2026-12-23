@@ -68,7 +68,7 @@ export function useGroupCheckout() {
             ...payment,
             ...billing,
             hold: !payment,
-            expectedTotalMinorUnits: payment ? quotedTotal : undefined,
+            expectedTotalMinorUnits: quotedTotal,
             tables: current.tables.map(({ table, bookingMode, seats }) => ({
               tableId: table.id,
               bookingFlow: bookingMode,

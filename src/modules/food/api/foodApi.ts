@@ -1,3 +1,5 @@
+import type { AuditHistoryEntry } from '@/components/data-display/AuditHistory';
+import type { PriceAdjustment, PricePreview } from '@/components/payments/priceAdjustment';
 import type { TaxTotals } from '@/modules/taxes/taxesApi';
 import { baseApi, type Page } from '@/lib/http/baseApi';
 import type { ApiError } from '@/lib/http/axiosClient';
@@ -53,8 +55,8 @@ export interface FoodOrderAddOn {
 interface OrderLine {
   menuItemId: string;
   quantity: number;
+  customUnitPriceMinorUnits?: number;
   addOns?: FoodOrderAddOn[];
-
 }
 
 export interface FoodOrderRecord extends TaxTotals {
@@ -82,10 +84,20 @@ export interface FoodOrderRecord extends TaxTotals {
   remainingAmountMinorUnits?: number;
   paymentProvider: string;
   paidAt: string | null;
+  cancelledAt?: string | null;
+  discountAmountMinorUnits?: number;
+  orderType?: 'paid' | 'complementary';
+  customPriceMinorUnits?: number | null;
+  customPriceReason?: string | null;
+  discountType?: PriceAdjustment['discountType'] | null;
+  discountValue?: number | null;
+  discountReason?: string | null;
   createdAt: string;
 }
 
-export interface FoodOrderInput extends PaymentInput {
+export interface FoodOrderInput extends PaymentInput, PriceAdjustment {
+  priceIncludesTax?: boolean;
+  expectedTotalMinorUnits?: number;
   tableId?: string;
   customerProfileId?: string;
   customerName?: string;
@@ -314,6 +326,25 @@ foodCategories: build.query<
       invalidatesTags: (_, error, { scope }) =>
         error ? [] : catalogTag(scope),
     }),
+    foodOrderDetails: build.query<FoodOrderRecord & { auditHistory: AuditHistoryEntry[] }, Scope & { id: string }>({
+      query: ({ scope, id }) => ({ url: orders + '/' + id, headers: storeHeaders(scope) }),
+      providesTags: (_, __, { scope }) => ordersTag(scope),
+    }),
+    foodOrderQuote: build.query<
+      PricePreview,
+      Scope & {
+        data: Pick<FoodOrderInput, 'items' | 'priceIncludesTax'> &
+          PriceAdjustment;
+      }
+    >({
+      query: ({ scope, data }) => ({
+        url: orders + '/quote',
+        method: 'POST',
+        headers: storeHeaders(scope),
+        data,
+      }),
+      providesTags: (_, __, { scope }) => catalogTag(scope),
+    }),
     createFoodOrder: build.mutation<
       FoodOrderRecord,
       Scope & { data: FoodOrderInput; key: string }
@@ -326,6 +357,30 @@ foodCategories: build.query<
       }),
       invalidatesTags: (_, error, { scope }) =>
         error ? catalogTag(scope) : ordersTag(scope),
+    }),
+    updateFoodOrder: build.mutation<
+      FoodOrderRecord,
+      Scope & { id: string; data: Pick<FoodOrderInput, 'items' | 'expectedTotalMinorUnits' | 'priceIncludesTax'> & PriceAdjustment & { customPriceReason?: string }; key: string }
+    >({
+      query: ({ scope, id, data, key }) => ({
+        url: orders + '/' + id,
+        method: 'PATCH',
+        headers: { ...storeHeaders(scope), 'Idempotency-Key': key },
+        data,
+      }),
+      invalidatesTags: (_, error, { scope }) => error ? catalogTag(scope) : ordersTag(scope),
+    }),
+    foodOrderAction: build.mutation<
+      FoodOrderRecord,
+      Scope & { id: string; action: 'cancel' | 'record-refund'; reason: string; paymentRef?: string; key: string }
+    >({
+      query: ({ scope, id, action, reason, paymentRef, key }) => ({
+        url: orders + '/' + id + '/' + action,
+        method: 'POST',
+        headers: { ...storeHeaders(scope), 'Idempotency-Key': key },
+        data: { reason, paymentRef },
+      }),
+      invalidatesTags: (_, error, { scope }) => error ? [] : ordersTag(scope),
     }),
     recordFoodPayment: build.mutation<
       FoodOrderRecord,

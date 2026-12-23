@@ -1,7 +1,10 @@
+import { PriceAdjustmentFields } from '@/components/payments/PriceAdjustmentFields';
+import { priceAdjustment, type PriceDraft } from '@/components/payments/priceAdjustment';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
   Minus,
+  Pencil,
   Plus,
   Search,
   ShoppingBag,
@@ -29,6 +32,7 @@ import {
   type FoodOrderAddOn,
   type FoodOrderInput,
 } from '../api/foodApi';
+import type { FoodOrder } from '@/utils/data/food/foodData';
 import { useFoodScope } from '../hooks/useFoodScope';
 import {
   createDefaultPaymentParts,
@@ -41,6 +45,7 @@ interface FoodOrderPosModalProps {
   open: boolean;
   onClose: () => void;
   defaultTableId?: string;
+  editingOrder?: FoodOrder;
   date?: string;
   slotId?: string;
 }
@@ -58,6 +63,7 @@ type FoodCartLine = {
   menuItemId: string;
   name: string;
   basePriceMinorUnits: number;
+  customUnitPriceMinorUnits?: number;
   quantity: number;
   addOns: FoodOrderAddOn[];
 };
@@ -76,7 +82,7 @@ export function FoodOrderPosModal(props: FoodOrderPosModalProps) {
 
   return (
     <FoodOrderForm
-      key={JSON.stringify([sessionId, organizationId, storeId])}
+      key={JSON.stringify([sessionId, organizationId, storeId, props.editingOrder?.id])}
       {...props}
       access={access}
     />
@@ -87,6 +93,7 @@ function FoodOrderForm({
   open,
   onClose,
   defaultTableId,
+  editingOrder,
   date,
   slotId,
   access,
@@ -95,8 +102,8 @@ function FoodOrderForm({
 }) {
   const { scope, ready, allows } = access;
 
-  const canCreate = ready && allows('create', 'FoodOrder');
-  const canRecord = ready && allows('recordPayment', 'Payment');
+  const canCreate = ready && allows(editingOrder ? 'update' : 'create', 'FoodOrder');
+  const canRecord = !editingOrder && ready && allows('recordPayment', 'Payment');
 
   const catalog = foodApi.useFoodMenuQuery(
     { ...scope, availableOnly: true },
@@ -119,7 +126,9 @@ function FoodOrderForm({
     skip: !canCreate,
   });
 
-  const [createOrder, ordering] = foodApi.useCreateFoodOrderMutation();
+  const [createOrder, creatingOrder] = foodApi.useCreateFoodOrderMutation();
+  const [updateOrder, updatingOrder] = foodApi.useUpdateFoodOrderMutation();
+  const saving = creatingOrder.isLoading || updatingOrder.isLoading;
   const orderKey = useSubmissionKey();
   const customerKey = useSubmissionKey();
 
@@ -139,8 +148,19 @@ function FoodOrderForm({
 
   const [category, setCategory] = useState('All');
   const [search, setSearch] = useState('');
-  const [cartLines, setCartLines] = useState<FoodCartLine[]>([]);
+  const [cartLines, setCartLines] = useState<FoodCartLine[]>(() => editingOrder?.items.map((item) => ({
+    id: item.menuItemId,
+    menuItemId: item.menuItemId,
+    name: item.name,
+    basePriceMinorUnits: Math.round(item.baseUnitPriceInr * 100),
+    quantity: item.quantity,
+    addOns: item.addOns,
+  })) ?? []);
   const [expandedAddOns, setExpandedAddOns] = useState<string | null>(null);
+  const [editingPriceLineId, setEditingPriceLineId] = useState<string | null>(
+    null,
+  );
+  const [linePriceDraft, setLinePriceDraft] = useState('');
 
   const [tableId, setTableId] = useState(defaultTableId || 'counter');
 
@@ -148,6 +168,19 @@ function FoodOrderForm({
   const [customerProfileId, setCustomerProfileId] = useState<string>();
   const [customerPhone, setCustomerPhone] = useState('');
 
+  const [customPricing, setCustomPricing] = useState(
+    editingOrder?.customPriceMinorUnits != null,
+  );
+  const [priceDraft, setPriceDraft] = useState<PriceDraft>(() => ({
+    price: editingOrder?.customPriceMinorUnits != null
+      ? (editingOrder.customPriceMinorUnits / 100).toFixed(2) : undefined,
+    discountType: editingOrder?.discountType ?? undefined,
+    discountValue: editingOrder?.discountValue == null ? undefined
+      : editingOrder.discountType === 'flat'
+        ? (editingOrder.discountValue / 100).toFixed(2)
+        : String(editingOrder.discountValue),
+    discountReason: editingOrder?.discountReason ?? undefined,
+  }));
   const [paymentChoice, setPaymentStatus] =
     useState<FoodPaymentStatus>('Paid');
   const paymentStatus = canRecord ? paymentChoice : 'To Be Paid';
@@ -297,7 +330,8 @@ function FoodOrderForm({
           0,
         );
         const unitPriceMinorUnits =
-          line.basePriceMinorUnits + addOnTotalMinorUnits;
+          (line.customUnitPriceMinorUnits ?? line.basePriceMinorUnits) +
+          addOnTotalMinorUnits;
 
         return {
           ...line,
@@ -308,10 +342,23 @@ function FoodOrderForm({
     [cartLines],
   );
 
-  const grandTotalMinorUnits = cartItems.reduce(
-    (sum, item) => sum + item.lineTotalMinorUnits,
-    0,
+  const items = cartItems.map(
+    ({ menuItemId, quantity, addOns, customUnitPriceMinorUnits }) => ({
+      menuItemId,
+      quantity,
+      addOns,
+      ...(customUnitPriceMinorUnits !== undefined && {
+        customUnitPriceMinorUnits,
+      }),
+    }),
   );
+  const adjustment = priceAdjustment(priceDraft);
+  const quote = foodApi.useFoodOrderQuoteQuery(
+    { scope, data: { items, ...adjustment, priceIncludesTax: true } },
+    { skip: !canCreate || items.length === 0 || adjustment === null },
+  );
+  const quoted = quote.currentData;
+  const grandTotalMinorUnits = quoted?.totalAmountMinorUnits ?? 0;
   const grandTotal = grandTotalMinorUnits / 100;
 
   const availableMenuIds = useMemo(
@@ -526,16 +573,37 @@ function FoodOrderForm({
   };
 
   const resetAndClose = () => {
-    if (!ordering.isLoading && !creating.isLoading) onClose();
+    if (!saving && !creating.isLoading) onClose();
   };
 
   const handlePlaceOrder = async () => {
     if (
       !canCreate ||
-      ordering.isLoading ||
+      saving ||
       cartItems.length === 0 ||
+      !quoted || quote.isFetching || quote.isError || !adjustment ||
       hasUnavailableItems
     ) {
+      return;
+    }
+
+    if (editingOrder) {
+      const data = {
+        items,
+        ...adjustment,
+        priceIncludesTax: true,
+        expectedTotalMinorUnits: grandTotalMinorUnits,
+        ...(adjustment.customPriceMinorUnits !== undefined &&
+          editingOrder.customPriceReason && { customPriceReason: editingOrder.customPriceReason }),
+      };
+      const request = { scope, id: editingOrder.id, data };
+      try {
+        await updateOrder({ ...request, key: orderKey.for(request) }).unwrap();
+        toast.success('Food order updated');
+        onClose();
+      } catch (error) {
+        toast.error((error as { message?: string }).message ?? 'Could not update order');
+      }
       return;
     }
 
@@ -572,11 +640,10 @@ function FoodOrderForm({
       customerProfileId,
       customerName: customerName.trim() || undefined,
       customerPhone: customerPhone || undefined,
-      items: cartItems.map(({ menuItemId, quantity, addOns }) => ({
-        menuItemId,
-        quantity,
-        addOns,
-      })),
+      items,
+      ...adjustment,
+      priceIncludesTax: true,
+      expectedTotalMinorUnits: grandTotalMinorUnits,
       paymentStatus: paymentStatus === 'Paid' ? 'paid' : 'to_be_paid',
       ...paymentPayload,
     };
@@ -607,13 +674,13 @@ function FoodOrderForm({
       <Modal
         open={open}
         onClose={resetAndClose}
-        title="New Food Order"
-        subtitle="Select menu items and assign a table (for reference only)."
+        title={editingOrder ? 'Edit Food Order' : 'New Food Order'}
+        subtitle={editingOrder?.orderRef ?? 'Select menu items and assign a table (for reference only).'}
         maxWidthClass="max-w-5xl"
       >
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 lg:h-[calc(70vh-2.25rem)] lg:grid-cols-12">
           {/* Left pane: Menu */}
-          <div className="space-y-3 lg:col-span-7">
+          <div className="flex flex-col space-y-3 lg:col-span-7 lg:min-h-0">
             <div className="flex flex-wrap items-center gap-2">
               <div className="min-w-44 flex-1">
                 <Input
@@ -643,7 +710,7 @@ function FoodOrderForm({
               ))}
             </div>
 
-            <div className="grid max-h-[55vh] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+            <div className="grid max-h-[55vh] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2 lg:max-h-none lg:min-h-0 lg:flex-1">
               {!filteredMenu.length && (
                 <p className="typo-caption col-span-full">
                   {!canCreate
@@ -754,7 +821,7 @@ function FoodOrderForm({
           </div>
 
           {/* Right pane: Cart and checkout */}
-          <div className="flex flex-col justify-between space-y-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/35 p-3.5 lg:col-span-5">
+          <div className="flex flex-col justify-between space-y-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/35 p-3.5 lg:col-span-5 lg:min-h-0 lg:overflow-y-auto">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
@@ -838,6 +905,29 @@ function FoodOrderForm({
                               <span className="typo-mono font-semibold">
                                 ₹{item.lineTotalMinorUnits / 100}
                               </span>
+                              {allows('update', 'FoodOrder') && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (editingPriceLineId === item.id) {
+                                      setEditingPriceLineId(null);
+                                      return;
+                                    }
+                                    setEditingPriceLineId(item.id);
+                                    setLinePriceDraft(
+                                      (
+                                        (item.customUnitPriceMinorUnits ??
+                                          item.basePriceMinorUnits) /
+                                        100
+                                      ).toFixed(2),
+                                    );
+                                  }}
+                                  className="cursor-pointer text-[var(--text-muted)] hover:text-[var(--color-primary)]"
+                                  title="Edit unit price"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => setLineQty(item.id, -item.quantity)}
@@ -847,6 +937,66 @@ function FoodOrderForm({
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
                             </div>
+                            {editingPriceLineId === item.id && (
+                              <div className="flex items-center gap-1">
+                                <Input
+                                  aria-label={`Unit price for ${item.name}`}
+                                  inputMode="decimal"
+                                  className="h-7 w-20 px-2 text-xs"
+                                  value={linePriceDraft}
+                                  onChange={(event) => {
+                                    const next = event.target.value;
+                                    setLinePriceDraft(next);
+                                    const trimmed = next.trim();
+                                    if (/^\d+(\.\d{1,2})?$/.test(trimmed)) {
+                                      const [r, p = ''] = trimmed.split('.');
+                                      const minor = Number(
+                                        r + p.padEnd(2, '0'),
+                                      );
+                                      if (Number.isSafeInteger(minor)) {
+                                        setCartLines((prev) =>
+                                          prev.map((line) =>
+                                            line.id === item.id
+                                              ? {
+                                                  ...line,
+                                                  customUnitPriceMinorUnits:
+                                                    minor,
+                                                }
+                                              : line,
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  }}
+                                />
+                                {item.customUnitPriceMinorUnits !== undefined && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setCartLines((prev) =>
+                                        prev.map((line) =>
+                                          line.id === item.id
+                                            ? {
+                                                ...line,
+                                                customUnitPriceMinorUnits:
+                                                  undefined,
+                                              }
+                                            : line,
+                                        ),
+                                      );
+                                      setLinePriceDraft(
+                                        (item.basePriceMinorUnits / 100).toFixed(
+                                          2,
+                                        ),
+                                      );
+                                    }}
+                                    className="cursor-pointer text-[11px] text-[var(--color-primary)] hover:underline"
+                                  >
+                                    Reset
+                                  </button>
+                                )}
+                              </div>
+                            )}
                             <button
                               type="button"
                               onClick={() =>
@@ -915,7 +1065,7 @@ function FoodOrderForm({
                 )}
               </div>
 
-              {/* Table selection */}
+              {!editingOrder && <>
               <FormField label="Table (For Reference)">
                 <Dropdown
                   fullWidth
@@ -1021,7 +1171,41 @@ function FoodOrderForm({
                 </FormField>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              </>}
+
+              <PriceAdjustmentFields
+                label="Food price (incl. GST)"
+                taxInclusive
+                priceMode={{
+                  custom: customPricing,
+                  onChange: (custom) => {
+                    setCustomPricing(custom);
+                    if (!custom)
+                      setPriceDraft((draft) => ({ ...draft, price: undefined }));
+                  },
+                }}
+                draft={priceDraft}
+                onChange={setPriceDraft}
+                preview={
+                  quoted
+                    ? {
+                        ...quoted,
+                        baseAmountMinorUnits:
+                          quoted.totalAmountMinorUnits +
+                          (quoted.discountAmountMinorUnits ?? 0),
+                      }
+                    : undefined
+                }
+                editable={allows('update', 'FoodOrder')}
+                disabled={saving}
+              />
+              {quote.isError && (
+                <p role="alert" className="typo-caption text-[var(--color-danger)]">
+                  {(quote.error as { message?: string }).message ?? 'Could not calculate the order total.'}
+                </p>
+              )}
+
+              {!editingOrder && <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <FormField label="Payment Status">
                   <Dropdown
                     fullWidth
@@ -1035,14 +1219,14 @@ function FoodOrderForm({
                     ]}
                   />
                 </FormField>
-              </div>
+              </div>}
 
               {paymentStatus === 'Paid' && (
                 <PaymentPartsEditor
                   totalInr={grandTotal}
                   parts={paymentParts}
                   onChange={setPaymentParts}
-                  disabled={ordering.isLoading}
+                  disabled={saving}
                   label="Paid By"
                 />
               )}
@@ -1085,13 +1269,13 @@ function FoodOrderForm({
                   type="button"
                   disabled={
                     !canCreate ||
-                    ordering.isLoading ||
+                    saving || !quoted || quote.isFetching || quote.isError || !adjustment ||
                     hasUnavailableItems ||
                     cartItems.length === 0
                   }
                   onClick={() => void handlePlaceOrder()}
                 >
-                  Place Order (₹{grandTotal})
+                  {editingOrder ? 'Save changes' : `Place Order (₹${grandTotal})`}
                 </Button>
               </div>
             </div>

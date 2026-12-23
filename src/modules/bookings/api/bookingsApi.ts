@@ -1,3 +1,5 @@
+import type { AuditHistoryEntry } from '@/components/data-display/AuditHistory';
+import type { PriceAdjustment, PricePreview } from '@/components/payments/priceAdjustment';
 import type { TaxLine, TaxTotals } from '@/modules/taxes/taxesApi';
 import { baseApi, type Page } from '@/lib/http/baseApi';
 import { storeHeaders, type StoreScope } from '@/modules/session/tenantApi';
@@ -50,6 +52,7 @@ export interface TableAvailability {
     gameFormatId: string;
     skillLevelId: string;
   } | null;
+  sku?:string;
 }
 export type BookingPlayerSeat = Omit<TableAvailability['seats'][number], 'status'> & {
   status: 'held' | 'booked' | 'released';
@@ -69,6 +72,9 @@ export interface TableSlotBooking {
 }
 
 export interface BookingGroup {
+  baseAmountMinorUnits?: number;
+  discountAmountMinorUnits?: number;
+  discountReason?: string | null;
   id: string;
   ref: string;
   customerName: string;
@@ -106,6 +112,10 @@ export interface BookingGroup {
 }
 
 export interface Booking extends TaxTotals {
+  auditHistory?: AuditHistoryEntry[];
+  baseAmountMinorUnits?: number;
+  discountAmountMinorUnits?: number;
+  discountReason?: string | null;
   playerSeats?: BookingPlayerSeat[];
   seatPlayers: {
     position: Wind;
@@ -148,6 +158,20 @@ export interface Booking extends TaxTotals {
   remainingAmountMinorUnits?: number;
   amountMinorUnits: number | null;
 }
+export type SeatCancellationInput = {
+  seatPositions: Wind[];
+  reason?: string;
+  refundExcess?: boolean;
+  expectedNewTotalMinorUnits?: number;
+  expectedExcessMinorUnits?: number;
+};
+type SeatCancellationQuote = {
+  oldTotalMinorUnits: number;
+  newTotalMinorUnits: number;
+  newTableTotalMinorUnits: number;
+  excessMinorUnits: number;
+  remainingMinorUnits: number;
+};
 export type BookingAction =
   | 'join'
   | 'confirm'
@@ -168,7 +192,8 @@ export type Option = {
 
 export type CustomTime = { customStartTime: string; customEndTime: string };
 export type BookingWindow = { slotId: string } | CustomTime;
-export type CustomBookingTerms = {
+export type CustomBookingTerms = PriceAdjustment & {
+  priceIncludesTax?: boolean;
   customTotalMinorUnits?: number;
   taxRuleId?: string;
   customPriceReason?: string;
@@ -193,7 +218,7 @@ export type BookingConflict = {
   }[];
 };
 
-type BookingQuote = TaxTotals & { amountMinorUnits: number };
+type BookingQuote = TaxTotals & PricePreview & { amountMinorUnits: number };
 type QuoteTable = {
   tableId: string;
   bookingMode: 'private' | 'host' | 'join';
@@ -356,12 +381,12 @@ export const bookingsApi = baseApi.injectEndpoints({
     }),
     tableSlotBookings: build.query<
       { bookings: TableSlotBooking[] },
-      StoreScope & { tableId: string; date: string; slotId: string }
+      StoreScope & { tableId: string; date: string } & BookingWindow
     >({
-      query: ({ tableId, date, slotId, ...scope }) => ({
+      query: ({ tableId, date, organizationId, storeId, sessionId, ...window }) => ({
         url: `/store/tables/${tableId}/slot-bookings`,
-        params: { date, slotId },
-        headers: storeHeaders(scope),
+        params: { date, ...window },
+        headers: storeHeaders({ organizationId, storeId, sessionId }),
       }),
       providesTags: (_, __, scope) => bookingTags(scope),
     }),
@@ -377,6 +402,8 @@ export const bookingsApi = baseApi.injectEndpoints({
         slotId?: string;
         customerProfileId?: string;
         view?: 'group' | 'table';
+        tableType?: 'Normal' | 'VIP'; // ADD
+
       }
     >({
       query: ({
@@ -388,6 +415,7 @@ export const bookingsApi = baseApi.injectEndpoints({
         fromDate,
         toDate,
         slotId,
+        tableType,
         customerProfileId,
         ...scope
       }) => ({
@@ -396,12 +424,13 @@ export const bookingsApi = baseApi.injectEndpoints({
         params: {
           page,
           limit,
-          formatId,
-          skillLevelId,
-          fromDate,
-          toDate,
-          slotId,
-          customerProfileId,
+          formatId: formatId || undefined,
+          skillLevelId: skillLevelId || undefined,
+          fromDate: fromDate || undefined,
+          toDate: toDate || undefined,
+          slotId: slotId || undefined,
+          tableType,
+          customerProfileId: customerProfileId || undefined,
           view,
         },
       }),
@@ -442,12 +471,12 @@ export const bookingsApi = baseApi.injectEndpoints({
       invalidatesTags: (_, error, { scope }) => error ? [] : bookingTags(scope),
     }),
     quote: build.query<BookingQuote, SelectionQuote & QuoteTable>({
-      query: ({ storeId, organizationId, sessionId, ...data }) => {
-        const headers = storeHeaders({ storeId, organizationId, sessionId });
-        return 'customStartTime' in data || data.customTotalMinorUnits !== undefined
-          ? { url: '/store/bookings/quote', method: 'POST', headers, data }
-          : { url: '/store/pricing/quote', headers, params: data };
-      },
+      query: ({ storeId, organizationId, sessionId, ...data }) => ({
+        url: '/store/bookings/quote',
+        method: 'POST',
+        headers: storeHeaders({ storeId, organizationId, sessionId }),
+        data,
+      }),
       providesTags: (_, __, scope) => [
         { type: 'Tables', id: scope.organizationId },
         { type: 'Availability', id: scope.storeId },
@@ -483,6 +512,26 @@ export const bookingsApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: (_, error, { scope }) =>
         error ? [] : bookingTags(scope),
+    }),
+    seatCancellationQuote: build.query<SeatCancellationQuote, { scope: StoreScope; id: string; data: SeatCancellationInput }>({
+      query: ({ scope, id, data }) => ({
+        url: `/store/bookings/${id}/cancel-seats/quote`,
+        method: 'POST',
+        headers: storeHeaders(scope),
+        data,
+      }),
+      providesTags: (_, __, { scope }) => bookingTags(scope),
+    }),
+    cancelBookingSeats: build.mutation<SeatCancellationQuote, { scope: StoreScope; id: string; data: SeatCancellationInput; key: string }>({
+      query: ({ scope, id, data, key }) => ({
+        url: `/store/bookings/${id}/cancel-seats`,
+        method: 'POST',
+        headers: { ...storeHeaders(scope), 'Idempotency-Key': key },
+        data,
+      }),
+      invalidatesTags: (_, error, { scope }) => error ? [] : [
+        ...bookingTags(scope), { type: 'Tables', id: scope.organizationId },
+      ],
     }),
     changeBooking: build.mutation<
       Booking,

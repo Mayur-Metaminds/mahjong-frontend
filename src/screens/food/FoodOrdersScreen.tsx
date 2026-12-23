@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Plus, Download, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Download, Pencil, X } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -13,6 +14,7 @@ import {
   SettleOrderPaymentModal,
   useFoodOrders,
 } from '@/modules/food';
+import { useStorePath } from '@/modules/session/storePath';
 import type { FoodOrder } from '@/utils/data/food/foodData';
 
 const dietaryTagLabels: Record<string, string> = {
@@ -22,9 +24,16 @@ const dietaryTagLabels: Record<string, string> = {
   JAIN_FRIENDLY: 'Jain-friendly',
 };
 
-export default function FoodOrdersScreen() {
+export default function FoodOrdersScreen({
+  embedded = false,
+}: {
+  embedded?: boolean;
+}) {
+  const navigate = useNavigate();
+  const path = useStorePath();
   const vm = useFoodOrders();
   const [posOpen, setPosOpen] = useState(false);
+  const [editingOrder, setEditingOrder] = useState<FoodOrder>();
   const [selectedOrderId, setSelectedOrderId] = useState<string>();
 
   const settleTarget =
@@ -155,7 +164,7 @@ export default function FoodOrdersScreen() {
               : 'warning'
         }
       >
-        {o.paymentStatus}
+        {o.cancelledAt ? 'Cancelled' : o.paymentStatus}
       </Badge>
 
       {o.paymentStatus === 'Paid' && o.paymentSummary && (
@@ -192,6 +201,23 @@ export default function FoodOrdersScreen() {
         </span>
       ),
     },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (o) => (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={(event) => {
+            event.stopPropagation();
+            navigate(path(`food/orders/${o.id}`));
+          }}
+        >
+          <Pencil className="h-3.5 w-3.5" />
+          Edit
+        </Button>
+      ),
+    },
   ];
 
 
@@ -212,31 +238,33 @@ export default function FoodOrdersScreen() {
           </Button>
         }
       /> */}
-            <PageHeader
-        title="Food & Beverage Orders"
-        subtitle="Place table food orders and track Paid or To Be Paid status."
-        actions={
-          <div className="flex items-center justify-between px-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={vm.exporting || vm.loading}
-              onClick={vm.exportOrdersCsv}
-            >
-              <Download className="h-3.5 w-3.5" />
-              {vm.exporting ? 'Exporting…' : 'Export CSV'}
-            </Button>
-            <Button
-              size="sm"
-              disabled={!vm.canCreate}
-              onClick={() => setPosOpen(true)}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Food Order
-            </Button>
-          </div>
-        }
-      />
+      {!embedded && (
+        <PageHeader
+          title="Food & Beverage Orders"
+          subtitle="Place table food orders and track Paid or To Be Paid status."
+          actions={
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={vm.exporting || vm.loading}
+                onClick={vm.exportOrdersCsv}
+              >
+                <Download className="h-3.5 w-3.5" />
+                {vm.exporting ? 'Exporting…' : 'Export CSV'}
+              </Button>
+              <Button
+                size="sm"
+                disabled={!vm.canCreate}
+                onClick={() => setPosOpen(true)}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Food Order
+              </Button>
+            </div>
+          }
+        />
+      )}
 
 
        <div
@@ -360,7 +388,7 @@ export default function FoodOrdersScreen() {
             showInToolbar: false,
           },
         ]}
-        highlightRow={(o) => o.paymentStatus === 'To Be Paid'}
+        highlightRow={(o) => !o.cancelledAt && o.paymentStatus === 'To Be Paid'}
         onRowClick={(o) => setSelectedOrderId(o.id)}
         pageSize={10}
         searchPlaceholder="Search order ref, table, or customer..."
@@ -368,7 +396,14 @@ export default function FoodOrdersScreen() {
       />
       </div>
 
-      <FoodOrderPosModal open={posOpen} onClose={() => setPosOpen(false)} />
+      <FoodOrderPosModal
+        open={posOpen || !!editingOrder}
+        editingOrder={editingOrder}
+        onClose={() => {
+          setPosOpen(false);
+          setEditingOrder(undefined);
+        }}
+      />
 
       <SettleOrderPaymentModal
         key={settleTarget?.id}
@@ -377,6 +412,10 @@ export default function FoodOrdersScreen() {
         canSettle={vm.canSettle}
         onClose={() => setSelectedOrderId(undefined)}
         onConfirm={vm.settleOrder}
+        onEdit={(order) => {
+          setSelectedOrderId(undefined);
+          navigate(path(`food/orders/${order.id}`));
+        }}
       />
     </div>
   );

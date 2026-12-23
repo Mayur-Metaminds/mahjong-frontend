@@ -1,16 +1,20 @@
+import { AuditHistory } from '@/components/data-display/AuditHistory';
+import { FoodOrderActions } from './FoodOrderActions';
+import { useFoodScope } from '../hooks/useFoodScope';
 import { TaxBreakdown } from '@/modules/taxes/TaxBreakdown';
 import { formatPrice } from '@/lib/formatPrice';
 import { Badge, Button, Modal } from '@/components';
 import { PaymentSettlement } from '@/components/payments/PaymentSettlement';
 import { PaymentTimeline } from '@/components/payments/PaymentTimeline';
 import type { FoodOrder } from '@/utils/data/food/foodData';
-import type { FoodPaymentInput } from '../api/foodApi';
+import { foodApi, type FoodPaymentInput } from '../api/foodApi';
 
 interface SettleOrderPaymentModalProps {
   order: FoodOrder | null;
   onClose: () => void;
   busy: boolean;
   canSettle: boolean;
+  onEdit?: (order: FoodOrder) => void;
   onConfirm: (
     payload: FoodPaymentInput & { orderId: string },
   ) => Promise<boolean>;
@@ -22,12 +26,18 @@ export function SettleOrderPaymentModal({
   onConfirm,
   busy,
   canSettle,
+  onEdit,
 }: SettleOrderPaymentModalProps) {
+  const { scope, ready, allows } = useFoodScope();
+  const details = foodApi.useFoodOrderDetailsQuery(
+    { scope, id: order?.id ?? '' },
+    { skip: !order || !ready || !allows('read', 'DomainAudit') },
+  );
   if (!order) return null;
 
   const isPaid = order.paymentStatus === 'Paid';
   const canRecord =
-    canSettle &&
+    canSettle && !order.cancelledAt && (order.remainingAmountMinorUnits ?? order.totalAmountMinorUnits) > 0 &&
     (order.paymentStatus === 'To Be Paid' ||
       order.paymentStatus === 'Partially paid');
 
@@ -35,7 +45,7 @@ export function SettleOrderPaymentModal({
     <Modal
       open
       onClose={busy ? () => undefined : onClose}
-      title={`Food Order — ${order.orderRef}`}
+      title={` ${order.orderRef}`}
       subtitle={`${order.tableName}${order.customerName ? ` • ${order.customerName}` : ''} • ₹${order.totalAmountInr}`}
       maxWidthClass="max-w-md"
     >
@@ -55,7 +65,7 @@ export function SettleOrderPaymentModal({
             </p>
           </div>
           <Badge tone={isPaid ? 'success' : 'warning'}>
-            {order.paymentStatus}
+            {order.cancelledAt ? 'Cancelled' : order.paymentStatus}
           </Badge>
         </div>
 
@@ -69,7 +79,7 @@ export function SettleOrderPaymentModal({
       <p className="text-[var(--text-primary)]">
         {item.quantity} × {item.name}
       </p>
-      {item.taxBreakdown?.map((line) => (
+      {order.customPriceMinorUnits == null && !order.discountAmountMinorUnits && item.taxBreakdown?.map((line) => (
         <p key={line.taxRuleId} className="typo-caption">
           {line.name} ({line.rateBps / 100}%) · {formatPrice(line.taxMinorUnits)}
         </p>
@@ -116,7 +126,7 @@ export function SettleOrderPaymentModal({
 ))}
         </div>
 
-        <TaxBreakdown totals={order} />
+        <TaxBreakdown totals={{ ...order, taxInclusive: true }} />
         <PaymentTimeline payments={order.payments} />
         {canRecord && (
           <PaymentSettlement
@@ -132,6 +142,8 @@ export function SettleOrderPaymentModal({
             }}
           />
         )}
+        {ready && <FoodOrderActions order={order} access={{ scope, allows }} onEdit={onEdit} />}
+        <AuditHistory title="Order History" entries={details.currentData?.auditHistory ?? []} />
         <div className="flex justify-end pt-2">
           <Button
             type="button"

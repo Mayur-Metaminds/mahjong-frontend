@@ -1,5 +1,4 @@
 import { formatTime } from '@/lib/formatTime';
-import { Users } from 'lucide-react';
 import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
 import { useStorePath } from '@/modules/session/storePath';
 import { TableBookingDetailsModal } from '@/modules/bookings/components/TableBookingDetailsModal';
@@ -7,7 +6,7 @@ import { TableActions } from '@/modules/tables/components/TableActions';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Copy, Edit2, Plus, UserPlus, UtensilsCrossed } from 'lucide-react';
+import { Copy, Edit2, UserPlus } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -88,7 +87,6 @@ export default function BookingsScreen() {
     filterFormat,
     filterSkill,
     modalOpen,
-    openModal,
     openModalForTable,
     tableDetails,
     closeTableDetails,
@@ -227,32 +225,33 @@ export default function BookingsScreen() {
       <PageHeader
         title="Table Overview & Bookings"
         subtitle="Manage physical tables in the bigger floor view and track booked players by date and time."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {foodEnabled && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setFoodOrderOpen(true)}
-              >
-                <UtensilsCrossed className="h-3.5 w-3.5" />
-                Food Order
-              </Button>
-            )}
-            <Button size="sm" onClick={openModal}>
-              <Plus className="h-3.5 w-3.5" />
-              New Booking
-            </Button>
-            <Button type="button" variant="secondary" onClick={() => setGroupBookingOpen(true)}>
-              <Users className="h-4 w-4" aria-hidden="true" />
-              Group Booking
-            </Button>
-          </div>
-        }
+        // actions={
+        //   <div className="flex flex-wrap items-center gap-2">
+        //     {foodEnabled && (
+        //       <Button
+        //         variant="secondary"
+        //         size="sm"
+        //         onClick={() => setFoodOrderOpen(true)}
+        //       >
+        //         <UtensilsCrossed className="h-3.5 w-3.5" />
+        //         Food Order
+        //       </Button>
+        //     )}
+        //     <Button size="sm" onClick={openModal}>
+        //       <Plus className="h-3.5 w-3.5" />
+        //       New Booking
+        //     </Button>
+        //     <Button type="button" variant="secondary" onClick={() => setGroupBookingOpen(true)}>
+        //       <Users className="h-4 w-4" aria-hidden="true" />
+        //       Group Booking
+        //     </Button>
+        //   </div>
+        // }
       />
 
       {/* Bigger Table View (Cinema Seat Map) + Table Management */}
-      <PageEntrance>
+      {false && (
+        <PageEntrance>
         <SlideUpItem delay={0.5}>
           <Card className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -303,6 +302,8 @@ export default function BookingsScreen() {
           </Card>
         </SlideUpItem>
       </PageEntrance>
+      )}
+
 
       {/* Unified Tabs + Inline Filter Toolbar */}
 

@@ -1,4 +1,5 @@
-import { TaxRuleField } from '@/modules/taxes/TaxRuleField';
+import { PriceAdjustmentFields } from '@/components/payments/PriceAdjustmentFields';
+import { priceAdjustment, type PriceDraft } from '@/components/payments/priceAdjustment';
 import { TaxBreakdown } from '@/modules/taxes/TaxBreakdown';
 import { formatBookingTime, formatTime } from '@/lib/formatTime';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -91,22 +92,14 @@ export function BookingFlowModal({
   const [useCustomTime, setUseCustomTime] = useState(false);
   const [customStartTime, setCustomStartTime] = useState('');
   const [customEndTime, setCustomEndTime] = useState('');
-  const [useCustomPrice, setUseCustomPrice] = useState(false);
-  const [customPrice, setCustomPrice] = useState('');
-  const [debouncedCustomPrice, setDebouncedCustomPrice] = useState('');
-  const [taxRuleId, setTaxRuleId] = useState<string | null>(null);
+  const [customPricing, setCustomPricing] = useState(false);
+  const [priceDraft, setPriceDraft] = useState<PriceDraft>({});
   const [customPriceReason, setCustomPriceReason] = useState('');
   const noteInput = useRef<HTMLInputElement>(null);
   const affectedBookingsId = useId();
   const [noteErrorKey, setNoteErrorKey] = useState('');
   const [review, setReview] = useState({ key: '', confirmed: false, note: '' });
   const [debouncedReviewNote, setDebouncedReviewNote] = useState('');
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedCustomPrice(customPrice);
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [customPrice]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedReviewNote(review.note);
@@ -118,41 +111,14 @@ export function BookingFlowModal({
   const { scope, ready, slots, visibleTables, availability, hasEnded } = workspace;
   const flow = useCustomTime ? 'private' : standardFlow;
   const bookingWindow = customTime ?? { slotId: workspace.selectedSlotId };
-  const parseMinorUnits = (raw: string) => {
-    const trimmed = raw.trim();
-    if (!trimmed) return null;
-    const [rupees, paise = ''] = trimmed.split('.');
-    return /^\d{1,14}(?:\.\d{1,2})?$/.test(trimmed)
-      ? Number(rupees + paise.padEnd(2, '0'))
-      : NaN;
+  const adjustment = priceAdjustment(priceDraft);
+  const customPriceValid = adjustment !== null;
+  const useCustomPrice = priceDraft.price !== undefined;
+  const priceOptions: CustomBookingTerms = {
+    ...adjustment,
+    priceIncludesTax: true,
+    ...(useCustomPrice && { customPriceReason: customPriceReason.trim() || undefined }),
   };
-  const minorUnits = parseMinorUnits(customPrice);
-  const debouncedMinorUnits = parseMinorUnits(debouncedCustomPrice);
-  const customPriceValid =
-    !useCustomPrice ||
-    minorUnits === null ||
-    (Number.isSafeInteger(minorUnits) &&
-      minorUnits <= Math.floor(Number.MAX_SAFE_INTEGER / 4));
-  const debouncedPriceValid =
-    !useCustomPrice ||
-    debouncedMinorUnits === null ||
-    (Number.isSafeInteger(debouncedMinorUnits) &&
-      debouncedMinorUnits <= Math.floor(Number.MAX_SAFE_INTEGER / 4));
-  const quotePriceOptions: CustomBookingTerms =
-    useCustomPrice && debouncedPriceValid && debouncedMinorUnits !== null
-      ? {
-          customTotalMinorUnits: debouncedMinorUnits,
-          taxRuleId: taxRuleId ?? undefined,
-        }
-      : {};
-  const priceOptions: CustomBookingTerms =
-    useCustomPrice && customPriceValid && minorUnits !== null
-      ? {
-          customTotalMinorUnits: minorUnits,
-          taxRuleId: taxRuleId ?? undefined,
-          customPriceReason: customPriceReason.trim() || undefined,
-        }
-      : {};
   const [lookup, lookingUp] = customersApi.useLazyCustomersQuery();
   const [createCustomer, creating] = customersApi.useCreateCustomerMutation();
   const [submitBooking, saving] = bookingsApi.useChangeBookingMutation();
@@ -362,14 +328,14 @@ export function BookingFlowModal({
     ...scope,
     date: workspace.date,
     ...bookingWindow,
-    ...quotePriceOptions,
+    ...adjustment,
     tables: allocations.map(({ table, seats, bookingMode }) => ({
       tableId: table.id,
       bookingMode,
       seatCount: bookingMode === 'private' ? undefined : seats.length,
     })),
   };
-  const skipGroupQuote = !multiTable || !ready || !canQuoteGroup || !!group.order || !customPriceValid;
+  const skipGroupQuote = !multiTable || !open || !ready || !canQuoteGroup || !!group.order || !customPriceValid;
   const baseGroupQuote = bookingsApi.useGroupQuoteQuery(groupQuoteInput, {
     skip: skipGroupQuote,
     refetchOnMountOrArgChange: true,
@@ -412,6 +378,7 @@ export function BookingFlowModal({
   const needsMismatchConsent =
     customerDifferences.length > 0 && !agreedToMismatch;
   const seatedTable = activeTable ?? requestedTable;
+  const seatsSection = !multiTable && seatedTable ? 4 : 3;
   const tableOccupancy = availability.find(({ id }) => id === seatedTable?.id);
   const seatedPlayers =
     (tableOccupancy ?? seatedTable)?.seats.filter((s) => s.status !== 'free') ?? [];
@@ -437,7 +404,8 @@ export function BookingFlowModal({
     ...scope,
     date: workspace.date,
     ...bookingWindow,
-    ...quotePriceOptions,
+    ...adjustment,
+    priceIncludesTax: true,
     tableId: activeTable?.id ?? '',
     bookingMode,
     seatCount: flow === 'private' ? undefined : count,
@@ -483,6 +451,11 @@ export function BookingFlowModal({
   const overrideQuoteError = (multiTable ? reviewedGroupQuote.error : reviewedQuote.error) as ApiError | undefined;
   const quote = quoteOverrideOptions ? reviewedQuote : baseQuote;
   const groupQuote = quoteOverrideOptions ? reviewedGroupQuote : baseGroupQuote;
+  const activeQuote = multiTable ? groupQuote : quote;
+  const quoteSkipped = multiTable ? skipGroupQuote : skipQuote;
+  const pricingError = !quoteSkipped && (!conflictDetails || quoteOverrideOptions) && activeQuote.isError
+    ? activeQuote.error as ApiError | undefined
+    : undefined;
   const groupFrozen = !!group.order;
   const quotedGroupTotal = group.order
     ? Number(group.order.amountMinorUnits)
@@ -502,27 +475,37 @@ export function BookingFlowModal({
     !groupQuote.isFetching &&
     !groupQuote.isError &&
     workspace.canCreateBooking;
-  const groupTax = groupQuote.currentData?.reduce(
-    (totals, row) => ({
-      base: totals.base + (row.subtotalMinorUnits ?? row.amountMinorUnits),
-      tax: totals.tax + (row.taxAmountMinorUnits ?? 0),
-    }), { base: 0, tax: 0 },
-  );
-  const preview = multiTable
+  const pricePreview = multiTable
     ? group.order
-      ? { base: Number(group.order.subtotalMinorUnits), tax: Number(group.order.taxAmountMinorUnits) }
-      : groupTax
-    : (hold ?? quote.currentData)
       ? {
-          base: (hold ?? quote.currentData)?.subtotalMinorUnits ?? 0,
-          tax: (hold?.totalAmountMinorUnits ?? quote.currentData?.totalAmountMinorUnits ?? 0) -
-            ((hold ?? quote.currentData)?.subtotalMinorUnits ?? 0),
+          baseAmountMinorUnits: Number(group.order.amountMinorUnits) + (group.order.discountAmountMinorUnits ?? 0),
+          discountAmountMinorUnits: group.order.discountAmountMinorUnits ?? 0,
+          taxAmountMinorUnits: Number(group.order.taxAmountMinorUnits),
+          totalAmountMinorUnits: Number(group.order.amountMinorUnits),
         }
-      : undefined;
-
+      : groupQuote.currentData?.reduce(
+          (total, row) => ({
+            baseAmountMinorUnits: total.baseAmountMinorUnits + row.amountMinorUnits + (row.discountAmountMinorUnits ?? 0),
+            discountAmountMinorUnits: total.discountAmountMinorUnits + (row.discountAmountMinorUnits ?? 0),
+            taxAmountMinorUnits: total.taxAmountMinorUnits + (row.taxAmountMinorUnits ?? 0),
+            totalAmountMinorUnits: total.totalAmountMinorUnits + row.amountMinorUnits,
+          }), { baseAmountMinorUnits: 0, discountAmountMinorUnits: 0, taxAmountMinorUnits: 0, totalAmountMinorUnits: 0 })
+    : hold
+      ? {
+          baseAmountMinorUnits: (hold.amountMinorUnits ?? 0) + (hold.discountAmountMinorUnits ?? 0),
+          discountAmountMinorUnits: hold.discountAmountMinorUnits ?? 0,
+          taxAmountMinorUnits: hold.taxAmountMinorUnits ?? 0,
+          totalAmountMinorUnits: hold.amountMinorUnits ?? 0,
+        }
+      : quote.currentData && {
+          ...quote.currentData,
+          baseAmountMinorUnits: quote.currentData.amountMinorUnits + (quote.currentData.discountAmountMinorUnits ?? 0),
+        };
   const price = hold ?? quote.currentData;
   const paymentTotal = multiTable ? quotedGroupTotal : (price?.amountMinorUnits ?? undefined);
-  const paymentEditorDisabled = busy || group.complete || paymentTotal === undefined;
+  const hasPayableQuote = paymentTotal !== undefined &&
+    (!!hold || groupFrozen || (!quoteSkipped && !activeQuote.isFetching && !activeQuote.isError));
+  const paymentEditorDisabled = busy || group.complete || !hasPayableQuote;
   const displayedTableId = activeTable?.id ?? requestedTable?.id ?? '';
   const tableBookings = bookingsApi.useTableSlotBookingsQuery(
     {
@@ -739,7 +722,11 @@ export function BookingFlowModal({
       }
       paymentData = validated.data;
     }
-    const payment = { paymentMode: effectivePaymentMode, ...paymentData };
+    const payment = {
+      paymentMode: effectivePaymentMode,
+      expectedTotalMinorUnits: paymentTotal,
+      ...paymentData,
+    };
     if (hold) {
       try {
         await submitBooking({
@@ -848,7 +835,7 @@ export function BookingFlowModal({
             skillLevelId: activeLevel,
           }),
       ...priceOptions,
-      ...(lockSeats ? { hold: true, formHold: true } : payment),
+      ...(lockSeats ? { hold: true, formHold: true, expectedTotalMinorUnits: paymentTotal } : payment),
     };
     try {
       const booking = await submitBooking({
@@ -873,6 +860,9 @@ export function BookingFlowModal({
           positions: booking.seatPositions,
           amountMinorUnits: booking.amountMinorUnits,
           subtotalMinorUnits: booking.subtotalMinorUnits,
+          baseAmountMinorUnits: booking.baseAmountMinorUnits,
+          discountAmountMinorUnits: booking.discountAmountMinorUnits,
+          taxAmountMinorUnits: booking.taxAmountMinorUnits,
           totalAmountMinorUnits: booking.totalAmountMinorUnits,
           taxBreakdown: booking.taxBreakdown,
         });
@@ -949,7 +939,6 @@ export function BookingFlowModal({
             disabled={!!hold || groupFrozen || busy}
             className="m-0 min-w-0 space-y-4 border-0 p-0"
           >
-            {/* 3. Player / Customer */}
             <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-3.5">
               <p className="typo-label text-[var(--color-primary)]">
                 1. Customer Details
@@ -1026,7 +1015,6 @@ export function BookingFlowModal({
               </div>
             </div>
 
-            {/* 2. Schedule & Table */}
             <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="typo-label text-[var(--color-primary)]">
@@ -1042,7 +1030,6 @@ export function BookingFlowModal({
                       type="button"
                       onClick={() => {
                         setUseCustomTime(false);
-                        setUseCustomPrice(false);
                         setReview({ key: '', confirmed: false, note: '' });
                       }}
                       className={`cursor-pointer rounded-[calc(var(--radius-md)-2px)] px-2.5 py-1 text-xs font-medium transition-colors ${
@@ -1125,33 +1112,7 @@ export function BookingFlowModal({
                   {workspace.error && <p role="alert" className="typo-caption text-[var(--color-danger)]">
                     {(workspace.availabilityError as ApiError | undefined)?.message ?? 'Could not load tables for these times.'}
                   </p>}
-                  <div className="border-t border-[var(--border-default)] pt-2.5 space-y-2.5">
-                    <Checkbox
-                      checked={useCustomPrice}
-                      onChange={setUseCustomPrice}
-                      label="Custom Price Override"
-                      className="text-xs font-medium"
-                    />
-                    {useCustomPrice && (
-                      <div className="space-y-2.5">
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <FormField label="Total including tax (₹)" required>
-                            <Input aria-label="Total including tax" inputMode="decimal" value={customPrice} onChange={(event) => setCustomPrice(event.target.value)} />
-                          </FormField>
-                          <TaxRuleField target="booking" value={taxRuleId} onChange={setTaxRuleId} inheritLabel="Use plan tax or applicable default" />
-                        </div>
-                        {customPrice && !customPriceValid && <p role="alert" className="typo-caption">Enter a valid amount with up to two decimal places.</p>}
-                        <FormField label="Custom price reason (optional)">
-                          <Input aria-label="Custom price reason" value={customPriceReason} maxLength={200} onChange={(event) => setCustomPriceReason(event.target.value)} />
-                        </FormField>
-                        {preview && (
-                          <p className="typo-caption" aria-live="polite">
-                            Base Price {formatPrice(preview.base)} · Tax {formatPrice(preview.tax)} · Total {formatPrice(preview.base + preview.tax)}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
+
                 </div>
               )}
 
@@ -1213,12 +1174,11 @@ export function BookingFlowModal({
               )}
             </div>
 
-            {/* Current Table & Seated Players */}
             {!multiTable && seatedTable && (
               <div className="space-y-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="typo-label text-[var(--color-primary)]">
-                    Current Table & Seated Players
+                    3. Current Table & Seated Players
                   </p>
                   <span className="typo-caption">
                     {seatedTable.name} ({seatedTable.areaName})
@@ -1280,10 +1240,9 @@ export function BookingFlowModal({
               </div>
             )}
 
-            {/* 3. Game & Seats */}
             <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-3.5">
               <p className="typo-label text-[var(--color-primary)]">
-                3. Seats, Format & Difficulty
+                {seatsSection}. Seats, Format & Difficulty
               </p>
               <div className={`grid grid-cols-1 gap-3 ${hideSeatInput ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
                 {!hideSeatInput && (
@@ -1519,34 +1478,59 @@ export function BookingFlowModal({
                 )}
               </section>
             )}
-            {!conflictDetails && quoteError && (useCustomTime || useCustomPrice) && (
-              <p role="alert" className="typo-caption text-[var(--color-danger)]">{quoteError.message}</p>
-            )}
           </fieldset>
 
-          <label className="block space-y-1.5">
-            <span className="typo-label">Notes (optional)</span>
-            <textarea
-              className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-2.5 text-sm"
-              rows={2}
-              maxLength={1000}
-              value={notes}
-              disabled={busy || !!hold || (multiTable && group.lockComplete)}
-              onChange={(event) => setNotes(event.target.value)}
-            />
-          </label>
+          <PriceAdjustmentFields
+            sectionNumber={seatsSection + 1}
+            label="Table price including GST (₹)"
+            taxInclusive
+            priceMode={{
+              custom: customPricing,
+              onChange: (custom) => {
+                setCustomPricing(custom);
+                if (!custom) setPriceDraft((draft) => ({ ...draft, price: undefined }));
+              },
+            }}
+            draft={priceDraft}
+            onChange={setPriceDraft}
+            preview={pricingError ? undefined : pricePreview}
+            editable={workspace.canOverrideBooking}
+            disabled={busy || !!hold || groupFrozen}
+          >
+            {pricingError && !quoteOverrideOptions && (
+              <p role="alert" className="typo-caption text-[var(--color-danger)]">
+                {pricingError.message || 'Could not load the booking price.'}
+              </p>
+            )}
+            {useCustomPrice && !hold && !groupFrozen && (
+              <FormField label="Custom price reason">
+                <Input aria-label="Custom price reason" value={customPriceReason} maxLength={200}
+                  disabled={busy} onChange={(event) => setCustomPriceReason(event.target.value)} />
+              </FormField>
+            )}
+            <label className="block space-y-1.5">
+              <span className="typo-label">Booking note (optional)</span>
+              <textarea
+                className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-2.5 text-sm"
+                rows={2}
+                maxLength={1000}
+                value={notes}
+                disabled={busy || !!hold || groupFrozen}
+                onChange={(event) => setNotes(event.target.value)}
+              />
+            </label>
+          </PriceAdjustmentFields>
 
-          {/* 4. Payment Option */}
           <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-3.5">
             <p className="typo-label text-[var(--color-primary)]">
-              4. Payment Option
+              {seatsSection + 2}. Payment Option
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <FormField label="Payment Mode">
                 <Dropdown
                   fullWidth
                   value={effectivePaymentMode}
-                  disabled={!workspace.canRecordPayment || group.complete || busy}
+                  disabled={!workspace.canRecordPayment || paymentEditorDisabled}
                   onChange={(v) => setPaymentMode(v as 'pay_now' | 'pay_later')}
                   options={[
                     {
@@ -1566,7 +1550,7 @@ export function BookingFlowModal({
                 />
               </FormField>
 
-              {effectivePaymentMode === 'pay_now' && (
+              {hasPayableQuote && effectivePaymentMode === 'pay_now' && (
                 <div className="sm:col-span-2">
                   <PaymentPartsEditor
                     totalInr={(paymentTotal ?? 0) / 100}
@@ -1578,7 +1562,10 @@ export function BookingFlowModal({
                 </div>
               )}
             </div>
-            {effectivePaymentMode === 'pay_now' && !group.complete && (
+            {!hasPayableQuote && (
+              <p className="typo-caption">Payment options are available once the booking price loads.</p>
+            )}
+            {hasPayableQuote && effectivePaymentMode === 'pay_now' && !group.complete && (
               <Checkbox
                 checked={partialDeposit}
                 onChange={setPartialDeposit}
@@ -1593,7 +1580,9 @@ export function BookingFlowModal({
             )}
           </div>
 
-          {!multiTable && price && <TaxBreakdown totals={price} />}
+          {!multiTable && price && (
+            <TaxBreakdown totals={{ ...price, taxInclusive: true }} />
+          )}
 
           {!multiTable && customerDifferences.length > 0 && (
             <Checkbox
@@ -1622,10 +1611,6 @@ export function BookingFlowModal({
                     ? 'loading'
                     : 'idle'
               }
-              retryQuote={() => {
-                if (skipGroupQuote) return;
-                void groupQuote.refetch();
-              }}
               onClose={() => void handleClose()}
               onSubmit={(lockSeats) => void handleSubmit(lockSeats)}
             />
@@ -1648,11 +1633,13 @@ export function BookingFlowModal({
                     </span>{' '}
                     • {count} seat(s) •{' '}
                     <span className="font-semibold text-[var(--color-primary)]">
-                      {quote.currentData
-                        ? formatPrice(quote.currentData.amountMinorUnits)
-                        : quote.isError
-                          ? 'Price unavailable'
-                          : 'Loading price…'}
+                      {quote.isError
+                        ? 'Price unavailable'
+                        : !customPriceValid
+                          ? 'Enter a valid price and discount'
+                          : quote.currentData
+                            ? formatPrice(quote.currentData.amountMinorUnits)
+                            : 'Loading price…'}
                     </span>
                   </>
                 ) : hasEnded ? (

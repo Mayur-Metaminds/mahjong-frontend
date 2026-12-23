@@ -27,6 +27,8 @@ export interface BookingRecord extends TaxTotals {
   group?: Omit<BookingGroup, 'bookings'> & {
     bookings: (BookingGroup['bookings'][number] & { tableName: string })[];
   };
+  discountAmountMinorUnits?: number;
+  discountReason?: string | null;
   id: string;
   ref: string;
   flow: BookingFlowType;
@@ -35,6 +37,7 @@ export interface BookingRecord extends TaxTotals {
   skill: string;
   slotLabel: string;
   tableName: string;
+  slotDate: string | null;
   seatsBooked: number;
   seatNumbers?: number[];
   maxSeats: number;
@@ -68,6 +71,7 @@ export const INITIAL_BOOKINGS: BookingRecord[] = [
     hostName: 'Wei Lin',
     format: 'Hong Kong',
     skill: 'Intermediate',
+    slotDate: '2026-12-23',
     slotLabel: 'Afternoon (12:30 – 15:30)',
     tableName: 'Table 01',
     seatsBooked: 4,
@@ -84,6 +88,7 @@ export const INITIAL_BOOKINGS: BookingRecord[] = [
     hostName: 'Mei Tan',
     format: 'Singaporean',
     skill: 'Beginner',
+    slotDate: '2026-12-23',
     slotLabel: 'Afternoon (12:30 – 15:30)',
     tableName: 'Table 02',
     seatsBooked: 2,
@@ -102,6 +107,7 @@ export const INITIAL_BOOKINGS: BookingRecord[] = [
     hostName: 'Chloe Ng',
     format: 'Singaporean',
     skill: 'Advanced',
+    slotDate: '2026-12-23',
     slotLabel: 'Afternoon (12:30 – 15:30)',
     tableName: 'VIP Jade',
     seatsBooked: 4,

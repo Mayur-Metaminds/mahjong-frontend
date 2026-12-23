@@ -11,6 +11,8 @@ interface DateTimeButtonProps {
   value: string;
   onChange: (value: string) => void;
   label?: string;
+  'aria-label'?: string;
+  minuteStep?: 1 | 15;
   color?: DateTimeColor;
   size?: 'sm' | 'md';
   min?: string;
@@ -114,6 +116,8 @@ export function DateTimeButton({
   value,
   onChange,
   label,
+  'aria-label': ariaLabel,
+  minuteStep = 15,
   color = 'neutral',
   size = 'md',
   min,
@@ -138,16 +142,17 @@ export function DateTimeButton({
   const updatePosition = () => {
     const rect = triggerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const estHeight = mode === 'time' ? 250 : 290;
-    const estWidth = mode === 'datetime' ? 460 : mode === 'date' ? 270 : 220;
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const top =
-      spaceBelow < estHeight && rect.top > estHeight
-        ? rect.top - estHeight - 6
-        : rect.bottom + 6;
+    const height = popoverRef.current?.offsetHeight ?? 290;
+    const width = popoverRef.current?.offsetWidth ?? 270;
+    const below = rect.bottom + 6;
+    const preferredTop =
+      window.innerHeight - below < height && rect.top >= height + 8
+        ? rect.top - height - 6
+        : below;
+    const top = Math.max(8, Math.min(preferredTop, window.innerHeight - height - 8));
     const left = Math.min(
       Math.max(8, rect.left),
-      Math.max(8, window.innerWidth - estWidth - 8),
+      Math.max(8, window.innerWidth - width - 8),
     );
     setCoords({ top, left });
   };
@@ -165,17 +170,21 @@ export function DateTimeButton({
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     window.addEventListener('resize', updatePosition);
     window.addEventListener('scroll', updatePosition, true);
     document.addEventListener('mousedown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
       document.removeEventListener('mousedown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
     };
   }, [open, mode]);
 
@@ -225,7 +234,7 @@ export function DateTimeButton({
   };
 
   const hours = Array.from({ length: 24 }, (_, i) => i);
-  const minutes = [0, 15, 30, 45];
+  const minutes = Array.from({ length: 60 / minuteStep }, (_, index) => index * minuteStep);
 
   return (
     <div ref={containerRef} className={`relative inline-flex items-center gap-2 ${className}`}>
@@ -236,9 +245,11 @@ export function DateTimeButton({
       <button
         ref={triggerRef}
         type="button"
+        aria-label={ariaLabel && `${ariaLabel}, ${formatDisplay(value, mode)}`}
+        aria-expanded={open}
         disabled={disabled}
         onClick={() => !disabled && setOpen((o) => !o)}
-        className={`inline-flex items-center border font-medium whitespace-nowrap transition-colors focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] focus-visible:outline-none ${
+        className={`inline-flex flex-1 items-center gap-2 border font-medium whitespace-nowrap transition-colors focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] focus-visible:outline-none ${
           disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
         } ${colorClasses[color]} ${sizeClasses[size]}`}
       >
@@ -261,7 +272,7 @@ export function DateTimeButton({
               borderColor: 'var(--border-default)',
               boxShadow: 'var(--shadow-md)',
             }}
-            className="fixed z-[100] rounded-[var(--radius-lg)] border p-3.5 text-[var(--text-primary)]"
+            className="fixed z-[100] max-h-[calc(100dvh-16px)] max-w-[calc(100vw-16px)] overflow-y-auto rounded-[var(--radius-lg)] border p-3.5 text-[var(--text-primary)]"
           >
           <div className="flex flex-col gap-4 sm:flex-row">
             {/* Date Calendar Picker */}
@@ -423,7 +434,7 @@ export function DateTimeButton({
                   </div>
 
                   {/* Minutes */}
-                  <div className="space-y-1 rounded-[var(--radius-sm)] border border-[var(--border-default)] p-1">
+                  <div className="sidebar-scroll max-h-44 space-y-1 overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--border-default)] p-1">
                     {minutes.map((m) => (
                       <button
                         key={m}
@@ -443,7 +454,11 @@ export function DateTimeButton({
 
                 <button
                   type="button"
-                  onClick={() => setOpen(false)}
+                  onClick={() => {
+                    if (mode === 'datetime' && !value) emitTime(parsed.hour, parsed.minute);
+                    setOpen(false);
+                    triggerRef.current?.focus();
+                  }}
                   className="w-full cursor-pointer rounded-[var(--radius-sm)] bg-[var(--color-primary)] py-1.5 text-xs font-semibold text-[var(--color-primary-foreground)] hover:bg-[var(--color-primary-hover)]"
                 >
                   Done

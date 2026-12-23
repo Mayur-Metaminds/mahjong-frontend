@@ -16,6 +16,8 @@ export interface BookingFormHold extends TaxTotals {
   playerName: string;
   positions: Wind[];
   amountMinorUnits: number | null;
+  baseAmountMinorUnits?: number;
+  discountAmountMinorUnits?: number;
   scope: StoreScope;
 }
 

@@ -17,7 +17,7 @@ import {
   type ParlorTable,
 } from '@/utils/data/tables/inventory/tablesInventory';
 import type { TableBookingSelection } from '../components/TableBookingDetailsModal';
-import { bookingsApi, type Booking } from '../api/bookingsApi';
+import { bookingsApi, type Booking, type CustomTime } from '../api/bookingsApi';
 import {
   closeBookingModal,
   openBookingModal,
@@ -58,6 +58,8 @@ export function useBookings({
   slotId?: string;
   bookingId?: string;
   view?: 'table';
+  tableType?: 'Normal' | 'VIP';
+
 } = {}) {
   const confirm = useConfirmation();
   const dispatch = useAppDispatch();
@@ -93,11 +95,18 @@ export function useBookings({
       ...filters,
       page,
       limit: 10,
-      formatId: formats.find(({ name }) => name === filterFormat)?.id,
-      skillLevelId: levels.find(({ name }) => name === filterSkill)?.id,
+       formatId:
+      filterFormat === 'All'
+        ? undefined
+        : formats.find(({ name }) => name === filterFormat)?.id,
+    skillLevelId:
+      filterSkill === 'All'
+        ? undefined
+        : levels.find(({ name }) => name === filterSkill)?.id,
     },
     { skip: !ready || !!bookingId },
   );
+  const [triggerBookingsExport] = bookingsApi.useLazyBookingsQuery();
   const detail = bookingsApi.useBookingQuery(
     { ...scope, bookingId: bookingId ?? '' },
     { skip: !ready || !bookingId },
@@ -135,7 +144,10 @@ export function useBookings({
         subtotalMinorUnits: row.subtotalMinorUnits,
         totalAmountMinorUnits: row.totalAmountMinorUnits,
         taxBreakdown: row.taxBreakdown,
+        discountAmountMinorUnits: row.discountAmountMinorUnits,
+        discountReason: row.discountReason,
         id: row.id,
+        slotDate: row.slotDate,
         ref: row.group?.ref ?? row.ref ?? row.id,
         flow:
           row.bookingFlow === 'join'
@@ -184,6 +196,152 @@ export function useBookings({
           (filterSkill === 'All' || row.skill === filterSkill)),
     );
 
+  const exportBookingsCsv = async () => {
+  try {
+    const exportFilters = {
+      ...scope,
+      ...filters,
+      limit: 100,
+      formatId:
+        filterFormat === 'All'
+          ? undefined
+          : formats.find(({ name }) => name === filterFormat)?.id,
+      skillLevelId:
+        filterSkill === 'All'
+          ? undefined
+          : levels.find(({ name }) => name === filterSkill)?.id,
+    };
+
+    // Fetch every page using the same filters as the bookings table.
+    const firstPage = await triggerBookingsExport({
+      ...exportFilters,
+      page: 1,
+    }).unwrap();
+
+    const allBookings = [...firstPage.items];
+
+    for (let page = 2; page <= firstPage.meta.totalPages; page++) {
+      const result = await triggerBookingsExport({
+        ...exportFilters,
+        page,
+      }).unwrap();
+
+      allBookings.push(...result.items);
+    }
+
+    const escapeCsv = (value: unknown) =>
+      `"${String(value ?? '').replace(/"/g, '""')}"`;
+
+    const headers = [
+      'Booking Ref',
+      'Booking Date',
+      'Customer',
+      'Table',
+      'Booking Type',
+      'Format',
+      'Skill',
+      'Time Slot',
+      'Seats',
+      'Amount',
+      'Paid Amount',
+      'Remaining Amount',
+      'Payment Status',
+      'Payment Mode',
+      'Payment Method',
+      'Payment Reference',
+      'Booking Status',
+    ];
+
+    const rows = allBookings.map((row) => {
+      const summary = row.group;
+
+      const tableName =
+        summary?.bookings
+          .map(
+            (entry) =>
+              tables.find(({ id }) => id === entry.tableId)?.name ?? 'Table',
+          )
+          .join(', ') ??
+        tables.find(({ id }) => id === row.tableId)?.name ??
+        '—';
+
+      const slotLabel =
+        !row.slotTemplateId && row.slotDate
+          ? `Custom Time (${formatBookingTime(
+              row.startsAt,
+              row.endsAt,
+              timeZone,
+            )})`
+          : slots.find(({ id }) => id === row.slotTemplateId)?.label ??
+            (row.slotDate
+              ? formatBookingTime(row.startsAt, row.endsAt, timeZone)
+              : '—');
+
+      const amount = Number(
+        summary?.amountMinorUnits ?? row.amountMinorUnits ?? 0,
+      );
+
+      const paid = Number(
+        summary?.paidAmountMinorUnits ?? row.paidAmountMinorUnits ?? 0,
+      );
+
+      const paymentStatus = paymentLabel(
+        (summary?.paymentStatus ?? row.paymentStatus) as Booking['paymentStatus'],
+      );
+
+      return [
+        summary?.ref ?? row.ref ?? row.id,
+        row.slotDate ?? row.startsAt.slice(0, 10),
+        row.customerName,
+        tableName,
+        row.bookingFlow === 'join'
+          ? 'Open Join'
+          : row.bookingFlow === 'host'
+            ? 'Open Host'
+            : 'Private',
+        formats.find(({ id }) => id === row.gameFormatId)?.name ?? '—',
+        levels.find(({ id }) => id === row.skillLevelId)?.name ?? '—',
+        slotLabel,
+        summary?.bookedSeatCount ?? row.bookedSeatCount,
+        (amount / 100).toFixed(2),
+        (paid / 100).toFixed(2),
+        (Math.max(0, amount - paid) / 100).toFixed(2),
+        paymentStatus,
+        row.paymentMode ?? '—',
+        row.paymentMethod ?? '—',
+        row.paymentRef ?? '—',
+        status[summary?.status ?? row.status],
+      ];
+    });
+
+    const csv = [
+      headers.map(escapeCsv).join(','),
+      ...rows.map((row) => row.map(escapeCsv).join(',')),
+    ].join('\r\n');
+
+    const blob = new Blob(['\uFEFF', csv], {
+      type: 'text/csv;charset=utf-8;',
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = `bookings-${new Date().toISOString().slice(0, 10)}.csv`;
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    toast.success(`${allBookings.length} bookings exported successfully`);
+  } catch (error) {
+    toast.error(
+      (error as { message?: string }).message ?? 'Failed to export bookings',
+    );
+  }
+};
+
   const showBookingForm = ({ table, date, slotId }: TableBookingSelection) => {
     setTableDetails(undefined);
     setPreferredBooking({
@@ -209,6 +367,7 @@ export function useBookings({
   }
 
   return {
+    exportBookingsCsv,
     canCancel: access.allows('cancel', 'Booking', 'store'),
     canRefund: access.allows('refund', 'Payment', 'store'),
     pagination: meta
@@ -253,13 +412,14 @@ export function useBookings({
       table: ParlorTable,
       date: string,
       slotId = table.slotId,
+      customTime?: CustomTime,
     ) => {
       if (table.bookingType === 'maintenance') {
         toast.error(`${table.name} is currently under maintenance`);
         return;
       }
-      if (shouldShowTableBookings(table)) {
-        setTableDetails({ table, date, slotId });
+      if (customTime || shouldShowTableBookings(table)) {
+        setTableDetails({ table, date, slotId, customTime });
         return;
       }
       showBookingForm({ table, date, slotId });

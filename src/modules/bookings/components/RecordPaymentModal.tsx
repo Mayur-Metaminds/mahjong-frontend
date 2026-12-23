@@ -69,8 +69,8 @@ export function RecordPaymentModal({
         <TaxBreakdown
           label={booking.group ? 'Group tax breakdown' : undefined}
           totals={booking.group
-            ? { ...booking.group, totalAmountMinorUnits: booking.group.amountMinorUnits }
-            : booking}
+            ? { ...booking.group, taxInclusive: true, totalAmountMinorUnits: booking.group.amountMinorUnits }
+            : { ...booking, taxInclusive: true }}
         />
         <PaymentTimeline
           heading={booking.group ? 'Group payment history' : undefined}

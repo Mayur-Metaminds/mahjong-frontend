@@ -230,6 +230,12 @@ export default function UsersScreen() {
         );
       },
     },
+//     {
+//   key: 'testBackground',
+//   header: 'New Column Test',
+//   className: 'min-w-[450px] whitespace-nowrap',
+//   render: () => <span>Testing background overflow</span>,
+// },
   ];
 
   return (

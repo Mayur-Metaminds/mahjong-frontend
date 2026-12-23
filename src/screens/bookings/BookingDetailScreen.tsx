@@ -1,3 +1,5 @@
+import { AuditHistory } from '@/components/data-display/AuditHistory';
+import { CancelSeatsDialog } from '@/modules/bookings/components/CancelSeatsDialog';
 import { useConfirmation } from '@/lib/confirmation';
 import { formatTime } from '@/lib/formatTime';
 import { useRef, useState } from 'react';
@@ -33,6 +35,7 @@ function BookingDetail({ bookingId, management }: { bookingId: string; managemen
   const navigate = useNavigate();
   const vm = useBookings({ bookingId });
 
+  const [cancelSeatsOpen, setCancelSeatsOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [refundReason, setRefundReason] = useState('');
   const [checkedNote, setCheckedNote] = useState<'cancel' | 'refund'>();
@@ -70,6 +73,7 @@ function BookingDetail({ bookingId, management }: { bookingId: string; managemen
 
   const group = record.group;
   const customPrice = raw.group ?? raw;
+  const discount = customPrice.discountAmountMinorUnits ?? 0;
   const billStatus = group?.status ?? raw.status;
   const isCancelled = billStatus === 'cancelled';
   const isCompleted = billStatus === 'completed' || billStatus === 'no-show';
@@ -237,6 +241,20 @@ function BookingDetail({ bookingId, management }: { bookingId: string; managemen
         bookingPath={bookingPath}
       />
 
+      {vm.canCancel && (raw.bookingFlow === 'host' || raw.bookingFlow === 'join') &&
+        ['held', 'confirmed', 'checked-in'].includes(raw.status) && raw.seatPositions.length > 1 && (
+          <Button type="button" variant="secondary" onClick={() => setCancelSeatsOpen(true)}>
+            Cancel Seats
+          </Button>
+        )}
+      {cancelSeatsOpen && (
+        <CancelSeatsDialog booking={raw} scope={vm.scope} canRefund={vm.canRefund} onClose={() => setCancelSeatsOpen(false)} />
+      )}
+      {!!raw.auditHistory?.length && (
+        <Card><AuditHistory title="Booking History" entries={raw.auditHistory} /></Card>
+      )}
+
+
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -264,7 +282,7 @@ function BookingDetail({ bookingId, management }: { bookingId: string; managemen
               {isRefundPending ? 'Refund due' : isRefunded ? 'Refund recorded' : isCancelled ? 'Net paid' : 'Paid / remaining'}
             </p>
             <p className="mt-0.5 font-medium text-[var(--text-primary)]">
-              {formatPrice(isRefunded ? refunded : paid)}
+              {formatPrice(isRefundPending ? (isCancelled ? paid : Math.max(0, paid - total)) : isRefunded ? refunded : paid)}
               {!isCancelled && (remainingMinor > 0 ? ` • ${formatPrice(remainingMinor)} due` : ' • Settled')}
             </p>
           </div>
@@ -284,7 +302,19 @@ function BookingDetail({ bookingId, management }: { bookingId: string; managemen
             Custom price
           </p>
         )}
-        <TaxBreakdown totals={taxTotals} />
+        {discount > 0 && (
+          <p className="typo-caption">
+            Discount {formatPrice(discount)}{customPrice.discountReason && ` · ${customPrice.discountReason}`}
+          </p>
+        )}
+        <TaxBreakdown
+          totals={{
+            ...taxTotals,
+            taxInclusive: true,
+            discountAmountMinorUnits: discount,
+            discountReason: customPrice.discountReason,
+          }}
+        />
         <PaymentTimeline heading={group ? 'Order payment history' : undefined} payments={payments} />
         {(billStatus === 'confirmed' || billStatus === 'checked-in') &&
           isPendingPayment && (
@@ -304,7 +334,7 @@ function BookingDetail({ bookingId, management }: { bookingId: string; managemen
             />
           )}
 
-        {isCancelled && isRefundPending && vm.canRefund && (
+        {isRefundPending && vm.canRefund && (
           <div className="space-y-3 border-t border-[var(--border-default)] pt-4">
             <p className="typo-label text-[var(--color-warning)]">
               Record the refund after returning the paid amount
@@ -336,7 +366,7 @@ function BookingDetail({ bookingId, management }: { bookingId: string; managemen
                     }
                     if (await confirm({
                       title: 'Record refund',
-                      message: `Confirm that ${formatPrice(paid)} was returned to the customer.`,
+                      message: `Confirm that ${formatPrice(isCancelled ? paid : Math.max(0, paid - total))} was returned to the customer.`,
                       confirmLabel: 'Record refund',
                     })) vm.recordRefund(raw.id, refundReason);
                   }}

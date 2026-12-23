@@ -11,7 +11,6 @@ export function GroupBookingActions({
   canLock,
   canCheckout,
   quoteStatus,
-  retryQuote,
   onClose,
   onSubmit,
 }: {
@@ -28,7 +27,6 @@ export function GroupBookingActions({
   canLock: boolean;
   canCheckout: boolean;
   quoteStatus: 'idle' | 'error' | 'loading';
-  retryQuote: () => void;
   onClose: () => void;
   onSubmit: (lockSeats: boolean) => void;
 }) {
@@ -51,11 +49,6 @@ export function GroupBookingActions({
                 ? 'Loading table prices…'
                 : 'Select at least two tables to cover all requested seats.'}
       </p>
-      {quoteStatus === 'error' && (
-        <Button type="button" variant="secondary" onClick={retryQuote}>
-          Retry prices
-        </Button>
-      )}
       {group.error && (
         <p className="typo-caption text-[var(--color-danger)]" role="alert">
           {group.error}

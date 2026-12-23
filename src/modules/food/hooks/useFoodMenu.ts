@@ -105,9 +105,10 @@ const [amountSort, setAmountSort] = useState<'asc' | 'desc' | 'all'>('all');
     }
   };
 const exportMenuCsv = () => {
-  const rows = categoryFilter === 'All'
-    ? menuItems
-    : menuItems.filter((item) => item.categoryId === categoryFilter);
+  const rows =
+    categoryFilter === 'all'
+      ? menuItems
+      : menuItems.filter((item) => item.categoryId === categoryFilter);
 
   if (!rows.length) {
     toast.error('No menu items to export');
@@ -121,7 +122,7 @@ const exportMenuCsv = () => {
     'Price (INR)',
     'Availability',
     'Category Status',
-    'Dietary Classification'
+    'Dietary Classification',
   ];
 
   const escapeCsv = (value: unknown) =>

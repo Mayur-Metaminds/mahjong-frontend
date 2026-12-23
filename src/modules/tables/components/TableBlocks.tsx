@@ -1,7 +1,7 @@
 import { useConfirmation } from '@/lib/confirmation';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Button, FormField, Input, Modal } from '@/components';
+import { Button, DateTimeButton, FormField, Input, Modal } from '@/components';
 import { baseApi, type Page } from '@/lib/http/baseApi';
 import { storeHeaders, type StoreScope } from '@/modules/session/tenantApi';
 
@@ -60,6 +60,8 @@ export function TableBlocks({
 }) {
   const confirm = useConfirmation();
   const [page, setPage] = useState(1);
+  const [startsAt, setStartsAt] = useState('');
+  const [endsAt, setEndsAt] = useState('');
   const query = tableBlocks.useBlocksQuery({
     ...scope,
     tableId: table.id,
@@ -101,12 +103,14 @@ export function TableBlocks({
                 variant="secondary"
                 disabled={pending.isLoading}
                 onClick={async () => {
-                  if (await confirm({
-                    title: 'Remove maintenance block',
-                    message: `Remove the maintenance block "${block.reason}"?`,
-                    confirmLabel: 'Remove block',
-                    danger: true,
-                  }))
+                  if (
+                    await confirm({
+                      title: 'Remove maintenance block',
+                      message: `Remove the maintenance block "${block.reason}"?`,
+                      confirmLabel: 'Remove block',
+                      danger: true,
+                    })
+                  )
                     void change({ scope, tableId: table.id, blockId: block.id })
                       .unwrap()
                       .catch(report);
@@ -136,10 +140,13 @@ export function TableBlocks({
             onSubmit={(event) => {
               event.preventDefault();
               if (pending.isLoading) return;
-              const form = event.currentTarget;
-              const data = new FormData(form);
-              const start = new Date(String(data.get('startsAt')));
-              const end = new Date(String(data.get('endsAt')));
+              const data = new FormData(event.currentTarget);
+              if (!startsAt || !endsAt) {
+                toast.error('Select a start and end date and time');
+                return;
+              }
+              const start = new Date(startsAt);
+              const end = new Date(endsAt);
               if (!(end > start)) {
                 toast.error('End must be after start');
                 return;
@@ -155,19 +162,36 @@ export function TableBlocks({
               })
                 .unwrap()
                 .then(() => {
-                  form.reset();
-                  setPage(1);
                   toast.success('Maintenance block created');
+                  close();
                 })
                 .catch(report);
             }}
           >
-            <FormField label="Start (local time)" required>
-              <Input type="datetime-local" name="startsAt" required />
-            </FormField>
-            <FormField label="End (local time)" required>
-              <Input type="datetime-local" name="endsAt" required />
-            </FormField>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormField label="Start (local time)" required>
+                <DateTimeButton
+                  mode="datetime"
+                  aria-label="Start (local time)"
+                  value={startsAt}
+                  onChange={setStartsAt}
+                  minuteStep={1}
+                  disabled={pending.isLoading}
+                  className="w-full"
+                />
+              </FormField>
+              <FormField label="End (local time)" required>
+                <DateTimeButton
+                  mode="datetime"
+                  aria-label="End (local time)"
+                  value={endsAt}
+                  onChange={setEndsAt}
+                  minuteStep={1}
+                  disabled={pending.isLoading}
+                  className="w-full"
+                />
+              </FormField>
+            </div>
             <FormField label="Reason" required>
               <Input
                 name="reason"

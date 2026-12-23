@@ -5,7 +5,7 @@ import type {
   ParlorTable,
   TimeSlot,
 } from '@/utils/data/tables/inventory/tablesInventory';
-import { bookingsApi } from '../api/bookingsApi';
+import { bookingsApi, type CustomTime } from '../api/bookingsApi';
 import { SeatHoldMessage } from './SeatHoldMessage';
 import { SeatedPlayers } from './SeatedPlayers';
 import { UtensilsCrossed } from 'lucide-react';
@@ -14,6 +14,7 @@ export interface TableBookingSelection {
   table: ParlorTable;
   date: string;
   slotId: string;
+  customTime?: CustomTime;
 }
 
 export function TableBookingDetailsModal({
@@ -29,12 +30,12 @@ export function TableBookingDetailsModal({
   onOpenBooking?: () => void;
   onOpenFoodOrder?: (table: ParlorTable) => void;
 }) {
-  const { table, date, slotId } = selection;
+  const { table, date, slotId, customTime } = selection;
   const access = useTenantAccess();
   const scope = { ...access.scope, storeId: access.storeId ?? '' };
   const canRead = !!scope.storeId && access.allows('read', 'Booking', 'store');
   const query = bookingsApi.useTableSlotBookingsQuery(
-    { ...scope, date, slotId, tableId: table.id },
+    { ...scope, date, ...(customTime ?? { slotId }), tableId: table.id },
     {
       skip: !canRead,
       pollingInterval: 10_000,
@@ -82,32 +83,22 @@ export function TableBookingDetailsModal({
       title={table.name}
       subtitle="Table and player details"
       onClose={onClose}
-      // footer={
-      //   onOpenBooking && access.allows('create', 'Booking', 'store') ? (
-      //     <Button variant="secondary" onClick={onOpenBooking}>
-      //       Open Booking Form
-      //     </Button>
-      //   ) : undefined
-      // }
       footer={
-        <div className="flex w-full items-center justify-between gap-3">
-          {/* Left: Food Order */}
-          <div>
-            {/* {onOpenFoodOrder && ( */}
-            <Button variant="primary" onClick={() => onOpenFoodOrder?.(table)}>
-              <UtensilsCrossed />
-              Food Order
-            </Button>
-            {/* )} */}
+        !customTime && (onOpenFoodOrder || onOpenBooking) ? (
+          <div className="flex w-full flex-wrap justify-end gap-3">
+            {onOpenFoodOrder && (
+              <Button variant="primary" onClick={() => onOpenFoodOrder(table)}>
+                <UtensilsCrossed />
+                Food Order
+              </Button>
+            )}
+            {onOpenBooking && access.allows('create', 'Booking', 'store') && (
+              <Button variant="secondary" onClick={onOpenBooking}>
+                Open Booking Form
+              </Button>
+            )}
           </div>
-
-          {/* Right: Booking */}
-          {onOpenBooking && access.allows('create', 'Booking', 'store') && (
-            <Button variant="secondary" onClick={onOpenBooking}>
-              Open Booking Form
-            </Button>
-          )}
-        </div>
+        ) : undefined
       }
     >
       <div className="space-y-5">
@@ -125,11 +116,15 @@ export function TableBookingDetailsModal({
             <dd className="font-medium">{date}</dd>
           </div>
           <div>
-            <dt className="typo-caption">{slot?.label ?? 'Time slot'}</dt>
+            <dt className="typo-caption">
+              {customTime ? 'Custom slot' : (slot?.label ?? 'Time slot')}
+            </dt>
             <dd className="font-medium">
-              {slot
-                ? `${slot.label} (${formatTime(slot.start)}–${formatTime(slot.end)})`
-                : '—'}
+              {customTime
+                ? `${formatTime(customTime.customStartTime)}–${formatTime(customTime.customEndTime)}`
+                : slot
+                  ? `${slot.label} (${formatTime(slot.start)}–${formatTime(slot.end)})`
+                  : '—'}
             </dd>
           </div>
         </dl>
