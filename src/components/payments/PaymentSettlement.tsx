@@ -18,6 +18,7 @@ import {
   type PaymentLinkTarget,
 } from './paymentLinksApi';
 import type { PaymentInput, PaymentTransaction } from './paymentTypes';
+import { RecordManualPaymentDialog } from './RecordManualPaymentDialog';
 
 interface PaymentSettlementProps {
   target: PaymentLinkTarget;
@@ -44,6 +45,7 @@ export function PaymentSettlement({
     !!scope.storeId && access.allows('recordPayment', 'Payment', 'store');
   const [parts, setParts] = useState(() => createDefaultPaymentParts('UPI'));
   const [partial, setPartial] = useState(false);
+  const [recordOpen, setRecordOpen] = useState(false);
   const [linkAmount, setLinkAmount] = useState('');
   const [selectedUrl, setSelectedUrl] = useState<string>();
   const [qr, setQr] = useState<string>();
@@ -96,6 +98,7 @@ export function PaymentSettlement({
   );
   const shouldPoll = pending.length > 0 || creating.isLoading;
   const allowPartial = partial || available < remainingAmountMinorUnits;
+  const canEnterPayment = available > 0 || remainingAmountMinorUnits === 0;
 
   useEffect(() => {
     if (!shouldPoll || !scope.storeId) return;
@@ -188,7 +191,24 @@ export function PaymentSettlement({
         {pending.length > 0 &&
           ` · ${formatPrice(remainingAmountMinorUnits - available)} reserved by payment links`}
       </p>
-      {(available > 0 || remainingAmountMinorUnits === 0) && (
+      {target !== 'food-orders' ? (
+        <>
+          {canEnterPayment && (
+            <Button type="button" disabled={busy} onClick={() => setRecordOpen(true)}>
+              Record Payment
+            </Button>
+          )}
+          {recordOpen && (
+            <RecordManualPaymentDialog
+              remaining={remainingAmountMinorUnits}
+              available={available}
+              busy={busy}
+              onClose={() => setRecordOpen(false)}
+              onRecord={onRecord}
+            />
+          )}
+        </>
+      ) : canEnterPayment && (
         <>
           {available > 0 && available === remainingAmountMinorUnits && (
             <label className="flex items-center gap-2 text-sm">

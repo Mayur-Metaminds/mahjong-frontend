@@ -10,6 +10,7 @@ import { useStorePath } from '@/modules/session/storePath';
 
 interface RecordPaymentModalProps {
   booking: BookingRecord | null;
+  management?: boolean;
   busy?: boolean;
   onClose: () => void;
   onConfirm: (input: PaymentInput & { bookingId: string }) => Promise<boolean>;
@@ -17,11 +18,13 @@ interface RecordPaymentModalProps {
 
 export function RecordPaymentModal({
   booking,
+  management = false,
   busy,
   onClose,
   onConfirm,
 }: RecordPaymentModalProps) {
   const path = useStorePath();
+  const bookingPath = management ? 'management/bookings' : 'bookings';
   if (!booking) return null;
   const group = booking.group;
   const payments = group?.payments ?? booking.payments;
@@ -82,7 +85,7 @@ export function RecordPaymentModal({
                   key={entry.id}
                   className="flex items-center justify-between text-[var(--text-primary)]"
                 >
-                  <Link className="underline" to={path(`bookings/${entry.id}`)}>
+                  <Link className="underline" to={path(`${bookingPath}/${entry.id}`)}>
                     {entry.tableName} · #{entry.ref ?? entry.id.slice(0, 8)}
                   </Link>
                   <span className="typo-mono font-medium">
@@ -101,8 +104,9 @@ export function RecordPaymentModal({
             payments={payments}
             busy={busy}
             onRecord={async (data) => {
-              if (await onConfirm({ ...data, bookingId: booking.id }))
-                onClose();
+              const recorded = await onConfirm({ ...data, bookingId: booking.id });
+              if (recorded) onClose();
+              return recorded;
             }}
           />
         )}

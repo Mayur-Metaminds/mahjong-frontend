@@ -68,6 +68,7 @@ export function CustomerPhoneAutocomplete({
 
   const suggestions = query.currentData?.items ?? [];
   const showDropdown =
+    canQuery &&
     focused &&
     !disabled &&
     !selectedCustomerId &&
@@ -108,8 +109,8 @@ export function CustomerPhoneAutocomplete({
                 type="button"
                 role="option"
                 aria-selected={false}
-                onMouseDown={(e) => {
-                  e.preventDefault();
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
                   onSelectCustomer(item);
                   setFocused(false);
                 }}

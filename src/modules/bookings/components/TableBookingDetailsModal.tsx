@@ -7,6 +7,7 @@ import type {
 } from '@/utils/data/tables/inventory/tablesInventory';
 import { bookingsApi } from '../api/bookingsApi';
 import { SeatHoldMessage } from './SeatHoldMessage';
+import { SeatedPlayers } from './SeatedPlayers';
 import { UtensilsCrossed } from 'lucide-react';
 
 export interface TableBookingSelection {
@@ -27,14 +28,13 @@ export function TableBookingDetailsModal({
   onClose: () => void;
   onOpenBooking?: () => void;
   onOpenFoodOrder?: (table: ParlorTable) => void;
-
 }) {
   const { table, date, slotId } = selection;
   const access = useTenantAccess();
-  const storeId = access.storeId ?? '';
-  const canRead = !!storeId && access.allows('read', 'Booking', 'store');
+  const scope = { ...access.scope, storeId: access.storeId ?? '' };
+  const canRead = !!scope.storeId && access.allows('read', 'Booking', 'store');
   const query = bookingsApi.useTableSlotBookingsQuery(
-    { ...access.scope, storeId, date, slotId, tableId: table.id },
+    { ...scope, date, slotId, tableId: table.id },
     {
       skip: !canRead,
       pollingInterval: 10_000,
@@ -42,6 +42,35 @@ export function TableBookingDetailsModal({
     },
   );
   const players = query.currentData?.bookings ?? [];
+  const seatedPlayers = players.flatMap((booking) =>
+    booking.status === 'held'
+      ? []
+      : (booking.seats ?? [])
+          .filter((seat) => seat.bookingParty)
+          .map((seat) => ({ ...seat, bookingStatus: booking.status })),
+  );
+  const summaries = players.filter(
+    (booking) =>
+      booking.status === 'held' ||
+      !booking.seats?.some((seat) => seat.bookingParty),
+  );
+  const canAddCustomer =
+    seatedPlayers.some(({ seatId }) => seatId) &&
+    access.allows('create', 'CustomerProfile', 'store');
+  const formats =
+    bookingsApi.useOptionsQuery(
+      { ...scope, name: 'game-formats' },
+      {
+        skip: !canAddCustomer || !access.allows('read', 'GameFormat', 'store'),
+      },
+    ).currentData?.items ?? [];
+  const levels =
+    bookingsApi.useOptionsQuery(
+      { ...scope, name: 'skill-levels' },
+      {
+        skip: !canAddCustomer || !access.allows('read', 'SkillLevel', 'store'),
+      },
+    ).currentData?.items ?? [];
   const seatCount = players.reduce(
     (total, player) => total + player.seatCount,
     0,
@@ -61,31 +90,25 @@ export function TableBookingDetailsModal({
       //   ) : undefined
       // }
       footer={
-  <div className="flex w-full items-center justify-between gap-3">
-    {/* Left: Food Order */}
-    <div>
-      {/* {onOpenFoodOrder && ( */}
-        <Button
-          variant="primary"
-  onClick={() => onOpenFoodOrder?.(table)}
-        >
-          <UtensilsCrossed />
-          Food Order
-        </Button>
-      {/* )} */}
-    </div>
+        <div className="flex w-full items-center justify-between gap-3">
+          {/* Left: Food Order */}
+          <div>
+            {/* {onOpenFoodOrder && ( */}
+            <Button variant="primary" onClick={() => onOpenFoodOrder?.(table)}>
+              <UtensilsCrossed />
+              Food Order
+            </Button>
+            {/* )} */}
+          </div>
 
-    {/* Right: Booking */}
-    {onOpenBooking && access.allows('create', 'Booking', 'store') && (
-      <Button
-        variant="secondary"
-        onClick={onOpenBooking}
-      >
-        Open Booking Form
-      </Button>
-    )}
-  </div>
-}
+          {/* Right: Booking */}
+          {onOpenBooking && access.allows('create', 'Booking', 'store') && (
+            <Button variant="secondary" onClick={onOpenBooking}>
+              Open Booking Form
+            </Button>
+          )}
+        </div>
+      }
     >
       <div className="space-y-5">
         <dl className="grid grid-cols-2 gap-3 rounded-[var(--radius-md)] border border-[var(--border-default)] p-3.5">
@@ -104,7 +127,9 @@ export function TableBookingDetailsModal({
           <div>
             <dt className="typo-caption">{slot?.label ?? 'Time slot'}</dt>
             <dd className="font-medium">
-              {slot ? `${slot.label} (${formatTime(slot.start)}–${formatTime(slot.end)})` : '—'}
+              {slot
+                ? `${slot.label} (${formatTime(slot.start)}–${formatTime(slot.end)})`
+                : '—'}
             </dd>
           </div>
         </dl>
@@ -146,44 +171,60 @@ export function TableBookingDetailsModal({
               No current reservations for this slot.
             </p>
           ) : (
-            <ul className="divide-y divide-[var(--border-default)] rounded-[var(--radius-md)] border border-[var(--border-default)]">
-              {players.map((player) =>
-                player.status === 'held' ? (
-                  <li
-                    key={player.bookingId}
-                    className="bg-[var(--color-warning-soft)] px-3.5 py-2.5 text-sm"
-                  >
-                    <SeatHoldMessage
-                      playerName={player.playerName}
-                      seatCount={player.seatCount}
-                    />
-                  </li>
-                ) : (
-                  <li
-                    key={player.bookingId}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2.5"
-                  >
-                    <div>
-                      <p className="font-medium">{player.playerName}</p>
-                      <p className="typo-caption">
-                        {player.ref && <>{player.ref} · </>}
-                        {player.seatCount}{' '}
-                        {player.seatCount === 1 ? 'seat' : 'seats'}
-                        {player.seatPositions.length > 0 && (
-                          <span className="capitalize">
-                            {' '}
-                            · {player.seatPositions.join(', ')}
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                    <Badge tone="success">
-                      {player.status === 'checked-in' ? 'Checked in' : 'Booked'}
-                    </Badge>
-                  </li>
-                ),
+            <>
+              {seatedPlayers.length > 0 && (
+                <SeatedPlayers
+                  seats={seatedPlayers}
+                  scope={scope}
+                  format={table.format}
+                  skillLevel={table.skillLevel}
+                  formats={formats}
+                  levels={levels}
+                />
               )}
-            </ul>
+              {summaries.length > 0 && (
+                <ul className="divide-y divide-[var(--border-default)] rounded-[var(--radius-md)] border border-[var(--border-default)]">
+                  {summaries.map((player) =>
+                    player.status === 'held' ? (
+                      <li
+                        key={player.bookingId}
+                        className="bg-[var(--color-warning-soft)] px-3.5 py-2.5 text-sm"
+                      >
+                        <SeatHoldMessage
+                          playerName={player.playerName}
+                          seatCount={player.seatCount}
+                        />
+                      </li>
+                    ) : (
+                      <li
+                        key={player.bookingId}
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                      >
+                        <div>
+                          <p className="font-medium">{player.playerName}</p>
+                          <p className="typo-caption">
+                            {player.ref && <>{player.ref} · </>}
+                            {player.seatCount}{' '}
+                            {player.seatCount === 1 ? 'seat' : 'seats'}
+                            {player.seatPositions.length > 0 && (
+                              <span className="capitalize">
+                                {' '}
+                                · {player.seatPositions.join(', ')}
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                        <Badge tone="success">
+                          {player.status === 'checked-in'
+                            ? 'Checked in'
+                            : 'Booked'}
+                        </Badge>
+                      </li>
+                    ),
+                  )}
+                </ul>
+              )}
+            </>
           )}
         </div>
       </div>

@@ -219,6 +219,7 @@ export function useBookings({
           onPageChange: (page: number) => setPaging({ key: filterKey, page }),
         }
       : undefined,
+    scope,
     formats,
     levels,
     tables,

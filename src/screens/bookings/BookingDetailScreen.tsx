@@ -1,7 +1,7 @@
 import { useConfirmation } from '@/lib/confirmation';
 import { formatTime } from '@/lib/formatTime';
 import { useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CreditCard, RotateCcw, User, XCircle } from 'lucide-react';
 import {
   Badge,
@@ -16,17 +16,20 @@ import { TaxBreakdown } from '@/modules/taxes/TaxBreakdown';
 import { PaymentSettlement } from '@/components/payments/PaymentSettlement';
 import { PaymentTimeline } from '@/components/payments/PaymentTimeline';
 import { useBookings } from '@/modules/bookings';
+import {
+  BookingTableSessionDetails,
+  BookingTablesBreakdown,
+} from '@/modules/bookings/components/BookingTableSessionDetails';
 import { formatPrice } from '@/lib/formatPrice';
-import { useStorePath } from '@/modules/session/storePath';
 
-export default function BookingDetailScreen() {
+export default function BookingDetailScreen({ management = false }: { management?: boolean }) {
   const { bookingId = '' } = useParams<{ bookingId: string }>();
-  return <BookingDetail key={bookingId} bookingId={bookingId} />;
+  return <BookingDetail key={bookingId} bookingId={bookingId} management={management} />;
 }
 
-function BookingDetail({ bookingId }: { bookingId: string }) {
+function BookingDetail({ bookingId, management }: { bookingId: string; management: boolean }) {
   const confirm = useConfirmation();
-  const path = useStorePath();
+  const bookingPath = management ? 'management/bookings' : 'bookings';
   const navigate = useNavigate();
   const vm = useBookings({ bookingId });
 
@@ -218,62 +221,21 @@ function BookingDetail({ bookingId }: { bookingId: string }) {
           </dl>
         </Card>
 
-        {/* Table & Game Info */}
-        <Card className="space-y-4">
-          <h3 className="typo-h3">Table &amp; Session Details</h3>
-          <dl className="grid grid-cols-2 gap-3 text-xs">
-            <div>
-              <dt className="typo-caption">{group ? 'Selected table' : 'Table'}</dt>
-              <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                {record.tableName}
-              </dd>
-            </div>
-            <div>
-              <dt className="typo-caption">Date &amp; Time Slot</dt>
-              <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                {raw.slotDate ?? raw.startsAt.slice(0, 10)} • {slotDisplay}
-              </dd>
-            </div>
-            <div>
-              <dt className="typo-caption">Format &amp; Difficulty</dt>
-              <dd className="mt-1 flex flex-wrap gap-1.5">
-                <Badge tone="accent">{record.format}</Badge>
-                <Badge tone="neutral">{record.skill}</Badge>
-              </dd>
-            </div>
-            <div>
-              <dt className="typo-caption">Seats Booked</dt>
-              <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                {record.seatsBooked} seat(s)
-                {raw.seatPositions.length > 0 && ` (${raw.seatPositions.map((wind) => wind.toUpperCase()).join(', ')})`}
-              </dd>
-            </div>
-          </dl>
-          {group && (
-            <div className="space-y-1.5 border-t border-[var(--border-default)] pt-3 text-xs">
-              <p className="typo-caption">Tables in this Group Booking</p>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead><tr><th scope="col">Table</th><th scope="col">Seats</th><th scope="col">Status</th><th scope="col">Table charge</th></tr></thead>
-                  <tbody>
-                    {group.bookings.map((entry) => (
-                      <tr key={entry.id} className="border-t border-[var(--border-default)]">
-                        <td className="py-2 pr-2">
-                          {entry.id === raw.id ? <strong>{entry.tableName}</strong> : <Link className="underline" to={path(`bookings/${entry.id}`)}>{entry.tableName}</Link>}
-                          {entry.ref && <span className="block typo-caption">#{entry.ref}</span>}
-                        </td>
-                        <td className="pr-2">{entry.bookedSeatCount}</td>
-                        <td className="pr-2 capitalize">{entry.status.replace('-', ' ')}</td>
-                        <td>{formatPrice(entry.amountMinorUnits ?? 0)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </Card>
+        <BookingTableSessionDetails
+          booking={raw}
+          record={record}
+          slotDisplay={slotDisplay}
+        />
       </div>
+
+      <BookingTablesBreakdown
+        booking={raw}
+        record={record}
+        scope={vm.scope}
+        formats={vm.formats}
+        levels={vm.levels}
+        bookingPath={bookingPath}
+      />
 
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

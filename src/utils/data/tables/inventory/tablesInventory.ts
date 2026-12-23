@@ -1,3 +1,5 @@
+import type { BookingParty } from '@/modules/bookings/api/bookingsApi';
+
 export type SeatStatus = 'free' | 'booked' | 'held' | 'blocked';
 export type PlayingAreaId = string;
 
@@ -22,6 +24,11 @@ export interface TableSeat {
   wind: 'East' | 'South' | 'West' | 'North';
   status: SeatStatus;
   playerName?: string;
+  bookingId?: string | null;
+  seatId?: string | null;
+  playerPhone?: string | null;
+  isOriginalBooker?: boolean;
+  bookingParty?: BookingParty | null;
   playerSkill?: string;
   paymentSuccessful?: boolean;
 }

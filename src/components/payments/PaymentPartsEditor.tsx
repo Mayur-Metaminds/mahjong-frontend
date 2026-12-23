@@ -108,8 +108,9 @@ export function PaymentPartsEditor({
       amountStr: '',
       paymentRef: '',
     };
-    const halfMinor = Math.floor(totalMinor / 2);
-    const restMinor = totalMinor - halfMinor;
+    const amountToSplit = allowPartial ? toMinorUnits(first.amountStr) : totalMinor;
+    const halfMinor = Math.floor(amountToSplit / 2);
+    const restMinor = amountToSplit - halfMinor;
     const secondMethod: PaymentMethod = first.method === 'UPI' ? 'Cash' : 'UPI';
 
     onChange([
@@ -138,7 +139,7 @@ export function PaymentPartsEditor({
       {
         id: `part-${Date.now()}-${parts.length + 1}`,
         method: nextMethod,
-        amountStr: remainingMinor > 0 ? String(remainingMinor / 100) : '',
+        amountStr: !allowPartial && remainingMinor > 0 ? String(remainingMinor / 100) : '',
         paymentRef: '',
       },
     ]);
@@ -188,6 +189,7 @@ export function PaymentPartsEditor({
           <FormField label="Amount (₹)" required>
             <Input
               type="number"
+              aria-label="Payment amount in rupees"
               min={0.01}
               step={0.01}
               disabled={disabled}

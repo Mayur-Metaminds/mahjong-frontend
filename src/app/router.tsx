@@ -52,6 +52,7 @@ const CustomersScreen = lazy(
 const CustomerDetailScreen = lazy(
   () => import("@/screens/customers/CustomerDetailScreen"),
 );
+const StaffProfileScreen = lazy(() => import("@/screens/access/StaffProfileScreen"));
 const UsersScreen = lazy(() => import("@/screens/access/UsersScreen"));
 const RolesPermissionsScreen = lazy(
   () => import("@/screens/access/RolesPermissionsScreen"),
@@ -123,6 +124,7 @@ export const router = createBrowserRouter([
             { path: "bookings", element: <BookingsScreen /> },
             { path: "bookings/:bookingId", element: <BookingDetailScreen /> },
             { path: "management/bookings", element: <ManagementBookingsScreen /> },
+            { path: "management/bookings/:bookingId", element: <BookingDetailScreen management /> },
             { path: "tables", element: <TablesMapScreen /> },
             { path: "tables/manage", element: <ManageTablesScreen /> },
             { path: "tables/slots", element: <TimeSlotsScreen /> },
@@ -147,6 +149,7 @@ export const router = createBrowserRouter([
             { path: "customers", element: <CustomersScreen /> },
             { path: "customers/:customerId", element: <CustomerDetailScreen /> },
             { path: "access/users", element: <UsersScreen /> },
+            { path: "access/users/:userId", element: <StaffProfileScreen /> },
             { path: "access/roles", element: <RolesPermissionsScreen /> },
             { path: "reports", element: <ReportsScreen /> },
             { path: "settings", element: <SettingsScreen /> },

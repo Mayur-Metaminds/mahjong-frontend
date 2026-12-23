@@ -5,25 +5,49 @@ import {
   type OrganizationScope,
 } from "@/modules/session/tenantApi";
 
-export type RoleGrant = "OrgAdmin" | "StoreManager" | "StoreStaff";
+export type RoleGrant =
+  "OrgAdmin" | "StoreManager" | "StoreStaff" | `custom_${string}`;
 export interface StaffMember {
   userId: string;
   displayName?: string | null;
   email: string | null;
   mobileNumber: string | null;
   enabled: boolean;
-  roles: { role: RoleGrant | "OrgOwner"; storeId: string | null }[];
+  roles: {
+    role: RoleGrant | "OrgOwner";
+    displayName?: string | null;
+    storeId: string | null;
+  }[];
 }
-interface Role {
+export interface Role {
   id: string;
   name: string;
+  displayName: string | null;
   scope: string;
   permissions: {
     id: string;
     action: string;
     resource: string;
     enabled: boolean;
+    editable: boolean;
     fields: string[] | null;
+  }[];
+}
+interface StaffPermissionsProfile {
+  userId: string;
+  displayName: string | null;
+  email: string | null;
+  mobileNumber: string | null;
+  enabled: boolean;
+  roles: { name: string; storeId: string | null; storeName: string | null }[];
+  effective: {
+    storeId: string | null;
+    storeName: string | null;
+    permissions: {
+      action: string;
+      resource: string;
+      fields: string[] | null;
+    }[];
   }[];
 }
 type Scope = OrganizationScope & { storeId?: string };
@@ -168,6 +192,90 @@ export const accessApi = baseApi.injectEndpoints({
       providesTags: (_, __, scope) => [
         { type: "Roles", id: scope.organizationId },
       ],
+    }),
+    memberProfile: build.query<
+      StaffPermissionsProfile,
+      OrganizationScope & { userId: string }
+    >({
+      query: ({ userId, ...scope }) => ({
+        ...request(scope),
+        url: `/organization/roles/members/${userId}`,
+      }),
+      providesTags: (_, __, scope) => [
+        { type: "Members", id: scope.organizationId },
+        { type: "Roles", id: scope.organizationId },
+      ],
+    }),
+    roleUsage: build.query<
+      {
+        assignments: {
+          id: string;
+          userId: string;
+          displayName: string | null;
+          email: string | null;
+          storeId: string | null;
+          storeName: string | null;
+        }[];
+        invitations: { id: string; email: string; expiresAt: string }[];
+      },
+      OrganizationScope & { roleId: string }
+    >({
+      query: ({ roleId, ...scope }) => ({
+        ...request(scope),
+        url: `/organization/roles/${roleId}/usage`,
+      }),
+      providesTags: (_, __, scope) => [
+        { type: "Roles", id: scope.organizationId },
+        { type: "Members", id: scope.organizationId },
+      ],
+    }),
+    manageRole: build.mutation<
+      null,
+      OrganizationScope & { roleId: string } & (
+          | { action: "rename"; displayName: string }
+          | { action: "delete" }
+          | { action: "cancelInvitation"; invitationId: string }
+        )
+    >({
+      query: (input) => {
+        const url = `/organization/roles/${input.roleId}`;
+        return input.action === "rename"
+          ? {
+              ...request(input),
+              url,
+              method: "PATCH",
+              data: { displayName: input.displayName },
+            }
+          : {
+              ...request(input),
+              url:
+                input.action === "cancelInvitation"
+                  ? `${url}/invitations/${input.invitationId}`
+                  : url,
+              method: "DELETE",
+            };
+      },
+      invalidatesTags: (_, __, scope) => [
+        { type: "Roles", id: scope.organizationId },
+        { type: "Members", id: scope.organizationId },
+      ],
+    }),
+    createRole: build.mutation<
+      Role,
+      OrganizationScope & {
+        displayName: string;
+        scope: "organization" | "store";
+        starterAccess?: boolean;
+      }
+    >({
+      query: ({ displayName, scope, starterAccess, ...organization }) => ({
+        ...request(organization),
+        url: "/organization/roles",
+        method: "POST",
+        data: { displayName, scope, ...(starterAccess && { starterAccess }) },
+      }),
+      invalidatesTags: (_, error, scope) =>
+        error ? [] : [{ type: "Roles", id: scope.organizationId }],
     }),
     setPermission: build.mutation<
       unknown,

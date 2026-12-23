@@ -1,6 +1,8 @@
-import { useState } from 'react';
-import toast from 'react-hot-toast';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Link } from "react-router-dom";
+import { useStorePath } from "@/modules/session/storePath";
+import { useState } from "react";
+import toast from "react-hot-toast";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import {
   Badge,
   Button,
@@ -12,24 +14,25 @@ import {
   PageHeader,
   Tabs,
   type DataTableColumn,
-} from '@/components';
-import { useAccess } from '@/modules/access';
-import type { StaffUserRecord } from '@/utils/data/access/users/accessData';
-import type { RoleGrant } from '@/modules/access/api/accessApi';
+} from "@/components";
+import { useAccess } from "@/modules/access";
+import type { StaffUserRecord } from "@/utils/data/access/users/accessData";
+import type { RoleGrant } from "@/modules/access/api/accessApi";
 
 export default function UsersScreen() {
   const vm = useAccess();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [method, setMethod] = useState<'create' | 'invite'>('create');
-  const sendInviteEmail = method === 'invite';
-  const [displayName, setDisplayName] = useState('');
-  const [role, setRole] = useState<RoleGrant>('StoreStaff');
-  const [storeId, setStoreId] = useState('');
+  const path = useStorePath();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [method, setMethod] = useState<"create" | "invite">("create");
+  const sendInviteEmail = method === "invite";
+  const [displayName, setDisplayName] = useState("");
+  const [role, setRole] = useState<RoleGrant>("StoreStaff");
+  const [storeId, setStoreId] = useState("");
   const [editingUser, setEditingUser] = useState<StaffUserRecord | null>(null);
-  const [editName, setEditName] = useState('');
-  const [editRole, setEditRole] = useState<RoleGrant>('StoreStaff');
-  const [editStoreId, setEditStoreId] = useState('');
+  const [editName, setEditName] = useState("");
+  const [editRole, setEditRole] = useState<RoleGrant>("StoreStaff");
+  const [editStoreId, setEditStoreId] = useState("");
   const [removingUser, setRemovingUser] = useState<StaffUserRecord | null>(
     null,
   );
@@ -42,35 +45,43 @@ export default function UsersScreen() {
     vm.stores.find((store) => store.id === vm.activeStoreId) ??
     vm.stores[0];
 
-  const noStore = role !== 'OrgAdmin' && !selectedStore;
-  const noEditStore = editRole !== 'OrgAdmin' && !selectedEditStore;
+  const orgRole = vm.isOrganizationRole(role);
+  const editOrgRole = vm.isOrganizationRole(editRole);
+  const builtInOptions = [
+    { label: "Organization Admin", value: "OrgAdmin" },
+    { label: "Store Manager", value: "StoreManager" },
+    { label: "Store Staff", value: "StoreStaff" },
+  ].filter(({ value }) => vm.canAssign(value));
+  const customOptions = vm.roles
+    .filter(({ displayName, name }) => displayName && vm.canAssign(name))
+    .map(({ name, displayName }) => ({
+      label: displayName ?? name,
+      value: name,
+    }));
+  const roleOptions = [...builtInOptions, ...customOptions];
+  const noStore = !orgRole && !selectedStore;
+  const noEditStore = !editOrgRole && !selectedEditStore;
   const openAddStaff = () => {
-    setMethod('create');
-    setEmail('');
-    setPassword('');
-    setDisplayName('');
-    setRole('StoreStaff');
-    setStoreId('');
+    setMethod("create");
+    setEmail("");
+    setPassword("");
+    setDisplayName("");
+    setRole("StoreStaff");
+    setStoreId("");
     vm.setUserModalOpen(true);
   };
 
   const openEditStaff = (user: StaffUserRecord) => {
     setEditingUser(user);
     setEditName(user.name);
-    setEditRole(
-      user.role === 'OrgAdmin' ||
-        user.role === 'StoreManager' ||
-        user.role === 'StoreStaff'
-        ? user.role
-        : 'StoreStaff',
-    );
-    setEditStoreId(user.storeId ?? '');
+    setEditRole(user.role as RoleGrant);
+    setEditStoreId(user.storeId ?? "");
   };
 
   const handleUpdate = async () => {
     if (!editingUser || vm.busy) return;
     if (noEditStore) {
-      toast.error('Choose a store');
+      toast.error("Choose a store");
       return;
     }
     if (
@@ -78,7 +89,7 @@ export default function UsersScreen() {
         user: editingUser,
         displayName: editName.trim() || undefined,
         role: editRole,
-        storeId: editRole === 'OrgAdmin' ? undefined : selectedEditStore?.id,
+        storeId: editOrgRole ? undefined : selectedEditStore?.id,
       })
     ) {
       setEditingUser(null);
@@ -93,9 +104,9 @@ export default function UsersScreen() {
   };
 
   const handleCreate = async () => {
-    if (vm.busy || !email.trim()) return;
+    if (vm.busy || !email.trim() || !vm.canAssign(role)) return;
     if (noStore) {
-      toast.error('Choose a store');
+      toast.error("Choose a store");
       return;
     }
     if (sendInviteEmail) {
@@ -103,17 +114,17 @@ export default function UsersScreen() {
         await vm.inviteUser(
           email.trim(),
           role,
-          role === 'OrgAdmin' ? undefined : selectedStore?.id,
+          orgRole ? undefined : selectedStore?.id,
           displayName.trim() || undefined,
         )
       ) {
-        setEmail('');
-        setDisplayName('');
+        setEmail("");
+        setDisplayName("");
       }
       return;
     }
     if (password.length < 8) {
-      toast.error('Password must be at least 8 characters');
+      toast.error("Password must be at least 8 characters");
       return;
     }
     if (
@@ -122,20 +133,20 @@ export default function UsersScreen() {
         password,
         displayName: displayName.trim() || undefined,
         role,
-        storeId: role === 'OrgAdmin' ? undefined : selectedStore?.id,
+        storeId: orgRole ? undefined : selectedStore?.id,
       })
     ) {
-      setEmail('');
-      setPassword('');
-      setDisplayName('');
+      setEmail("");
+      setPassword("");
+      setDisplayName("");
     }
   };
 
   const columns: DataTableColumn<StaffUserRecord>[] = [
     {
-      key: 'name',
-      header: 'User',
-      className: 'px-2.5',
+      key: "name",
+      header: "User",
+      className: "px-2.5",
       sortValue: (u) => u.name,
       render: (u) => (
         <div>
@@ -145,41 +156,50 @@ export default function UsersScreen() {
       ),
     },
     {
-      key: 'phone',
-      header: 'Phone',
-      className: 'px-2.5 whitespace-nowrap',
+      key: "phone",
+      header: "Phone",
+      className: "px-2.5 whitespace-nowrap",
       render: (u) => <span className="typo-mono text-xs">{u.phone}</span>,
     },
     {
-      key: 'role',
-      header: 'Role',
-      className: 'px-2.5 whitespace-nowrap',
-      render: (u) => <Badge tone="primary">{u.role}</Badge>,
+      key: "role",
+      header: "Role",
+      className: "px-2.5 whitespace-nowrap",
+      render: (u) => <Badge tone="primary">{u.roleLabel ?? u.role}</Badge>,
     },
     {
-      key: 'store',
-      header: 'Store Scope',
-      className: 'px-2.5 whitespace-nowrap',
+      key: "store",
+      header: "Store Scope",
+      className: "px-2.5 whitespace-nowrap",
       render: (u) => <span className="text-xs">{u.storeScope}</span>,
     },
     {
-      key: 'status',
-      header: 'Status',
-      className: 'px-2.5 whitespace-nowrap',
+      key: "status",
+      header: "Status",
+      className: "px-2.5 whitespace-nowrap",
       render: (u) => (
-        <Badge tone={u.status === 'Active' ? 'success' : 'danger'}>
+        <Badge tone={u.status === "Active" ? "success" : "danger"}>
           {u.status}
         </Badge>
       ),
     },
     {
-      key: 'actions',
-      header: 'Actions',
-      className: 'px-2.5 whitespace-nowrap',
+      key: "actions",
+      header: "Actions",
+      className: "px-2.5 whitespace-nowrap",
       render: (u) => {
-        const disabled = !vm.canManage || vm.busy || u.role === 'OrgOwner';
+        const disabled = !vm.canManage || vm.busy || !vm.canAssign(u.role);
         return (
           <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap">
+            {vm.canReadOrg && u.userId && (
+              <Link
+                className="text-xs font-medium underline underline-offset-2"
+                to={path(`access/users/${u.userId}`)}
+                aria-label={`View permissions for ${u.name}`}
+              >
+                View Permissions
+              </Link>
+            )}
             <Button
               size="sm"
               variant="secondary"
@@ -191,11 +211,11 @@ export default function UsersScreen() {
             </Button>
             <Button
               size="sm"
-              variant={u.status === 'Active' ? 'danger' : 'primary'}
+              variant={u.status === "Active" ? "danger" : "primary"}
               onClick={() => void vm.toggleUserStatus(u)}
               disabled={disabled}
             >
-              {u.status === 'Active' ? 'Disable' : 'Enable'}
+              {u.status === "Active" ? "Disable" : "Enable"}
             </Button>
             <Button
               size="sm"
@@ -244,7 +264,7 @@ export default function UsersScreen() {
           }
         }
         searchPlaceholder="Search user name, email, or role..."
-        searchKeys={['name', 'email', 'role', 'storeScope']}
+        searchKeys={["name", "email", "role", "storeScope"]}
       />
 
       {vm.members.isError && <p role="alert">Could not load staff accounts.</p>}
@@ -255,8 +275,8 @@ export default function UsersScreen() {
         title="Add Staff"
         subtitle={
           sendInviteEmail
-            ? 'Access begins after the staff member accepts the invitation.'
-            : 'Create a staff account directly with an initial password.'
+            ? "Access begins after the staff member accepts the invitation."
+            : "Create a staff account directly with an initial password."
         }
       >
         <form
@@ -269,11 +289,11 @@ export default function UsersScreen() {
           <Tabs
             value={method}
             onChange={(value) =>
-              setMethod(value === 'invite' ? 'invite' : 'create')
+              setMethod(value === "invite" ? "invite" : "create")
             }
             options={[
-              { id: 'create', label: 'Create directly' },
-              { id: 'invite', label: 'Invite by email' },
+              { id: "create", label: "Create directly" },
+              { id: "invite", label: "Invite by email" },
             ]}
           />
           <FormField label="Staff Email" required>
@@ -320,26 +340,20 @@ export default function UsersScreen() {
                 ariaLabel="Staff role"
                 value={role}
                 onChange={(v) => setRole(v as RoleGrant)}
-                options={[
-                  ...(vm.canReadOrg
-                    ? [{ label: 'Organization Admin', value: 'OrgAdmin' }]
-                    : []),
-                  { label: 'Store Manager', value: 'StoreManager' },
-                  { label: 'Store Staff', value: 'StoreStaff' },
-                ]}
+                options={roleOptions}
               />
             </FormField>
-            <FormField label="Store access" required={role !== 'OrgAdmin'}>
+            <FormField label="Store access" required={!orgRole}>
               <Dropdown
                 fullWidth
                 ariaLabel="Store access"
                 placeholder="Select a store"
-                value={role === 'OrgAdmin' ? 'all' : (selectedStore?.id ?? '')}
+                value={orgRole ? "all" : (selectedStore?.id ?? "")}
                 onChange={setStoreId}
-                disabled={role === 'OrgAdmin'}
+                disabled={orgRole}
                 options={
-                  role === 'OrgAdmin'
-                    ? [{ label: 'All stores', value: 'all' }]
+                  orgRole
+                    ? [{ label: "All stores", value: "all" }]
                     : vm.stores.map(({ id, name }) => ({
                         label: name,
                         value: id,
@@ -367,14 +381,17 @@ export default function UsersScreen() {
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={vm.busy || noStore}>
+            <Button
+              type="submit"
+              disabled={vm.busy || noStore || !vm.canAssign(role)}
+            >
               {vm.busy
                 ? sendInviteEmail
-                  ? 'Creating invitation…'
-                  : 'Creating staff…'
+                  ? "Creating invitation…"
+                  : "Creating staff…"
                 : sendInviteEmail
-                  ? 'Send Invitation'
-                  : 'Create Staff'}
+                  ? "Send Invitation"
+                  : "Create Staff"}
             </Button>
           </div>
         </form>
@@ -387,7 +404,7 @@ export default function UsersScreen() {
         subtitle={
           editingUser
             ? `Update name, position, and store scope for ${editingUser.email}`
-            : ''
+            : ""
         }
       >
         <form
@@ -414,28 +431,20 @@ export default function UsersScreen() {
                 ariaLabel="Edit staff role"
                 value={editRole}
                 onChange={(v) => setEditRole(v as RoleGrant)}
-                options={[
-                  ...(vm.canReadOrg
-                    ? [{ label: 'Organization Admin', value: 'OrgAdmin' }]
-                    : []),
-                  { label: 'Store Manager', value: 'StoreManager' },
-                  { label: 'Store Staff', value: 'StoreStaff' },
-                ]}
+                options={roleOptions}
               />
             </FormField>
-            <FormField label="Store access" required={editRole !== 'OrgAdmin'}>
+            <FormField label="Store access" required={!editOrgRole}>
               <Dropdown
                 fullWidth
                 ariaLabel="Edit store access"
                 placeholder="Select a store"
-                value={
-                  editRole === 'OrgAdmin' ? 'all' : (selectedEditStore?.id ?? '')
-                }
+                value={editOrgRole ? "all" : (selectedEditStore?.id ?? "")}
                 onChange={setEditStoreId}
-                disabled={editRole === 'OrgAdmin'}
+                disabled={editOrgRole}
                 options={
-                  editRole === 'OrgAdmin'
-                    ? [{ label: 'All stores', value: 'all' }]
+                  editOrgRole
+                    ? [{ label: "All stores", value: "all" }]
                     : vm.stores.map(({ id, name }) => ({
                         label: name,
                         value: id,
@@ -457,8 +466,11 @@ export default function UsersScreen() {
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={vm.busy || noEditStore}>
-              {vm.busy ? 'Saving…' : 'Save Changes'}
+            <Button
+              type="submit"
+              disabled={vm.busy || noEditStore || !vm.canAssign(editRole)}
+            >
+              {vm.busy ? "Saving…" : "Save Changes"}
             </Button>
           </div>
         </form>
@@ -471,7 +483,7 @@ export default function UsersScreen() {
         subtitle={
           removingUser
             ? `Revoke ${removingUser.role} access for ${removingUser.name} (${removingUser.email})?`
-            : ''
+            : ""
         }
       >
         <div className="flex justify-end gap-2 pt-2">
@@ -488,7 +500,7 @@ export default function UsersScreen() {
             onClick={() => void handleRemove()}
             disabled={vm.busy}
           >
-            {vm.busy ? 'Removing…' : 'Delete Staff'}
+            {vm.busy ? "Removing…" : "Delete Staff"}
           </Button>
         </div>
       </Modal>

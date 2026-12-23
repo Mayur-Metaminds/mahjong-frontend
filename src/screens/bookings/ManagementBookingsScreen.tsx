@@ -8,7 +8,7 @@ import { BookingRulesDialog } from '@/modules/bookings/components/BookingRulesDi
 import { useTenantAccess } from '@/modules/access/hooks/useTenantAccess';
 import { TableActions } from '@/modules/tables/components/TableActions';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Copy, Edit2, Plus, UserPlus, UtensilsCrossed, Check } from 'lucide-react';
 import {
@@ -44,9 +44,11 @@ export default function ManagementBookingsScreen() {
   const [paymentTarget, setPaymentTarget] = useState<BookingRecord | null>(
     null,
   );
-  const [activeTab, setActiveTab] = useState<
-    'tables' | 'all' | 'open' | 'waitlist'
-  >('tables');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab');
+  const activeTab = tab === 'all' || tab === 'open' || tab === 'waitlist'
+    ? tab
+    : 'tables';
   const [foodOrderOpen, setFoodOrderOpen] = useState(false);
   //
   const [foodOrderTable, setFoodOrderTable] =
@@ -194,7 +196,7 @@ export default function ManagementBookingsScreen() {
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => navigate(path(`bookings/${r.id}`))}
+            onClick={() => navigate(path(`management/bookings/${r.id}`))}
           >
             <Edit2 className="h-3.5 w-3.5" />
             Edit
@@ -457,7 +459,7 @@ export default function ManagementBookingsScreen() {
                 onClick={() => {
                   if (!floorCustomSlot) return openModalForTable(table, floorDate, floorSlotId);
                   const bookingId = exactBookings.get(table.id);
-                  if (bookingId && workspace.canReadBooking) navigate(path(`bookings/${bookingId}`));
+                  if (bookingId && workspace.canReadBooking) navigate(path(`management/bookings/${bookingId}`));
                 }}
                 className={`group cursor-pointer rounded-[var(--radius-md)] border p-2.5 text-left transition-all duration-300 ${
                   isVip
@@ -642,9 +644,12 @@ export default function ManagementBookingsScreen() {
 
       <Tabs
         value={activeTab}
-        onChange={(v) =>
-          setActiveTab(v as 'tables' | 'all' | 'open' | 'waitlist')
-        }
+        onChange={(value) => {
+          const next = new URLSearchParams(searchParams);
+          if (value === 'tables') next.delete('tab');
+          else next.set('tab', value);
+          setSearchParams(next, { replace: true });
+        }}
         options={[
           {
             id: 'tables',
@@ -1006,6 +1011,7 @@ export default function ManagementBookingsScreen() {
 
       <RecordPaymentModal
         key={paymentTarget?.id}
+        management
         booking={records.find(({ id }) => id === paymentTarget?.id) ?? null}
         busy={busy}
         onClose={() => setPaymentTarget(null)}

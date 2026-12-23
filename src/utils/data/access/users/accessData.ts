@@ -12,7 +12,8 @@ export interface StaffUserRecord {
   name: string;
   email: string;
   phone: string;
-  role: StaffRoleName;
+  role: StaffRoleName | `custom_${string}`;
+  roleLabel?: string;
   storeId?: string | null;
   storeScope: string;
   status: 'Active' | 'Disabled';
@@ -20,7 +21,8 @@ export interface StaffUserRecord {
 
 export interface RolePermissionEntry {
   id: string;
-  role: StaffRoleName;
+  role: StaffRoleName | `custom_${string}`;
+  roleLabel?: string;
   scope: 'Platform' | 'Organization' | 'Store';
   description: string;
   permissions: string[];

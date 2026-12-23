@@ -12,6 +12,7 @@ import {
 } from '@/modules/customers/api/customersApi';
 import { useTablesMap } from '@/modules/tables/hooks/useTablesMap';
 import { bookingsApi, type BookingConflict, type CustomBookingTerms, type SeatPlayerInput } from '../api/bookingsApi';
+import { SeatedPlayers } from './SeatedPlayers';
 import { CoPlayerInput } from './CoPlayerInput';
 import { GroupBookingActions } from './GroupBookingActions';
 import { GroupTablePicker } from './GroupTablePicker';
@@ -159,7 +160,7 @@ export function BookingFlowModal({
   const { start, clear, releaseSeats, isReleasing } = locks;
   const hold = multiTable ? null : locks.hold;
   const group = useGroupCheckout();
-  const [groupDeposit, setGroupDeposit] = useState(false);
+  const [partialDeposit, setPartialDeposit] = useState(false);
   const [gstin, setGstin] = useState('');
   const busy = saving.isLoading || isReleasing || group.busy;
   const customerKey = useSubmissionKey();
@@ -167,8 +168,7 @@ export function BookingFlowModal({
   const [paymentMode, setPaymentMode] = useState<'pay_now' | 'pay_later'>(
     'pay_now',
   );
-  const effectivePaymentMode =
-    multiTable && !workspace.canRecordPayment ? 'pay_later' : paymentMode;
+  const effectivePaymentMode = workspace.canRecordPayment ? paymentMode : 'pay_later';
   const [paymentParts, setPaymentParts] = useState(() =>
     createDefaultPaymentParts('UPI'),
   );
@@ -411,8 +411,16 @@ export function BookingFlowModal({
   );
   const needsMismatchConsent =
     customerDifferences.length > 0 && !agreedToMismatch;
+  const seatedTable = activeTable ?? requestedTable;
+  const tableOccupancy = availability.find(({ id }) => id === seatedTable?.id);
   const seatedPlayers =
-    (liveTable ?? activeTable)?.seats.filter((s) => s.status !== 'free') ?? [];
+    (tableOccupancy ?? seatedTable)?.seats.filter((s) => s.status !== 'free') ?? [];
+  const seatedFormat = tableOccupancy?.session
+    ? workspace.formats.find(({ id }) => id === tableOccupancy.session?.gameFormatId)?.name
+    : hostedFormatName;
+  const seatedLevel = tableOccupancy?.session
+    ? workspace.levels.find(({ id }) => id === tableOccupancy.session?.skillLevelId)?.name
+    : hostedLevelName;
   const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: workspace.timeZone }).format(openedAt);
   const isToday = !workspace.date || workspace.date === todayStr;
   const currentSlotId =
@@ -513,6 +521,8 @@ export function BookingFlowModal({
       : undefined;
 
   const price = hold ?? quote.currentData;
+  const paymentTotal = multiTable ? quotedGroupTotal : (price?.amountMinorUnits ?? undefined);
+  const paymentEditorDisabled = busy || group.complete || paymentTotal === undefined;
   const displayedTableId = activeTable?.id ?? requestedTable?.id ?? '';
   const tableBookings = bookingsApi.useTableSlotBookingsQuery(
     {
@@ -663,8 +673,8 @@ export function BookingFlowModal({
     if (!lockSeats && effectivePaymentMode === 'pay_now') {
       const validated = validateAndBuildPayments(
         paymentParts,
-        quotedGroupTotal ?? 0,
-        groupDeposit,
+        paymentTotal ?? 0,
+        partialDeposit,
       );
       if (!validated.ok) {
         toast.error(validated.error);
@@ -717,10 +727,11 @@ export function BookingFlowModal({
     if (busy) return;
 
     let paymentData: PaymentInput = {};
-    if (!lockSeats && paymentMode === 'pay_now') {
+    if (!lockSeats && effectivePaymentMode === 'pay_now') {
       const validated = validateAndBuildPayments(
         paymentParts,
-        hold?.amountMinorUnits ?? quote.currentData?.amountMinorUnits ?? 0,
+        paymentTotal ?? 0,
+        partialDeposit,
       );
       if (!validated.ok) {
         toast.error(validated.error);
@@ -728,7 +739,7 @@ export function BookingFlowModal({
       }
       paymentData = validated.data;
     }
-    const payment = { paymentMode, ...paymentData };
+    const payment = { paymentMode: effectivePaymentMode, ...paymentData };
     if (hold) {
       try {
         await submitBooking({
@@ -1203,14 +1214,14 @@ export function BookingFlowModal({
             </div>
 
             {/* Current Table & Seated Players */}
-            {!multiTable && activeTable && (
+            {!multiTable && seatedTable && (
               <div className="space-y-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="typo-label text-[var(--color-primary)]">
                     Current Table & Seated Players
                   </p>
                   <span className="typo-caption">
-                    {activeTable.name} ({activeTable.areaName})
+                    {seatedTable.name} ({seatedTable.areaName})
                   </span>
                 </div>
 
@@ -1220,8 +1231,8 @@ export function BookingFlowModal({
                       Table Format & Difficulty:{' '}
                     </span>
                     <span className="font-semibold text-[var(--text-primary)]">
-                      {hostedSession
-                        ? `${hostedFormatName} • ${hostedLevelName}`
+                      {tableOccupancy?.session
+                        ? `${seatedFormat ?? 'Unavailable'} • ${seatedLevel ?? 'Unavailable'}`
                         : 'Open / Not hosted yet'}
                     </span>
                   </div>
@@ -1252,35 +1263,14 @@ export function BookingFlowModal({
                     Seated Players:
                   </span>
                   {seatedPlayers.length > 0 ? (
-                    <div className="space-y-1">
-                      {seatedPlayers.map((seat) => {
-                        const seatWind =
-                          'position' in seat ? seat.position : seat.wind;
-                        const seatSkill =
-                          ('playerSkillLevelName' in seat
-                            ? seat.playerSkillLevelName
-                            : seat.playerSkill) ?? hostedLevelName;
-                        return (
-                          <div
-                            key={'id' in seat ? seat.id : seatWind}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-[var(--text-primary)]"
-                          >
-                            <span className="font-medium">
-                              {seatWind[0]}:{' '}
-                              {seat.playerName ??
-                                (seat.status === 'held'
-                                  ? 'Held'
-                                  : seat.status === 'blocked'
-                                    ? 'Blocked'
-                                    : 'Booked')}
-                            </span>
-                            <span className="typo-caption text-[var(--text-secondary)]">
-                              {hostedFormatName ?? '—'} • {seatSkill ?? '—'}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
+                    <SeatedPlayers
+                      seats={seatedPlayers}
+                      scope={scope}
+                      format={seatedFormat}
+                      skillLevel={seatedLevel}
+                      formats={workspace.formats}
+                      levels={workspace.levels}
+                    />
                   ) : (
                     <p className="text-[var(--text-secondary)]">
                       No players seated yet
@@ -1556,10 +1546,7 @@ export function BookingFlowModal({
                 <Dropdown
                   fullWidth
                   value={effectivePaymentMode}
-                  disabled={
-                    multiTable &&
-                    (!workspace.canRecordPayment || group.complete || busy)
-                  }
+                  disabled={!workspace.canRecordPayment || group.complete || busy}
                   onChange={(v) => setPaymentMode(v as 'pay_now' | 'pay_later')}
                   options={[
                     {
@@ -1582,30 +1569,20 @@ export function BookingFlowModal({
               {effectivePaymentMode === 'pay_now' && (
                 <div className="sm:col-span-2">
                   <PaymentPartsEditor
-                    totalInr={
-                      (multiTable
-                        ? (quotedGroupTotal ?? 0)
-                        : (hold?.amountMinorUnits ??
-                          quote.currentData?.amountMinorUnits ??
-                          0)) / 100
-                    }
-                    allowPartial={multiTable && groupDeposit}
+                    totalInr={(paymentTotal ?? 0) / 100}
+                    allowPartial={partialDeposit}
                     parts={paymentParts}
                     onChange={setPaymentParts}
-                    disabled={
-                      busy ||
-                      group.complete ||
-                      (multiTable && quotedGroupTotal === undefined)
-                    }
+                    disabled={paymentEditorDisabled}
                   />
                 </div>
               )}
             </div>
-            {multiTable && effectivePaymentMode === 'pay_now' && !group.complete && (
+            {effectivePaymentMode === 'pay_now' && !group.complete && (
               <Checkbox
-                checked={groupDeposit}
-                onChange={setGroupDeposit}
-                disabled={busy}
+                checked={partialDeposit}
+                onChange={setPartialDeposit}
+                disabled={paymentEditorDisabled}
                 label="Record a partial deposit"
               />
             )}

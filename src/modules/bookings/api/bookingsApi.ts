@@ -11,6 +11,12 @@ export interface SeatPlayerInput {
 }
 
 export type Wind = 'east' | 'south' | 'west' | 'north';
+export interface BookingParty {
+  id: string;
+  bookerName: string;
+  ref: string | null;
+}
+
 export interface TableAvailability {
   areaId: string | null;
   configurationId: string;
@@ -30,6 +36,11 @@ export interface TableAvailability {
     position: Wind;
     status: 'free' | 'booked' | 'held' | 'blocked';
     playerName: string | null;
+    bookingId?: string | null;
+    seatId?: string | null;
+    playerPhone?: string | null;
+    isOriginalBooker?: boolean;
+    bookingParty?: BookingParty | null;
     playerSkillLevelName: string | null;
     paymentStatus: 'paid' | 'not_paid' | null;
   }[];
@@ -40,6 +51,10 @@ export interface TableAvailability {
     skillLevelId: string;
   } | null;
 }
+export type BookingPlayerSeat = Omit<TableAvailability['seats'][number], 'status'> & {
+  status: 'held' | 'booked' | 'released';
+};
+
 export interface TableSlotBooking {
   bookingId: string;
   ref: string | null;
@@ -48,6 +63,7 @@ export interface TableSlotBooking {
   skillLevelName: string | null;
   seatCount: number;
   seatPositions: Wind[];
+  seats?: TableAvailability['seats'];
   status: 'held' | 'confirmed' | 'checked-in';
   paymentStatus: 'paid' | 'not_paid' | null;
 }
@@ -78,6 +94,10 @@ export interface BookingGroup {
     reservedSeatCount: number;
     amountMinorUnits: number | null;
     seatPositions: Wind[];
+    gameFormatId?: string | null;
+    skillLevelId?: string | null;
+    playerSeats?: BookingPlayerSeat[];
+
     paidAmountMinorUnits: number;
     paymentStatus: Booking['paymentStatus'];
     status: Booking['status'];
@@ -86,6 +106,7 @@ export interface BookingGroup {
 }
 
 export interface Booking extends TaxTotals {
+  playerSeats?: BookingPlayerSeat[];
   seatPlayers: {
     position: Wind;
     playerName: string;
@@ -449,6 +470,19 @@ export const bookingsApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: (_, error, { scope, operation }) =>
         !error && operation === 'release' ? bookingTags(scope) : [],
+    }),
+    updateSeatPlayer: build.mutation<
+      void,
+      { scope: StoreScope; bookingId: string; seatId: string; data: SeatPlayerInput }
+    >({
+      query: ({ scope, bookingId, seatId, data }) => ({
+        url: `/store/bookings/${bookingId}/seats/${seatId}/player`,
+        method: 'PATCH',
+        data,
+        headers: storeHeaders(scope),
+      }),
+      invalidatesTags: (_, error, { scope }) =>
+        error ? [] : bookingTags(scope),
     }),
     changeBooking: build.mutation<
       Booking,
