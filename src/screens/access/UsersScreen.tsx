@@ -190,7 +190,7 @@ export default function UsersScreen() {
       render: (u) => {
         const disabled = !vm.canManage || vm.busy || !vm.canAssign(u.role);
         return (
-          <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap">
+          <div className="flex flex-nowrap items-center justify-between gap-1.5 whitespace-nowrap">
             {vm.canReadOrg && u.userId && (
               <Link
                 className="text-xs font-medium underline underline-offset-2"

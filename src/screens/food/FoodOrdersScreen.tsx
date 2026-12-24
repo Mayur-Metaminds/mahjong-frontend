@@ -23,6 +23,12 @@ const dietaryTagLabels: Record<string, string> = {
   MEAT_POULTRY: 'Meat / poultry',
   JAIN_FRIENDLY: 'Jain-friendly',
 };
+export const dietaryTagTones: Record<string, "success" | "warning" | "danger" | "neutral"> = {
+  VEGETARIAN: 'success',
+  CONTAINS_EGG: 'warning',
+  MEAT_POULTRY: 'danger',
+  JAIN_FRIENDLY: 'neutral',
+};
 
 export default function FoodOrdersScreen({
   embedded = false,
@@ -82,7 +88,7 @@ export default function FoodOrdersScreen({
     header: 'Items',
     className: 'w-[30%]',
     render: (o) => (
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-3">
         {o.items.map((item) => (
           <p
             key={item.menuItemId}
@@ -118,7 +124,8 @@ export default function FoodOrdersScreen({
           <div key={item.menuItemId} className="flex flex-wrap gap-1">
             {(item.dietaryTags ?? []).length > 0 ? (
               item.dietaryTags.map((tag) => (
-                <Badge key={tag} tone="neutral">
+                // <Badge key={tag} tone="neutral">
+                <Badge key={tag} tone={dietaryTagTones[tag] ?? "neutral"}>
                   {dietaryTagLabels[tag] ?? tag}
                 </Badge>
               ))

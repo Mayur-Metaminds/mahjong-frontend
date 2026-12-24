@@ -10,6 +10,8 @@ import { TaxRuleField } from '@/modules/taxes/TaxRuleField';
 import { MenuItemModal, useFoodMenu } from '@/modules/food';
 import type { FoodMenuItem } from '@/utils/data/food/foodData';
 
+import { dietaryTagTones } from './FoodOrdersScreen';
+
 export default function FoodMenuScreen() {
   const vm = useFoodMenu();
   const { categories } = vm;
@@ -59,7 +61,8 @@ const dietaryTagLabels: Record<string, string> = {
     <div className="flex flex-wrap gap-1.5">
       {item.dietaryTags.length > 0 ? (
         item.dietaryTags.map((tag) => (
-          <Badge key={tag} tone="neutral">
+          // <Badge key={tag} tone="neutral">
+          <Badge key={tag} tone={dietaryTagTones[tag] ?? "neutral"}>
             {dietaryTagLabels[tag] ?? tag}
           </Badge>
         ))
