@@ -12,6 +12,7 @@ import { type CustomTime } from '@/modules/bookings/api/bookingsApi';
 import { useCustomDaySlots } from '@/modules/bookings/hooks/useCustomDaySlots';
 import { CinemaSeatMap, useTablesMap } from '@/modules/tables';
 import {
+  getTableHoldLabel,
   shouldShowTableBookings,
   type PlayingAreaId,
 } from '@/utils/data/tables/inventory/tablesInventory';
@@ -41,7 +42,7 @@ export default function TablesMapScreen() {
 
   const exactBookings = new Map(workspace.availability.map(({ id, session }) => [id, session?.bookingId]));
   const visibleTables = selectedCustom && !showAll
-    ? allTables.filter(({ id }) => exactBookings.get(id))
+    ? allTables.filter((table) => exactBookings.get(table.id) || getTableHoldLabel(table))
     : allTables;
 
   return (
@@ -116,7 +117,7 @@ export default function TablesMapScreen() {
         <label className="flex items-center gap-2 text-sm">
           Show
           <select value={showAll ? 'all' : 'booked'} onChange={(event) => setShowAll(event.target.value === 'all')}>
-            <option value="booked">Booked tables only</option>
+            <option value="booked">Booked or held tables</option>
             <option value="all">All tables</option>
           </select>
         </label>
@@ -138,6 +139,10 @@ export default function TablesMapScreen() {
         onSelectTable={(id) => {
           const table = visibleTables.find((t) => t.id === id);
           if (!table) return;
+          if (table.tableHolds?.length) {
+            workspace.toggleMaintenance(table.id);
+            return;
+          }
           if (selectedCustom) {
             if (!workspace.switching && exactBookings.get(id) && workspace.canReadBooking) {
               setTableDetails({ table, date: selectedDate, slotId: table.slotId, customTime: selectedCustom });

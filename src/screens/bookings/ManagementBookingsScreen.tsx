@@ -2,12 +2,12 @@ import { formatTime } from '@/lib/formatTime';
 import { Users } from 'lucide-react';
 import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
 import { useStorePath } from '@/modules/session/storePath';
-import { shouldShowTableBookings } from '@/utils/data/tables/inventory/tablesInventory';
+import { getTableHoldLabel, shouldShowTableBookings } from '@/utils/data/tables/inventory/tablesInventory';
 import { TableBookingDetailsModal } from '@/modules/bookings/components/TableBookingDetailsModal';
 import { BookingRulesDialog } from '@/modules/bookings/components/BookingRulesDialog';
 import { useTenantAccess } from '@/modules/access/hooks/useTenantAccess';
 import { TableActions } from '@/modules/tables/components/TableActions';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Copy, Edit2, Plus, UserPlus, UtensilsCrossed, Check, Download } from 'lucide-react';
@@ -27,8 +27,8 @@ import {
   RecordPaymentModal,
   useBookings,
 } from '@/modules/bookings';
-import type { CustomTime } from '@/modules/bookings/api/bookingsApi';
 import { useCustomDaySlots } from '@/modules/bookings/hooks/useCustomDaySlots';
+import { quickFloorSearch, readQuickFloorSearch } from '@/modules/bookings/quickFloor';
 import { FoodOrderPosModal } from '@/modules/food';
 import FoodOrdersScreen from '@/screens/food/FoodOrdersScreen';
 import { useTablesMap } from '@/modules/tables';
@@ -91,9 +91,8 @@ export default function ManagementBookingsScreen() {
 
   // console.log('BOOKING RECORDS:', records);
 
-  const [chosenFloorDate, setFloorDate] = useState<string>();
-  const [floorSlotChoice, setFloorSlotId] = useState('');
-  const [floorCustomSlot, setFloorCustomSlot] = useState<CustomTime>();
+  const { date: chosenFloorDate, slotId: floorSlotChoice, customTime: floorCustomSlot, tableId: focusedTableId } =
+    readQuickFloorSearch(searchParams);
   const workspace = useTablesMap(
     chosenFloorDate,
     floorSlotChoice,
@@ -104,14 +103,22 @@ export default function ManagementBookingsScreen() {
   const floorSlotId = workspace.selectedSlotId;
   const [showAllCustomTables, setShowAllCustomTables] = useState(false);
   const exactBookings = new Map(workspace.availability.map(({ id, session }) => [id, session?.bookingId]));
-  const floorTables = floorCustomSlot && !showAllCustomTables
-    ? workspace.visibleTables.filter(({ id }) => exactBookings.get(id))
-    : workspace.visibleTables;
+  const floorTables = workspace.switching
+    ? []
+    : floorCustomSlot && !showAllCustomTables
+      ? workspace.visibleTables.filter((table) => table.id === focusedTableId || exactBookings.get(table.id) || getTableHoldLabel(table))
+      : workspace.visibleTables;
+  useEffect(() => {
+    if (focusedTableId) document.getElementById('quick-floor')?.scrollIntoView({ block: 'start' });
+  }, [focusedTableId]);
   const { slots } = workspace;
-  const floorCustomSlots = useCustomDaySlots(floorDate);
+  const savedCustomSlots = useCustomDaySlots(floorDate);
   const floorCustomKey = floorCustomSlot
     ? `${floorCustomSlot.customStartTime}-${floorCustomSlot.customEndTime}`
     : undefined;
+  const floorCustomSlots = floorCustomSlot && floorCustomKey && !savedCustomSlots.some(({ key }) => key === floorCustomKey)
+    ? [...savedCustomSlots, { ...floorCustomSlot, key: floorCustomKey }]
+    : savedCustomSlots;
   const [chosenDate, setSelectedDate] = useState<string>();
   // const [tableSlotChoice, setTableSlotId] = useState('');
   const [tableSlotChoice, setTableSlotId] = useState('all');
@@ -341,7 +348,7 @@ export default function ManagementBookingsScreen() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex flex-row gap-5">
-            <h2 className="typo-h3">Quick Floor View (All 10 Tables)</h2>
+            <h2 id="quick-floor" className="typo-h3 scroll-mt-4">Quick Floor View</h2>
              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
     <div className="flex items-center gap-1.5">
       <span className="h-3 w-3 rounded-sm bg-[var(--color-success)]" />
@@ -383,8 +390,7 @@ export default function ManagementBookingsScreen() {
               color="primary"
               value={floorDate}
               onChange={(nextDate) => {
-                setFloorDate(nextDate);
-                setFloorCustomSlot(undefined);
+                setSearchParams(quickFloorSearch(searchParams, { date: nextDate }), { replace: true });
               }}
             />
             {slots.map((slot) => (
@@ -392,8 +398,7 @@ export default function ManagementBookingsScreen() {
                 key={slot.id}
                 type="button"
                 onClick={() => {
-                  setFloorCustomSlot(undefined);
-                  setFloorSlotId(slot.id);
+                  setSearchParams(quickFloorSearch(searchParams, { date: floorDate, slotId: slot.id }), { replace: true });
                 }}
                 className={`cursor-pointer rounded-[var(--radius-md)] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                   !floorCustomKey && floorSlotId === slot.id
@@ -410,10 +415,11 @@ export default function ManagementBookingsScreen() {
                 type="button"
                 onClick={() => {
                   setShowAllCustomTables(false);
-                  setFloorCustomSlot({
-                    customStartTime: slot.customStartTime,
-                    customEndTime: slot.customEndTime,
-                  });
+                  const { customStartTime, customEndTime } = slot;
+                  setSearchParams(quickFloorSearch(searchParams, {
+                    date: floorDate,
+                    customTime: { customStartTime, customEndTime },
+                  }), { replace: true });
                 }}
                 className={`cursor-pointer rounded-[var(--radius-md)] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                   floorCustomKey === slot.key
@@ -431,11 +437,21 @@ export default function ManagementBookingsScreen() {
           <label className="flex items-center gap-2 text-sm">
             Show
             <select value={showAllCustomTables ? 'all' : 'booked'} onChange={(event) => setShowAllCustomTables(event.target.value === 'all')}>
-              <option value="booked">Booked tables only</option>
+              <option value="booked">Booked or held tables</option>
               <option value="all">All tables</option>
             </select>
           </label>
         )}
+
+        {workspace.error ? (
+          <p role="alert" className="text-sm">
+            {(workspace.availabilityError as { message?: string } | undefined)?.message ?? 'Could not load the floor.'}
+          </p>
+        ) : workspace.loading && !floorTables.length ? (
+          <p role="status" className="typo-caption">Loading tables…</p>
+        ) : !floorTables.length ? (
+          <p className="typo-caption">No tables to show for this date and time.</p>
+        ) : null}
 
         {(() => {
           const isVipTable = (t: (typeof floorTables)[number]) =>
@@ -451,6 +467,7 @@ export default function ManagementBookingsScreen() {
             table: (typeof floorTables)[number],
             isVip: boolean,
           ) => {
+            const holdLabel = getTableHoldLabel(table);
             const freeCount = table.seats.filter(
               (s) => s.status === 'free',
             ).length;
@@ -522,16 +539,19 @@ export default function ManagementBookingsScreen() {
                 key={table.id}
                 type="button"
                 onClick={() => {
+                  if (table.tableHolds?.length) return workspace.toggleMaintenance(table.id);
                   if (!floorCustomSlot) return openModalForTable(table, floorDate, floorSlotId);
                   if (!workspace.switching && exactBookings.get(table.id) && workspace.canReadBooking) {
                     openModalForTable(table, floorDate, floorSlotId, floorCustomSlot);
                   }
                 }}
                 className={`group cursor-pointer rounded-[var(--radius-md)] border p-2.5 text-left transition-all duration-300 ${
-                  isVip
+                  holdLabel
+                    ? 'border-[var(--color-warning)]/50 bg-[var(--color-warning-soft)]/55 hover:border-[var(--color-warning)]'
+                    : isVip
                     ? 'border-[var(--color-accent)]/50 bg-[var(--color-accent-soft)]/30 hover:border-[var(--color-accent)]'
                     : 'border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--color-primary)]'
-                }`}
+                } ${table.id === focusedTableId ? 'ring-2 ring-[var(--color-primary)]' : ''}`}
               >
                 {table.customBookingTime && <p className="typo-caption">Blocked by Custom Booking ({table.customBookingTime})</p>}
                 <div className="flex items-center justify-between gap-1">
@@ -540,25 +560,27 @@ export default function ManagementBookingsScreen() {
                   </span>
                   <span
                     className={`text-[10px] font-medium ${
-                      table.bookingType === 'maintenance'
+                      holdLabel
+                        ? 'text-[var(--color-warning)]'
+                        : table.bookingType === 'maintenance'
                         ? 'text-[var(--color-danger)]'
                         : isVip
                           ? 'text-[var(--color-accent)]'
                           : 'text-[var(--text-secondary)]'
                     }`}
                   >
-                    {table.bookingType === 'maintenance'
+                    {holdLabel ?? (table.bookingType === 'maintenance'
                       ? 'Maint'
-                      : `${freeCount}/${table.seats.length}`}
+                      : `${freeCount}/${table.seats.length}`)}
                   </span>
                 </div>
 
                 <p className="mt-0.5 truncate text-[10px] text-[var(--text-secondary)]">
-                  {table.bookingType === 'maintenance'
+                  {table.maintenanceReason ?? (table.bookingType === 'maintenance'
                     ? 'Maintenance'
                     : freeCount === 4
                       ? 'Open • Any Format'
-                      : `${table.format} • ${table.skillLevel ?? 'Intermediate'}`}
+                      : `${table.format} • ${table.skillLevel ?? 'Intermediate'}`)}
                 </p>
 
                 {/* Top-down 4-seat floor-plan visual (symmetrical 96x96 geometry) */}
@@ -892,8 +914,11 @@ export default function ManagementBookingsScreen() {
                 const freeCount = t.seats.filter(
                   (s) => s.status === 'free',
                 ).length;
+                const holdLabel = getTableHoldLabel(t);
                 const isMaint = t.bookingType === 'maintenance';
-                return t.customBookingTime ? (
+                return holdLabel ? (
+                  <Badge tone="warning">{holdLabel}</Badge>
+                ) : t.customBookingTime ? (
                   <Badge tone="warning">Blocked by Custom Booking ({t.customBookingTime})</Badge>
                 ) : isMaint ? (
                   <Badge tone="danger">Blocked</Badge>
@@ -924,9 +949,11 @@ export default function ManagementBookingsScreen() {
                         ? 'primary'
                         : 'secondary'
                     }
-                    onClick={() => openModalForTable(t, selectedDate, t.slotId)}
+                    onClick={() => t.tableHolds?.length ? available.toggleMaintenance(t.id) : openModalForTable(t, selectedDate, t.slotId)}
                   >
-                    {isMaint
+                    {t.tableHolds?.length
+                      ? 'Manage hold'
+                      : isMaint
                       ? 'Manage'
                       : showsDetails
                         ? 'View'
@@ -946,6 +973,7 @@ export default function ManagementBookingsScreen() {
     columns={tableRowColumns}
     data={prioritizedTables}
     rowKey={(t) => `${t.id}:${t.slotId}`}
+    rowClassName={(table) => getTableHoldLabel(table) ? '[&>td]:bg-[var(--color-warning-soft)]!' : ''}
     stickyHeader
     pageSize={10}
     searchPlaceholder="Search table name or format..."
@@ -978,7 +1006,9 @@ export default function ManagementBookingsScreen() {
             ['Pending', 'Partially paid'].includes(r.paymentStatus)
           }
           rowClassName={(r) =>
-            r.status === 'Cancelled'
+            r.status === 'Held'
+              ? '[&>td]:bg-[var(--color-warning-soft)]!'
+              : r.status === 'Cancelled'
               ? 'bg-[var(--color-danger-soft)]/30 opacity-75'
               : ''
           }

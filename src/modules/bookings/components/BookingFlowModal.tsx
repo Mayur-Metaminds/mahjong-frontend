@@ -12,7 +12,7 @@ import {
   type Customer,
 } from '@/modules/customers/api/customersApi';
 import { useTablesMap } from '@/modules/tables/hooks/useTablesMap';
-import { bookingsApi, type BookingConflict, type CustomBookingTerms, type SeatPlayerInput } from '../api/bookingsApi';
+import { bookingsApi, type BookingConflict, type CustomBookingTerms, type CustomTime, type SeatPlayerInput } from '../api/bookingsApi';
 import { SeatedPlayers } from './SeatedPlayers';
 import { CoPlayerInput } from './CoPlayerInput';
 import { GroupBookingActions } from './GroupBookingActions';
@@ -50,6 +50,8 @@ interface BookingFlowModalProps {
   preferredTable?: string;
   initialDate?: string;
   initialSlot?: string;
+  initialTableHoldId?: string;
+  initialCustomTime?: CustomTime;
   initialFlow?: BookingFlowType;
   initialSeats?: number[];
   initialPlayerName?: string;
@@ -67,6 +69,8 @@ export function BookingFlowModal({
   preferredTable,
   initialDate,
   initialSlot,
+  initialTableHoldId,
+  initialCustomTime,
   initialFlow,
   initialSeats,
   initialPlayerName,
@@ -89,9 +93,9 @@ export function BookingFlowModal({
   const [customer, setCustomer] = useState<Customer | null>(null);
   const customerId = customer?.id ?? '';
   const [openedAt] = useState(() => new Date());
-  const [useCustomTime, setUseCustomTime] = useState(false);
-  const [customStartTime, setCustomStartTime] = useState('');
-  const [customEndTime, setCustomEndTime] = useState('');
+  const [useCustomTime, setUseCustomTime] = useState(!!initialCustomTime);
+  const [customStartTime, setCustomStartTime] = useState(initialCustomTime?.customStartTime ?? '');
+  const [customEndTime, setCustomEndTime] = useState(initialCustomTime?.customEndTime ?? '');
   const [customPricing, setCustomPricing] = useState(false);
   const [priceDraft, setPriceDraft] = useState<PriceDraft>({});
   const [customPriceReason, setCustomPriceReason] = useState('');
@@ -107,7 +111,7 @@ export function BookingFlowModal({
     return () => window.clearTimeout(timer);
   }, [review.note]);
   const customTime = useCustomTime ? { customStartTime, customEndTime } : undefined;
-  const workspace = useTablesMap(date || undefined, slotId, open, customTime);
+  const workspace = useTablesMap(date || undefined, slotId, open, customTime, initialTableHoldId);
   const { scope, ready, slots, visibleTables, availability, hasEnded } = workspace;
   const flow = useCustomTime ? 'private' : standardFlow;
   const bookingWindow = customTime ?? { slotId: workspace.selectedSlotId };
@@ -162,6 +166,7 @@ export function BookingFlowModal({
   const availableTables = hasEnded
     ? []
     : visibleTables.filter(({ id }) => {
+        if (initialTableHoldId && id !== preferredTable) return false;
         const table = availability.find((item) => item.id === id);
         if (!table || table.isBookable === false) return false;
         if (useCustomTime)
@@ -404,6 +409,7 @@ export function BookingFlowModal({
     ...scope,
     date: workspace.date,
     ...bookingWindow,
+    tableHoldId: initialTableHoldId,
     ...adjustment,
     priceIncludesTax: true,
     tableId: activeTable?.id ?? '',
@@ -830,6 +836,7 @@ export function BookingFlowModal({
             ...bookingWindow,
             ...overrideOptions,
             tableId: activeTable.id,
+            tableHoldId: initialTableHoldId,
             bookingFlow: bookingMode,
             gameFormatId: activeFormat,
             skillLevelId: activeLevel,

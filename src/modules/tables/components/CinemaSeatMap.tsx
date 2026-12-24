@@ -3,6 +3,7 @@ import { Clock, Edit2 } from 'lucide-react';
 import { Badge, Button, Card } from '@/components';
 import {
   getSlotById,
+  getTableHoldLabel,
   type ParlorTable,
   type SeatStatus,
   type TimeSlot,
@@ -78,12 +79,19 @@ export function CinemaSeatMap({
             (table.areaId === 'vip-suite' ||
               table.name.toLowerCase().includes('vip')));
         const vipTint = vipSuite ? vipTintStyles[vipSuite] : null;
+        const holdLabel = getTableHoldLabel(table);
+        const blocked = !!table.customBookingTime || table.bookingType === 'maintenance';
+        const tint = holdLabel
+          ? 'bg-[var(--color-warning-soft)]/55'
+          : vipTint && `bg-gradient-to-b ${vipTint.gradient} to-transparent`;
         return (
           <SlideUpItem key={table.id} delay={0.5 + index * 0.1}>
           <Card
             key={table.id}
             className={`cursor-pointer transition-all h-[100%] ${
-              isVip
+              holdLabel
+                ? 'ring-1 ring-[var(--color-warning)]/45'
+                : isVip
                 ? `bg-[var(--color-accent-soft)]/35 ${
                     vipTint?.border ??
                     'border-[var(--color-accent)]/50 hover:border-[var(--color-accent)]'
@@ -91,10 +99,10 @@ export function CinemaSeatMap({
                 : 'hover:border-[var(--color-primary)]'
             }`}
           >
-            {vipTint && (
+            {tint && (
               <div
                 aria-hidden="true"
-                className={`pointer-events-none absolute inset-0 z-0 rounded-[var(--radius-lg)] bg-gradient-to-b ${vipTint.gradient} to-transparent`}
+                className={`pointer-events-none absolute inset-0 z-0 rounded-[var(--radius-lg)] ${tint}`}
               />
             )}
             <div
@@ -129,11 +137,9 @@ export function CinemaSeatMap({
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                   <Badge tone={
-                    table.customBookingTime || table.bookingType === 'maintenance'
-                      ? 'danger' : freeCount === 0 ? 'primary' : 'success'
+                    holdLabel ? 'warning' : blocked ? 'danger' : freeCount === 0 ? 'primary' : 'success'
                   }>
-                    {table.customBookingTime || table.bookingType === 'maintenance'
-                      ? 'Blocked' : `${freeCount}/${table.seats.length} Free`}
+                    {holdLabel ?? (blocked ? 'Blocked' : `${freeCount}/${table.seats.length} Free`)}
                   </Badge>
                   {onEditTable && (
                     <Button
@@ -162,12 +168,14 @@ export function CinemaSeatMap({
                 {/* Center Table Surface */}
                 <div
                   className={`flex h-16 w-28 items-center justify-center rounded-[var(--radius-md)] border text-xs font-medium ${
-                    isVip
+                    holdLabel
+                      ? 'border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--color-warning)]'
+                      : isVip
                       ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] font-semibold text-[var(--color-accent)]'
                       : 'border-[var(--border-strong)] bg-[var(--bg-muted)] text-[var(--text-secondary)]'
                   }`}
                 >
-                  {table.bookingType === 'maintenance' ? 'MAINT' : table.name}
+                  {table.tableHolds?.length ? 'HELD' : table.bookingType === 'maintenance' ? 'MAINT' : table.name}
                 </div>
 
                 {/* North, South, West, East Seats */}

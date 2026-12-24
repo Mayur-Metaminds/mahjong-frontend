@@ -43,11 +43,11 @@ export default function CustomersScreen() {
   const canUpdate =
     !!access.storeId && access.allows('update', 'CustomerProfile', 'store');
 
-  const formatsQuery = bookingsApi.useAllGameOptionsQuery(
+  const formatsQuery = bookingsApi.useAllOptionsQuery(
     { ...scope, name: 'game-formats' },
     { skip: !access.storeId || !access.allows('read', 'GameFormat', 'store') },
   );
-  const levelsQuery = bookingsApi.useAllGameOptionsQuery(
+  const levelsQuery = bookingsApi.useAllOptionsQuery(
     { ...scope, name: 'skill-levels' },
     { skip: !access.storeId || !access.allows('read', 'SkillLevel', 'store') },
   );

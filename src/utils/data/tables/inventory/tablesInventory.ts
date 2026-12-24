@@ -50,8 +50,14 @@ export interface ParlorTable {
   customBookingTime?: string;
   bookingType?: 'private' | 'open' | 'maintenance';
   maintenanceReason?: string;
+  tableHolds?: { id: string; startsAt: string; endsAt: string }[];
   seats: TableSeat[];
   sku?: string;
+}
+
+export function getTableHoldLabel(table: ParlorTable) {
+  if (table.tableHolds?.length) return 'Staff hold';
+  if (table.seats.some(({ status }) => status === 'held')) return 'Seats held';
 }
 
 export function shouldShowTableBookings(table: ParlorTable) {

@@ -4,12 +4,14 @@ import toast from 'react-hot-toast';
 import { Button, DateTimeButton, FormField, Input, Modal } from '@/components';
 import { baseApi, type Page } from '@/lib/http/baseApi';
 import { storeHeaders, type StoreScope } from '@/modules/session/tenantApi';
+import type { TableShiftHold } from '@/modules/bookings/api/bookingsApi';
 
 interface Block {
   id: string;
   startsAt: string;
   endsAt: string;
   reason: string;
+  isShiftHold?: boolean;
 }
 const blockPath = (tableId: string) => `/store/tables/${tableId}/blocks`;
 const tableBlocks = baseApi.injectEndpoints({
@@ -50,6 +52,7 @@ export function TableBlocks({
   create,
   remove,
   initialReason,
+  onUseHold,
 }: {
   scope: StoreScope;
   table: { id: string; name?: string };
@@ -57,6 +60,7 @@ export function TableBlocks({
   create: boolean;
   remove: boolean;
   initialReason?: string;
+  onUseHold?: (hold: TableShiftHold) => void;
 }) {
   const confirm = useConfirmation();
   const [page, setPage] = useState(1);
@@ -75,7 +79,7 @@ export function TableBlocks({
     <Modal
       open
       onClose={close}
-      title={`Maintenance · ${table.name ?? table.id}`}
+      title={`Table Holds and Maintenance · ${table.name ?? table.id}`}
     >
       <div className="space-y-3">
         {query.isError && (
@@ -91,34 +95,53 @@ export function TableBlocks({
             key={block.id}
           >
             <div>
-              <p>{block.reason}</p>
+              <p>{block.isShiftHold ? 'Staff hold' : block.reason}</p>
               <p className="typo-caption">
                 {new Date(block.startsAt).toLocaleString()} –{' '}
                 {new Date(block.endsAt).toLocaleString()}
               </p>
             </div>
-            {remove && (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={pending.isLoading}
-                onClick={async () => {
-                  if (
-                    await confirm({
-                      title: 'Remove maintenance block',
-                      message: `Remove the maintenance block "${block.reason}"?`,
-                      confirmLabel: 'Remove block',
-                      danger: true,
-                    })
-                  )
-                    void change({ scope, tableId: table.id, blockId: block.id })
-                      .unwrap()
-                      .catch(report);
-                }}
-              >
-                Remove
-              </Button>
-            )}
+            <div className="flex flex-wrap gap-2">
+              {block.isShiftHold &&
+                onUseHold &&
+                new Date(block.endsAt) > new Date() && (
+                  <Button size="sm" onClick={() => onUseHold(block)}>
+                    Use Hold
+                  </Button>
+                )}
+              {remove && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={pending.isLoading}
+                  onClick={async () => {
+                    if (
+                      await confirm({
+                        title: block.isShiftHold
+                          ? 'Release table hold'
+                          : 'Remove maintenance block',
+                        message: block.isShiftHold
+                          ? 'Make this table window available for booking?'
+                          : `Remove the maintenance block "${block.reason}"?`,
+                        confirmLabel: block.isShiftHold
+                          ? 'Release hold'
+                          : 'Remove block',
+                        danger: true,
+                      })
+                    )
+                      void change({
+                        scope,
+                        tableId: table.id,
+                        blockId: block.id,
+                      })
+                        .unwrap()
+                        .catch(report);
+                  }}
+                >
+                  {block.isShiftHold ? 'Release Hold' : 'Remove'}
+                </Button>
+              )}
+            </div>
           </div>
         ))}
         {data && data.meta.totalPages > 1 && (

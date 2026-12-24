@@ -7,9 +7,10 @@ Upgrade the existing single-table, free-only `reassign-table` flow into a comple
 - **Conflict detection & resolution** when the target table/window is busy:
   1. **Swap (`A ↔ B`)** with the conflicting booking (checking **before and after** turnaround windows on *both* tables).
   2. **Chain Shift** (move the conflicting booking to a free table first, then move this booking in — atomically).
-  3. **Override & Cancel** the conflicting booking(s) with an explicit **Refund** or **Do Not Refund** choice.
-  4. **Cancel** the operation cleanly.
-- **Hold protection:** Atomic row locking during shift/swap plus an optional **"Hold vacated table"** option so the vacated/target table is not cancelled or grabbed by someone else mid-shift.
+  3. **Override & Cancel** the reviewed conflicting bookings and mark any paid balance as **Refund pending** for manual processing.
+  4. **Hold for Later** to save the proposed shift and keep the existing seat assignments until staff resume it.
+  5. **Cancel** the operation cleanly.
+- **Hold protection** includes row locking during execution and an optional **Hold Vacated Table** action for staff who need to keep the freed table reserved after the shift.
 - **Food order safety:** Table shifting is primarily used before food orders/settlement; settled food orders are never modified, and any linked open `FoodOrder` keeps its `bookingId` intact for the Unified Bill.
 
 ---
@@ -18,7 +19,7 @@ Upgrade the existing single-table, free-only `reassign-table` flow into a comple
 
 ### 2.1 Duration & Store Hours
 - **Locked duration:** `durationMs = currentEndsAt.getTime() - currentStartsAt.getTime()`. If `newStartsAt` is provided, `newEndsAt = new Date(newStartsAt.getTime() + durationMs)`.
-- Validate `newStartsAt` / `newEndsAt` against store operating hours (and reject or require override if crossing closing time / midnight).
+- Validate `newStartsAt` and `newEndsAt` against the store's operating hours. Reject shifts outside the operating window for the destination date. Keep a standard slot only when both shifted times match an effective slot. Private bookings can shift to custom time.
 - Only active bookings (`confirmed`, `checked-in`, or `held`) can be shifted; `cancelled`, `completed`, and `no-show` bookings are rejected.
 
 ### 2.2 Turnaround Buffer (Before & After)
@@ -38,7 +39,8 @@ Upgrade the existing single-table, free-only `reassign-table` flow into a comple
 
 ### 2.4 Seat Mapping & Table Type Differences
 - Reject if `targetTable.maxPlayers < booking.bookedSeatCount`.
-- For open/shared tables, allow remapping `seatPositions` (`N`, `E`, `S`, `W`) if the same seat letters are occupied on the target table.
+- For a compatible open/shared session, check the requested `seatPositions` against active held and booked seats. Return `hasSeatConflict` and the conflicting positions. For example, if staff request `N/E` and those two seats are booked, flag `N/E` and show `S/W` as available if both are free and fit the booking. Recheck after remapping. Bookings on seats outside the request do not block the move.
+- For a one-booking move between shared sessions, transfer only that booking and its seat roster. Updating the source `TableSession.tableId` would move every booking in the session through the existing foreign key.
 - If `targetTable.configurationId !== sourceTable.configurationId`, surface a clear price-difference notice in the preview; keep existing paid amount intact unless an explicit adjustment is requested.
 
 ### 2.5 Group Bookings (`bookingOrderId`)
@@ -46,14 +48,17 @@ Upgrade the existing single-table, free-only `reassign-table` flow into a comple
 - Time shifts on a group booking can optionally apply to the single table or all tables in the group (`applyTimeToGroup?: boolean`).
 
 ### 2.6 Override & Refund
-- Requires `override:Booking` permission + non-empty `overrideNote`.
-- `refundConflicting: boolean`:
-  - `true`: Cancels conflicting booking(s) and records/initiates refund for paid amounts.
-  - `false`: Cancels conflicting booking(s) without issuing an automatic refund (logged in audit).
+- Requires booking cancel and override permissions, a non-empty `overrideNote`, and explicit confirmation of the exact affected bookings. Show all affected lines when an override would cancel a group order. Checked-in bookings are ineligible for cancellation.
+- Cancel the reviewed conflicts and apply the existing cancellation payment statuses in the same transaction as the shift. Paid bookings or orders with a refundable balance enter `refund_pending`. Unpaid cancellations enter `cancelled`.
+- Staff process the payment manually through the existing refund workflow. For an online payment, staff use the payment provider. Automated refund initiation is a later feature.
 
 ### 2.7 Hold Option
 - **During shift/swap:** Lock all involved `GameTable` rows in **sorted UUID order** (`FOR UPDATE`) inside one transaction to eliminate double-booking races.
-- **After shift (`holdVacatedTable?: boolean`):** Optionally create/keep a short hold on the vacated table (using store `holdTtlMinutes` or explicit duration) so no one books it immediately while staff completes table adjustments.
+- **Hold for Later:** Save the booking, proposed table, window, and requested seats as a pending shift. The source booking and any conflicting bookings keep their existing table, seats, and payment status. The occupied target remains reserved by its existing bookings. Staff can reopen the saved shift after refreshing or signing back in, change the destination or seats, get a fresh preview, and confirm or release the pending shift. A failed confirmation leaves it available to resume.
+- **Hold Vacated Table (`holdVacatedTable?: boolean`):** A successful shift can create a staff reservation for the freed source table and its original booking window. The hold stays until staff use it or release it. The reservation applies only to that window and uses no checkout hold TTL. Offer it only when the entire source table is free in that window after the move. If a swap or another booking would occupy the source, explain why the hold is unavailable.
+- Use or release a staff hold explicitly. When using it for a booking or shift, consume it in the same transaction as the move or allocation. The floor and availability views show the held window, and other requests cannot allocate it.
+
+**Example.** Staff want to move a two-seat booking to `N/E` on Table 02, but another customer has already booked those seats. Staff can select free `S/W`, save the shift and resume it later, or confirm an authorized cancellation that moves the other customer's paid balance to **Refund pending**. If the original table becomes empty after the move, staff can keep its freed booking window on hold for a later allocation.
 
 ---
 
@@ -67,14 +72,17 @@ Upgrade the existing single-table, free-only `reassign-table` flow into a comple
 2. `ShiftBookingV1Dto extends ShiftBookingPreviewV1Dto`:
    - `mode: 'move' | 'swap' | 'chain_move' | 'override'`
    - `chainMovements?: Array<{ bookingId: string; targetTableId: string }>` (required when `mode === 'chain_move'`)
-   - `refundConflicting?: boolean` (used when `mode === 'override'`)
+   - `reviewedConflictIds?: string[]` (required when `mode === 'override'`)
    - `overrideNote?: string` (required when `mode === 'override'`)
    - `holdVacatedTable?: boolean`
    - `applyTimeToGroup?: boolean`
+   - `shiftHoldId?: string` (when resuming a saved shift)
+   - `tableHoldId?: string` (when using a staff hold on the destination window)
 
 ### 3.2 Controller (`src/modules/bookings/controllers/bookings.v1.controller.ts`)
 - `POST /store/bookings/:bookingId/shift/preview` (`@RequirePermission({ scope: 'store', action: 'update', resource: 'Booking' })`)
-- `POST /store/bookings/:bookingId/shift` (`@RequirePermission({ scope: 'store', action: 'update', resource: 'Booking' })`; additionally asserts `override:Booking` in service when `mode === 'override'`)
+- `POST /store/bookings/:bookingId/shift` (requires booking update permission and additionally checks cancel and override permissions in override mode)
+- Add save, read, and release operations for a pending shift scoped to its booking and store. Expose staff table holds in the table availability response with an ID for later use or release.
 
 ### 3.3 Repository & Service (`bookings.repository.ts`, `bookings.service.ts`)
 - **Preview (`previewShift`):**
@@ -83,12 +91,12 @@ Upgrade the existing single-table, free-only `reassign-table` flow into a comple
   - If 1 conflicting booking exists, checks `swapEligible` (checks `Table A` around conflicting booking's `[startsAt - turnaroundMs, endsAt + turnaroundMs]` excluding source booking, plus capacity/mode).
   - Finds `freeTablesForConflicting` (other active tables free during conflicting booking's padded window with sufficient capacity) for `chain_move`.
   - Warns if open/unsettled `FoodOrder` rows are linked to the booking.
-  - Returns `{ canShiftDirectly, targetEndsAt, conflicts, swapEligible, swapBlockReason, freeTablesForConflicting, linkedOpenFoodOrderCount, priceDifferenceMinorUnits }`.
+  - Returns `{ canShiftDirectly, targetEndsAt, hasSeatConflict, conflictingSeatPositions, availableSeatPositions, conflicts, swapEligible, swapBlockReason, freeTablesForConflicting, linkedOpenFoodOrderCount, priceDifferenceMinorUnits }`. Each override preview includes the full set of booking IDs staff would cancel.
 - **Execute (`executeShift`):**
   - Locks all involved table IDs in sorted order inside `this.write(...)` transaction.
-  - Re-validates the chosen `mode` (`move` / `swap` / `chain_move` / `override`) against live locked rows.
+  - Revalidates the chosen `mode` (`move` / `swap` / `chain_move` / `override`) against live locked rows. Return a conflict and require a new preview if the reviewed bookings changed.
   - Updates `TableBooking` / `TableSession` table references, seat positions, and `startsAt` / `endsAt` (preserving `FoodOrder.bookingId` and optionally updating `tableId`/`tableName` on open food orders).
-  - If `holdVacatedTable`, creates/applies hold on the vacated table.
+  - If `holdVacatedTable`, creates a staff shift hold using the existing table block inventory in the same transaction. Creating a vacated-table hold uses the existing table block permission.
   - Writes structured domain audit entries (`booking.shift`, `booking.swap`, `booking.chainShift`, `booking.overrideShift`).
 
 ---
@@ -97,23 +105,25 @@ Upgrade the existing single-table, free-only `reassign-table` flow into a comple
 
 ### 4.1 API (`src/modules/bookings/api/bookingsApi.ts`)
 - Add `previewBookingShift` mutation (`POST /store/bookings/:id/shift/preview`).
-- Add `shiftBooking` mutation (`POST /store/bookings/:id/shift`), invalidating `Bookings`, `Tables`, and `TimeSlots` tags.
+- Add `shiftBooking` mutation (`POST /store/bookings/:id/shift`) and hold operations. Invalidate the existing store `Bookings` and `Availability` tags when a shift or hold changes them.
 
-### 4.2 UI (`src/modules/bookings/components/BookingOperations.tsx` & `BookingDetailScreen.tsx`)
-Replace/upgrade the **Reassign Table** modal with **Shift / Swap Table**:
+### 4.2 UI (`src/screens/bookings/BookingDetailScreen.tsx`)
+Add **Shift / Swap Table** to the active booking detail screen.
 1. **Inputs:**
    - **Target Table** dropdown (shows all active tables, including cross-type with badge).
    - **Shift Time (optional):** Start time picker; displays auto-calculated **End Time** (`+ original duration`, read-only).
    - **Seats** selector (when target seats differ or open seats collide).
    - **Hold vacated table** checkbox.
 2. **Live Preview & Conflict Alert:**
-   - Debounced/automatic call to `previewBookingShift` when target table or start time changes.
+   - Call `previewBookingShift` when the target table, start time, or selected seats change. Confirm with the latest matching preview.
    - If **free**: shows green confirmation + **"Confirm Shift"**.
-   - If **busy**: shows Conflict Alert listing conflicting customer name(s), phone, time, and paid status, plus resolution options:
+   - If the requested seats are occupied, show **Already booked** on those seats and let staff choose available seats. For other conflicts, show the affected bookings and fields the staff member has permission to read. Offer the applicable resolution options:
      - **Swap Tables (`A ↔ B`)** (shown when `swapEligible`, or shows `swapBlockReason` e.g. *"Table A has another booking at 5:00 PM"*).
      - **Move Conflicting Booking First** (select free table from `freeTablesForConflicting` and execute `chain_move`).
-     - **Override & Cancel Conflicting Booking(s)** (requires override note + **Refund now** / **Do not refund** radio toggle).
+     - **Override & Cancel Conflicting Bookings** shows the full affected set for review and states which paid balances will move to **Refund pending**. Require an override note and confirmation.
+     - **Hold for Later** saves the shift without cancelling bookings or changing payment statuses. Show **Resume Shift** and **Release Hold** when staff return.
      - **Cancel** button.
+3. Show a held vacated table in the floor view with its reserved window and actions to use or release it.
 
 ---
 
@@ -123,7 +133,10 @@ Replace/upgrade the **Reassign Table** modal with **Shift / Swap Table**:
   - Turnaround buffer rejection (before & after).
   - Swap `A ↔ B` success and rejection when `Table A` has an adjacent booking.
   - Chain shift `B → C` then `A → B` atomicity (rollback on failure).
-  - Override with `refundConflicting: true` vs `false` + permission check.
+  - Two requested seats already booked. Verify the conflict flag, remap to free seats, and confirm that unrelated seats and bookings stay assigned.
+  - Override with paid and unpaid bookings. Check permissions, require a fresh review when the affected IDs change, and verify that a paid cancellation enters `refund_pending` without a refund transaction.
+  - Save a pending shift, reload, and resume after changing seats or table. Verify that holding alone changes no booking or payment status and that a failed resume keeps the saved shift.
+  - Hold a vacated table and verify that only its reserved window is blocked. Verify manual release and atomic use by a later booking or shift.
   - Group booking single-table shift.
 - **Frontend:** `tsc -b && vite build` + manual verification on normal, custom, and group bookings.
 
@@ -138,9 +151,10 @@ Replace/upgrade the **Reassign Table** modal with **Shift / Swap Table**:
 | **C. Seat Change During Shift** | Target has different capacity or partially occupied open seats | Remaps seat positions (`N/E/S/W`). Rejects if `target.maxPlayers < bookedSeats`. Shows price difference notice if table types differ. |
 | **D. Busy Target → Swap (`A ↔ B`)** | Booking 1 (`Table A`, `T1`) ↔ Booking 2 (`Table B`, `T2`) | Checks **before & after** bookings + turnaround on **both** `Table A` and `Table B`, plus seat/mode compatibility for both. Swaps atomically in one transaction. |
 | **E. Busy Target → Chain Shift** | Conflicting Booking 2 (`Table B`) → Free `Table C`, then Booking 1 (`Table A`) → `Table B` | Runs both moves in **one atomic DB transaction** (if step 2 fails, step 1 rolls back automatically). |
-| **F. Busy Target → Override & Cancel** | Requires `override:Booking` permission + `overrideNote` | Cancels conflicting booking(s) on target table; admin chooses **Refund now** vs **Do not refund**. |
-| **G. Hold Option** | Checkbox: *"Hold vacated table"* / *"Hold during shift"* | Locks tables `FOR UPDATE` during the transaction so no one grabs them mid-shift; optionally places a temporary hold on the vacated table. |
-| **H. Multiple Overlapping Bookings** | Long custom window overlaps 2+ separate bookings on target | Swap is disabled (cannot 1-to-1 swap); must use **Chain Shift** or **Override & Cancel**. |
+| **F. Busy Target → Override & Cancel** | Staff have cancel and override permissions and confirm the affected bookings | Cancels the reviewed conflicts and marks paid balances **Refund pending** for manual processing. |
+| **G. Hold for Later** | Staff choose to defer the move | Saves the proposed shift. The existing bookings stay assigned. Staff can edit and resume the shift or release it later. |
+| **H. Multiple Overlapping Bookings** | Long custom window overlaps 2+ separate bookings on target | Offer chain shift, override, or hold when eligible. A one-to-one swap is unavailable. |
+| **I. Hold Vacated Table** | A completed shift frees the source table for the original booking window | Reserves the freed window until staff use or release the hold. |
 
 ---
 
@@ -155,15 +169,10 @@ Replace/upgrade the **Reassign Table** modal with **Shift / Swap Table**:
 
 ---
 
-## 8. Decision Questions & Examples (To Finalize Rules)
-1. **Duration lock:** *Example:* Vishal booked `Table 03` for 2 hours (`3:00–5:00 PM`). Shifting to `4:00 PM` auto-locks `endsAt` to `6:00 PM` — confirm if staff should never extend/shorten during a shift.
-2. **Store hours / midnight:** *Example:* Store closes at `11:00 PM`; shifting `9:30–11:30 PM` — block or allow with override?
-3. **Turnaround buffer:** *Example:* `15 min` buffer, `Table 04` ends at `3:50 PM` — block `4:00–6:00 PM` or allow override?
-4. **Cross-type shifts & pricing:** *Example:* `Grand Salon` (₹6,000) → `Isprava Lounge` (₹10,000) — allow cross-type? Keep paid ₹6,000 or prompt for difference?
-5. **Open/shared seat remapping:** *Example:* `Table 01` (`N, E`) → `Table 02` where `N` is taken — auto-remap to `S, W`, manual pick, or block?
-6. **Group bookings (`bookingOrderId`):** *Example:* `Table 03` + `Table 04` (`3:00–5:00 PM`) — allow shifting `Table 03` alone, or require time shifts to move all tables in the group?
-7. **Swap time handling:** *Example:* `Table 03` (`3:00–5:00`) ↔ `Table 04` (`4:00–6:00`) — keep each customer's time (recommended) or only swap identical slots?
-8. **2+ overlapping bookings:** Confirm disabling **Swap** and offering only **Chain Shift** or **Override & Cancel**.
-9. **Override without refund:** Who can choose *"Do not refund"* (all override-permitted staff or only `OrgOwner`/`OrgAdmin`/`StoreManager`), and should Razorpay refunds trigger automatically when *"Refund now"* is chosen?
-10. **Hold vacated table duration:** Should holding `Table 03` after shifting use store `holdTtlMinutes` (e.g. 15 min), session end, or manual release?
-11. **Open food orders in between:** Confirm whether to warn staff when open food orders exist and update `tableId`/`tableName` on open orders while leaving settled orders untouched.
+## 8. Examples
+
+- Moving a two-hour booking from 3 PM to 4 PM gives it a 6 PM end time. A shift from 9:30 PM to 11:30 PM is rejected if the store closes at 11 PM.
+- With a 15-minute turnaround, an earlier booking ending at 3:50 PM conflicts with a 4 PM start. Staff review it using the same conflict options as an overlapping booking.
+- Compatible cross-type moves show a rate notice and preserve the current bill. Staff select available seats explicitly when changing positions on a shared table.
+- Staff can shift one table in an order or choose to shift all its active booking lines to the new start time. In a swap, each booking keeps its promised time unless staff explicitly change the initiating booking's start.
+- Open food orders follow the moved booking through its existing `bookingId`. Updates to the food order's table fields apply to unpaid and partially paid orders.

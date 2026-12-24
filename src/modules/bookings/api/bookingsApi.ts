@@ -13,6 +13,7 @@ export interface SeatPlayerInput {
 }
 
 export type Wind = 'east' | 'south' | 'west' | 'north';
+export type TableShiftHold = { id: string; startsAt: string; endsAt: string };
 export interface BookingParty {
   id: string;
   bookerName: string;
@@ -33,6 +34,7 @@ export interface TableAvailability {
     startsAt: string;
     endsAt: string;
   } | null;
+  tableHolds?: TableShiftHold[];
   isShareable: boolean;
   seats: {
     position: Wind;
@@ -186,6 +188,8 @@ export type Option = {
   id: string;
   name: string;
   isActive?: boolean;
+  enabled?: boolean;
+  configurationId?: string;
   isPrivateLounge?: boolean;
   seatsPerTable?: number;
 };
@@ -193,6 +197,7 @@ export type Option = {
 export type CustomTime = { customStartTime: string; customEndTime: string };
 export type BookingWindow = { slotId: string } | CustomTime;
 export type CustomBookingTerms = PriceAdjustment & {
+  tableHoldId?: string;
   priceIncludesTax?: boolean;
   customTotalMinorUnits?: number;
   taxRuleId?: string;
@@ -201,6 +206,61 @@ export type CustomBookingTerms = PriceAdjustment & {
   overrideNote?: string;
   reviewedConflictIds?: string[];
 };
+export type ShiftInput = {
+  targetTableId: string;
+  startsAt?: string;
+  seatPositions?: Wind[];
+  applyTimeToGroup?: boolean;
+  tableHoldId?: string;
+};
+export type PendingShift = ShiftInput & { id: string };
+export type ShiftConflict = {
+  bookingId: string;
+  tableId: string;
+  tableName: string | null;
+  ref: string | null;
+  orderRef: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  startsAt: string;
+  endsAt: string;
+  status: Booking['status'];
+  paymentStatus: string | null;
+};
+export type ShiftPreview = {
+  canShiftDirectly: boolean;
+  blockReason: string | null;
+  targetStartsAt: string;
+  targetEndsAt: string;
+  hasSeatConflict: boolean;
+  conflictingSeatPositions: Wind[];
+  availableSeatPositions: Wind[];
+  seatPositions: Wind[];
+  canRemapSeats: boolean;
+  conflicts: ShiftConflict[];
+  overrideConflicts: ShiftConflict[];
+  canOverride: boolean;
+  swapEligible: boolean;
+  swapBlockReason: string | null;
+  freeTablesForConflicting: { bookingId: string; tables: Option[] }[];
+  linkedOpenFoodOrderCount: number;
+  rateMayChange: boolean;
+  priceDifferenceMinorUnits: number | null;
+  canHoldVacatedTable: boolean;
+  requiresOverrideReason: boolean;
+  tableHolds: TableShiftHold[];
+};
+export type ShiftCommand = ShiftInput & {
+  mode: 'move' | 'swap' | 'chain_move' | 'override';
+  chainMovements?: { bookingId: string; targetTableId: string }[];
+  reviewedConflictIds?: string[];
+  swapBookingId?: string;
+  overrideNote?: string;
+  holdVacatedTable?: boolean;
+  shiftHoldId?: string;
+};
+type ShiftScope = { scope: StoreScope; bookingId: string };
+const shiftPath = (id: string) => `/store/bookings/${id}/shift`;
 export type BookingConflict = {
   canOverride: boolean;
   bookings: {
@@ -304,9 +364,9 @@ export const bookingsApi = baseApi.injectEndpoints({
         { type: 'Availability', id: scope.storeId },
       ],
     }),
-    allGameOptions: build.query<
+    allOptions: build.query<
       Option[],
-      StoreScope & { name: 'game-formats' | 'skill-levels' }
+      StoreScope & { name: 'game-formats' | 'skill-levels' | 'tables' }
     >({
       async queryFn({ name, ...scope }, _api, _extra, request) {
         const options: Option[] = [];
@@ -333,12 +393,13 @@ export const bookingsApi = baseApi.injectEndpoints({
         date: string;
         slotId: string;
         areaId?: string;
+        tableHoldId?: string;
         page: number;
       }
     >({
-      query: ({ date, slotId, areaId, page, ...scope }) => ({
+      query: ({ date, slotId, areaId, page, tableHoldId, ...scope }) => ({
         url: '/store/tables/availability',
-        params: { date, slotId, areaId, page, limit: 100 },
+        params: { date, slotId, areaId, page, limit: 100, tableHoldId },
         headers: storeHeaders(scope),
       }),
       providesTags: (_, __, scope) => [
@@ -347,9 +408,9 @@ export const bookingsApi = baseApi.injectEndpoints({
     }),
     availabilityForSlots: build.query<
       { slotId: string; table: TableAvailability }[],
-      StoreScope & { date: string; slotIds: string[]; customTime?: CustomTime; inventoryOnly?: boolean }
+      StoreScope & { date: string; slotIds: string[]; customTime?: CustomTime; inventoryOnly?: boolean; tableHoldId?: string }
     >({
-      async queryFn({ date, slotIds, customTime, inventoryOnly, ...scope }, _api, _extra, request) {
+      async queryFn({ date, slotIds, customTime, inventoryOnly, tableHoldId, ...scope }, _api, _extra, request) {
         const pages = await Promise.all(
           (customTime || inventoryOnly ? [''] : slotIds).map(async (slotId) => {
             const tables: { slotId: string; table: TableAvailability }[] = [];
@@ -357,7 +418,7 @@ export const bookingsApi = baseApi.injectEndpoints({
             while (true) {
               const result = await request({
                 url: '/store/tables/availability',
-                params: { date, ...(inventoryOnly ? { inventoryOnly: 'true' } : customTime ?? { slotId }), page, limit: 100 },
+                params: { date, ...(inventoryOnly ? { inventoryOnly: 'true' } : customTime ?? { slotId }), page, limit: 100, tableHoldId },
                 headers: storeHeaders(scope),
               });
               if (result.error) return result;
@@ -442,6 +503,42 @@ export const bookingsApi = baseApi.injectEndpoints({
         headers: storeHeaders(scope),
       }),
       providesTags: (_, __, scope) => bookingTags(scope),
+    }),
+    previewBookingShift: build.query<ShiftPreview, ShiftScope & { data: ShiftInput }>({
+      query: ({ scope, bookingId, data }) => ({
+        url: `${shiftPath(bookingId)}/preview`,
+        method: 'POST',
+        headers: storeHeaders(scope),
+        data,
+      }),
+      providesTags: (_, __, { scope }) => bookingTags(scope),
+    }),
+    shiftBooking: build.mutation<{ bookingId: string; tableHoldId: string | null }, ShiftScope & { data: ShiftCommand; key: string }>({
+      query: ({ scope, bookingId, data, key }) => ({
+        url: shiftPath(bookingId),
+        method: 'POST',
+        headers: { ...storeHeaders(scope), 'Idempotency-Key': key },
+        data,
+      }),
+      invalidatesTags: (_, error, { scope }) => error ? [] : [
+        ...bookingTags(scope), { type: 'FoodOrders', id: scope.storeId },
+      ],
+    }),
+    shiftHold: build.query<PendingShift | null, ShiftScope>({
+      query: ({ scope, bookingId }) => ({
+        url: `${shiftPath(bookingId)}/hold`,
+        headers: storeHeaders(scope),
+      }),
+      providesTags: (_, __, { scope }) => bookingTags(scope),
+    }),
+    changeShiftHold: build.mutation<PendingShift | null, ShiftScope & ({ data: ShiftInput } | { holdId: string })>({
+      query: ({ scope, bookingId, ...action }) => ({
+        url: `${shiftPath(bookingId)}/hold${'holdId' in action ? `/${action.holdId}` : ''}`,
+        method: 'holdId' in action ? 'DELETE' : 'POST',
+        headers: storeHeaders(scope),
+        data: 'data' in action ? action.data : undefined,
+      }),
+      invalidatesTags: (_, error, { scope }) => error ? [] : bookingTags(scope),
     }),
     groupQuote: build.query<
       BookingQuote[],

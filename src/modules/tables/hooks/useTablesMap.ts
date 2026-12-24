@@ -23,6 +23,7 @@ export function useTablesMap(
   requestedSlot?: string,
   enabled = true,
   customTime?: CustomTime,
+  tableHoldId?: string,
 ) {
   const access = useTenantAccess();
   const scope = { ...access.scope, storeId: access.storeId ?? '' };
@@ -129,6 +130,7 @@ export function useTablesMap(
       date: selectedDate,
       slotId: selectedSlotId,
       areaId: selectedArea === 'all' ? undefined : selectedArea,
+      tableHoldId,
       page: 1,
     },
     {
@@ -145,6 +147,7 @@ export function useTablesMap(
       date: selectedDate,
       slotIds: slots.map(({ id }) => id),
       customTime,
+      tableHoldId,
     },
     {
       skip: !ready || !selectedDate || (customTime ? !customReady : !allSlots || !slots.length),
@@ -174,6 +177,10 @@ export function useTablesMap(
     slotId,
     configurationId: table.configurationId,
     pricingPlanId: table.pricingPlanId,
+    tableHolds: table.tableHolds,
+    maintenanceReason: table.tableHolds?.length
+      ? `Staff hold · ${table.tableHolds.map(({ startsAt, endsAt }) => formatBookingTime(startsAt, endsAt, timeZone)).join(', ')}`
+      : undefined,
     isBookable: table.isBookable,
     customBookingTime: table.blockedByCustomBooking
       ? formatBookingTime(table.blockedByCustomBooking.startsAt, table.blockedByCustomBooking.endsAt, timeZone)

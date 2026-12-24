@@ -294,7 +294,9 @@ export default function BookingsScreen() {
               tables={visibleTables}
               onSelectTable={(id) => {
                 const table = visibleTables.find((t) => t.id === id);
-                if (table)
+                if (table?.tableHolds?.length)
+                  workspace.toggleMaintenance(table.id);
+                else if (table)
                   openModalForTable(table, selectedDate, selectedSlotId);
               }}
               onEditTable={openEditTable}
@@ -407,7 +409,9 @@ export default function BookingsScreen() {
             ['Pending', 'Partially paid'].includes(r.paymentStatus)
           }
           rowClassName={(r) =>
-            r.status === 'Cancelled'
+            r.status === 'Held'
+              ? '[&>td]:bg-[var(--color-warning-soft)]!'
+              : r.status === 'Cancelled'
               ? 'bg-[var(--color-danger-soft)]/30 opacity-75'
               : ''
           }

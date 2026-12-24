@@ -1,9 +1,10 @@
 import { AuditHistory } from '@/components/data-display/AuditHistory';
 import { CancelSeatsDialog } from '@/modules/bookings/components/CancelSeatsDialog';
+import { ShiftBookingAction } from '@/modules/bookings/components/ShiftBookingDialog';
 import { useConfirmation } from '@/lib/confirmation';
-import { formatTime } from '@/lib/formatTime';
+import { formatBookingTime } from '@/lib/formatTime';
 import { useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CreditCard, RotateCcw, User, XCircle } from 'lucide-react';
 import {
   Badge,
@@ -18,11 +19,13 @@ import { TaxBreakdown } from '@/modules/taxes/TaxBreakdown';
 import { PaymentSettlement } from '@/components/payments/PaymentSettlement';
 import { PaymentTimeline } from '@/components/payments/PaymentTimeline';
 import { useBookings } from '@/modules/bookings';
+import { bookingQuickFloorSearch } from '@/modules/bookings/quickFloor';
 import {
   BookingTableSessionDetails,
   BookingTablesBreakdown,
 } from '@/modules/bookings/components/BookingTableSessionDetails';
 import { formatPrice } from '@/lib/formatPrice';
+import { useStorePath } from '@/modules/session/storePath';
 
 export default function BookingDetailScreen({ management = false }: { management?: boolean }) {
   const { bookingId = '' } = useParams<{ bookingId: string }>();
@@ -32,6 +35,7 @@ export default function BookingDetailScreen({ management = false }: { management
 function BookingDetail({ bookingId, management }: { bookingId: string; management: boolean }) {
   const confirm = useConfirmation();
   const bookingPath = management ? 'management/bookings' : 'bookings';
+  const storePath = useStorePath();
   const navigate = useNavigate();
   const vm = useBookings({ bookingId });
 
@@ -68,7 +72,7 @@ function BookingDetail({ bookingId, management }: { bookingId: string; managemen
 
   const slot = vm.slots.find((s) => s.id === raw.slotTemplateId);
   const slotDisplay = slot
-    ? `${slot.label} (${formatTime(slot.startsAtTime)} – ${formatTime(slot.endsAtTime)})`
+    ? `${slot.label} (${formatBookingTime(raw.startsAt, raw.endsAt, vm.timeZone)})`
     : record.slotLabel;
 
   const group = record.group;
@@ -117,9 +121,16 @@ function BookingDetail({ bookingId, management }: { bookingId: string; managemen
     'payment.recordRefund': 'Refund note',
     'bookingOrder.refund': 'Order refund note',
     'booking.reassignTable': 'Table reassignment note',
+    'booking.shift': 'Table shift note',
+    'booking.swap': 'Table swap note',
+    'booking.chainShift': 'Table shift note',
+    'booking.overrideShift': 'Shift override note',
   };
   const remainingMinor = Math.max(0, total - paid);
   const taxTotals = group ? { ...group, totalAmountMinorUnits: group.amountMinorUnits } : raw;
+  const floorSearch = vm.canReadTable && vm.timeZone && ['held', 'confirmed', 'checked-in'].includes(raw.status)
+    ? bookingQuickFloorSearch(raw, vm.timeZone).toString()
+    : null;
 
   return (
     <div className="space-y-6">
@@ -133,6 +144,24 @@ function BookingDetail({ bookingId, management }: { bookingId: string; managemen
               {formatPrice(total)} •{' '}
               {record.paymentStatus}
             </Badge>
+            {floorSearch && (
+              <Link
+                to={{ pathname: storePath('management/bookings'), search: floorSearch }}
+                className="inline-flex h-8 items-center rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-xs font-medium hover:bg-[var(--bg-muted)]"
+              >
+                View on Quick Floor
+              </Link>
+            )}
+            {vm.canShift && vm.timeZone && ['held', 'confirmed', 'checked-in'].includes(raw.status) && (
+              <ShiftBookingAction
+                key={raw.id}
+                scope={vm.scope}
+                booking={raw}
+                timeZone={vm.timeZone}
+                tableName={record.tableName}
+                slot={slot}
+              />
+            )}
             <Button size="sm" variant="secondary" onClick={() => navigate(-1)}>
               <ArrowLeft className="h-3.5 w-3.5" />
               Back
@@ -140,6 +169,16 @@ function BookingDetail({ bookingId, management }: { bookingId: string; managemen
           </div>
         }
       />
+      {vm.canShift && group && group.bookings.length > 1 && (
+        <nav aria-label="Tables in this booking order" className="flex flex-wrap gap-3 text-sm">
+          {group.bookings.map((line) => (
+            <Link key={line.id} to={storePath(`${bookingPath}/${line.id}`)}
+              aria-current={line.id === raw.id ? 'page' : undefined} className="underline">
+              {line.tableName}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {isCancelled && (
         <Card className="border-[var(--color-danger)]/40 bg-[var(--color-danger-soft)]/30">
@@ -251,7 +290,7 @@ function BookingDetail({ bookingId, management }: { bookingId: string; managemen
         <CancelSeatsDialog booking={raw} scope={vm.scope} canRefund={vm.canRefund} onClose={() => setCancelSeatsOpen(false)} />
       )}
       {!!raw.auditHistory?.length && (
-        <Card><AuditHistory title="Booking History" entries={raw.auditHistory} /></Card>
+        <Card><AuditHistory title="Booking History" entries={raw.auditHistory} timeZone={vm.timeZone} tables={vm.tables} /></Card>
       )}
 
 

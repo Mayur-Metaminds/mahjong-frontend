@@ -370,6 +370,9 @@ export function useBookings({
     exportBookingsCsv,
     canCancel: access.allows('cancel', 'Booking', 'store'),
     canRefund: access.allows('refund', 'Payment', 'store'),
+    canShift: access.allows('update', 'Booking', 'store'),
+    canReadTable: access.allows('read', 'Table', 'store'),
+    timeZone,
     pagination: meta
       ? {
           page,
