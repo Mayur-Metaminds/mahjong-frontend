@@ -156,31 +156,37 @@ export const SIDEBAR_NAVIGATION: NavSection[] = [
         ],
       },
       {
-        id: 'food',
-        label: 'Food',
-        icon: UtensilsCrossed,
-        children: [
-          {
-            id: 'food-orders',
-            label: 'Food Orders',
-            to: '/food/orders',
-            permission: { action: 'read', subject: 'FoodOrder' },
-            end: true,
-          },
-          {
-            id: 'food-menu',
-            label: 'Menu Items',
-            to: '/food/menu',
-            permission: { action: 'read', subject: 'FoodMenuItem' },
-          },
-          {
-            id: 'food-categories',
-            label: 'Categories',
-            to: '/food/categories',
-            permission: { action: 'read', subject: 'FoodCategory' },
-          },
-        ],
-      },
+  id: 'food',
+  label: 'Food',
+  icon: UtensilsCrossed,
+  children: [
+    {
+      id: 'food-orders',
+      label: 'Food Orders',
+      to: '/food/orders',
+      permission: { action: 'read', subject: 'FoodOrder' },
+      end: true,
+    },
+    {
+      id: 'food-menu',
+      label: 'Menu Items',
+      to: '/food/menu',
+      permission: { action: 'read', subject: 'FoodMenuItem' },
+    },
+    {
+      id: 'food-categories',
+      label: 'Categories',
+      to: '/food/categories',
+      permission: { action: 'read', subject: 'FoodCategory' },
+    },
+    {
+      id: 'food-reports',
+      label: 'Food Reports',
+      to: '/food/reports',
+      permission: { action: 'read', subject: 'FoodOrder' },
+    },
+  ],
+},
       {
         id: 'customers',
         label: 'Customers',

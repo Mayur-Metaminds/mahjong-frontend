@@ -16,6 +16,7 @@ interface SelectProps {
   ariaLabel?: string;
   disabled?: boolean;
   className?: string;
+  textSize?: 'xs' | 'sm';
 }
 
 export function Select({
@@ -26,6 +27,7 @@ export function Select({
   ariaLabel,
   disabled = false,
   className = "",
+  textSize = 'sm',
 }: SelectProps) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -139,7 +141,7 @@ export function Select({
           rounded-[var(--radius-md)]
           border border-[var(--border-default)]
           bg-[var(--bg-surface)]
-          px-3 text-sm text-[var(--text-primary)]
+          px-3 ${textSize === 'xs' ? 'text-xs' : 'text-sm'} text-[var(--text-primary)]
           outline-none transition-colors
           hover:border-[var(--border-strong)]
           focus:border-[var(--color-primary)]
@@ -191,7 +193,7 @@ export function Select({
                 className={`
                   flex min-h-9 w-full items-center justify-between
                   rounded-lg px-3 py-2 text-left text-sm
-                  transition-colors
+                  transition-colors mb-1
                   ${
                     isSelected
                       ? "bg-[var(--color-primary-soft)] text-[var(--color-primary)] font-medium"

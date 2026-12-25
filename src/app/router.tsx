@@ -43,6 +43,11 @@ const FoodCategoriesScreen = lazy(
 const FoodOrdersScreen = lazy(
   () => import("@/screens/food/FoodOrdersScreen"),
 );
+
+const FoodReportsScreen = lazy(
+  () => import("@/screens/food/FoodReportsScreen"),
+);
+
 const FoodOrderDetailScreen = lazy(
   () => import("@/screens/food/FoodOrderDetailScreen"),
 );
@@ -144,6 +149,8 @@ export const router = createBrowserRouter([
                 { path: "food/categories", element: <FoodCategoriesScreen /> },
                 { path: "food/orders", element: <FoodOrdersScreen /> },
                 { path: "food/orders/:orderId", element: <FoodOrderDetailScreen /> },
+                { path: "food/reports", element: <FoodReportsScreen /> },
+
               ],
             },
             {

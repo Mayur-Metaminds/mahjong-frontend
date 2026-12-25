@@ -34,6 +34,7 @@ import FoodOrdersScreen from '@/screens/food/FoodOrdersScreen';
 import { useTablesMap } from '@/modules/tables';
 import type { BookingRecord } from '@/utils/data/bookings/list/bookingsData';
 import type { ParlorTable } from '@/utils/data/tables/inventory/tablesInventory';
+import { Select } from '@/modules/tables/components/ui/Select';
 
 export default function ManagementBookingsScreen() {
   const navigate = useNavigate();
@@ -433,7 +434,7 @@ export default function ManagementBookingsScreen() {
           </div>
         </div>
 
-        {floorCustomSlot && (
+        {/* {floorCustomSlot && (
           <label className="flex items-center gap-2 text-sm">
             Show
             <select value={showAllCustomTables ? 'all' : 'booked'} onChange={(event) => setShowAllCustomTables(event.target.value === 'all')}>
@@ -441,7 +442,23 @@ export default function ManagementBookingsScreen() {
               <option value="all">All tables</option>
             </select>
           </label>
-        )}
+        )} */}
+        {floorCustomSlot && (
+  <label className="flex items-center gap-2 text-sm">
+    Show
+    <Select
+      ariaLabel="Show tables"
+      textSize='xs'
+      value={showAllCustomTables ? 'all' : 'booked'}
+      onChange={(value) => setShowAllCustomTables(value === 'all')}
+      options={[
+        { value: 'booked', label: 'Booked or held tables' },
+        { value: 'all', label: 'All tables' },
+      ]}
+      className="w-auto max-w-[200px] !text-xs font-medium"
+    />
+  </label>
+)}
 
         {workspace.error ? (
           <p role="alert" className="text-sm">
