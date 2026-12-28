@@ -19,6 +19,7 @@ export interface FoodCategoryRecord {
   id: string;
   name: string;
   description: string | null;
+  type: 'FOOD' | 'BEVERAGE';
   sortOrder: number;
   isActive: boolean;
   menuItemCount: number;
@@ -70,6 +71,7 @@ export interface FoodOrderRecord extends TaxTotals {
   items: (OrderLine & TaxTotals & {
     itemName: string;
     dietaryTags: string[];
+    categoryType: 'FOOD' | 'BEVERAGE';
     addOns: FoodOrderAddOn[];
     unitPriceMinorUnits: number;
     lineTotalMinorUnits: number;
@@ -93,6 +95,38 @@ export interface FoodOrderRecord extends TaxTotals {
   discountValue?: number | null;
   discountReason?: string | null;
   createdAt: string;
+}
+
+export interface FoodReportItem {
+  id: string;
+  orderId: string;
+  orderRef: string;
+  itemName: string;
+  categoryType: 'FOOD' | 'BEVERAGE';
+  dietaryTags: string[];
+  quantity: number;
+  lineTotalMinorUnits: number;
+  paidAmountMinorUnits: number;
+  pendingAmountMinorUnits: number;
+  paymentStatus: FoodPaymentStatus;
+  tableName: string;
+  createdAt: string;
+}
+
+export interface FoodReportSummary {
+  totalItems: number;
+  totalQuantity: number;
+  totalSalesMinorUnits: number;
+  totalPaidMinorUnits: number;
+  totalPendingMinorUnits: number;
+}
+
+export interface FoodReportsResponse {
+  items: FoodReportItem[];
+  total: number;
+  page: number;
+  limit: number;
+  summary: FoodReportSummary;
 }
 
 export interface FoodOrderInput extends PaymentInput, PriceAdjustment {
@@ -282,6 +316,48 @@ foodCategories: build.query<
       }),
       providesTags: (_, __, scope) => ordersTag(scope),
     }),
+    foodReports: build.query<
+  FoodReportsResponse,
+  StoreScope & {
+    page: number;
+    limit: number;
+    search?: string;
+    categoryType?: 'FOOD' | 'BEVERAGE';
+    dietaryTag?: string;
+    paymentStatus?: FoodPaymentStatus;
+    createdAtFrom?: string;
+    createdAtBefore?: string;
+    totalSort?: 'asc' | 'desc';
+  }
+>({
+  query: ({
+    page,
+    limit,
+    search,
+    categoryType,
+    dietaryTag,
+    paymentStatus,
+    createdAtFrom,
+    createdAtBefore,
+    totalSort,
+    ...scope
+  }) => ({
+    url: orders + '/reports',
+    headers: storeHeaders(scope),
+    params: {
+      page,
+      limit,
+      search,
+      categoryType,
+      dietaryTag,
+      paymentStatus,
+      createdAtFrom,
+      createdAtBefore,
+      totalSort,
+    },
+  }),
+  providesTags: (_, __, scope) => ordersTag(scope),
+}),
     saveFoodCategory: build.mutation<
       FoodCategoryRecord,
       Mutation<FoodCategoryInput>

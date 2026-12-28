@@ -1,6 +1,7 @@
+
 import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
-  Search,
   Download,
   Utensils,
   Coffee,
@@ -8,14 +9,31 @@ import {
   ShoppingBag,
   Clock,
   CalendarDays,
-  ChevronDown,
-  Eye,
 } from 'lucide-react';
 
-type ReportType = 'FOOD' | 'BEVERAGE';
-type PaymentStatus = 'PAID' | 'PARTIALLY_PAID' | 'TO_BE_PAID';
+import { useFoodScope } from '@/modules/food/hooks/useFoodScope';
+import { foodApi } from '@/modules/food/api/foodApi';
+import { Badge } from '@/components/ui/Badge';
+import {
+  DataTable,
+  type DataTableColumn,
+} from '@/components/data-display/DataTable';
 
-type FoodReportItem = {
+type ReportType = 'FOOD' | 'BEVERAGE';
+
+type PaymentStatus =
+  | 'PAID'
+  | 'PARTIALLY_PAID'
+  | 'TO_BE_PAID'
+  | 'REFUNDED';
+
+type BackendPaymentStatus =
+  | 'paid'
+  | 'partially_paid'
+  | 'to_be_paid'
+  | 'refunded';
+
+type FoodReportRow = {
   id: string;
   orderId: string;
   itemName: string;
@@ -24,596 +42,784 @@ type FoodReportItem = {
   quantity: number;
   totalAmount: number;
   paidAmount: number;
+  pendingAmount: number;
   paymentStatus: PaymentStatus;
   date: string;
   time: string;
   tableName: string;
 };
 
-const mockReportItems: FoodReportItem[] = [
-  {
-    id: '1',
-    orderId: 'FO-1024',
-    itemName: 'Moist Carrot Cake',
-    type: 'FOOD',
-    dietaryTags: ['Contains egg'],
-    quantity: 2,
-    totalAmount: 450,
-    paidAmount: 450,
-    paymentStatus: 'PAID',
-    date: '2026-12-25',
-    time: '10:30 AM',
-    tableName: 'Table 01',
-  },
-  {
-    id: '2',
-    orderId: 'FO-1025',
-    itemName: 'Paneer Sandwich',
-    type: 'FOOD',
-    dietaryTags: ['Vegetarian'],
-    quantity: 1,
-    totalAmount: 280,
-    paidAmount: 0,
-    paymentStatus: 'TO_BE_PAID',
-    date: '2026-12-25',
-    time: '11:15 AM',
-    tableName: 'Table 03',
-  },
-  {
-    id: '3',
-    orderId: 'FO-1026',
-    itemName: 'Matcha Latte',
-    type: 'BEVERAGE',
-    dietaryTags: ['Vegetarian'],
-    quantity: 3,
-    totalAmount: 540,
-    paidAmount: 300,
-    paymentStatus: 'PARTIALLY_PAID',
-    date: '2026-12-25',
-    time: '11:45 AM',
-    tableName: 'Table 02',
-  },
-  {
-    id: '4',
-    orderId: 'FO-1027',
-    itemName: 'Iced Coffee',
-    type: 'BEVERAGE',
-    dietaryTags: [],
-    quantity: 2,
-    totalAmount: 360,
-    paidAmount: 360,
-    paymentStatus: 'PAID',
-    date: '2026-12-24',
-    time: '04:20 PM',
-    tableName: 'Counter',
-  },
-  {
-    id: '5',
-    orderId: 'FO-1028',
-    itemName: 'Margherita Pizza',
-    type: 'FOOD',
-    dietaryTags: ['Vegetarian'],
-    quantity: 1,
-    totalAmount: 420,
-    paidAmount: 420,
-    paymentStatus: 'PAID',
-    date: '2026-12-24',
-    time: '06:10 PM',
-    tableName: 'Table 04',
-  },
-  {
-    id: '6',
-    orderId: 'FO-1029',
-    itemName: 'Cold Coffee',
-    type: 'BEVERAGE',
-    dietaryTags: [],
-    quantity: 2,
-    totalAmount: 400,
-    paidAmount: 0,
-    paymentStatus: 'TO_BE_PAID',
-    date: '2026-12-24',
-    time: '06:30 PM',
-    tableName: 'Table 04',
-  },
-];
-
-const formatPrice = (amount: number) =>
-  `₹${amount.toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-
 const paymentLabels: Record<PaymentStatus, string> = {
   PAID: 'Paid',
-  PARTIALLY_PAID: 'Partially paid',
-  TO_BE_PAID: 'To be paid',
+  PARTIALLY_PAID: 'Partially Paid',
+  TO_BE_PAID: 'To Be Paid',
+  REFUNDED: 'Refunded',
 };
 
+const dietaryLabels: Record<string, string> = {
+  VEGETARIAN: 'Vegetarian',
+  CONTAINS_EGG: 'Contains egg',
+  MEAT_POULTRY: 'Meat / poultry',
+  JAIN_FRIENDLY: 'Jain-friendly',
+};
+
+const safeText = (value: unknown, fallback = ''): string => {
+  if (typeof value === 'string') return value;
+
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+
+  return fallback;
+};
+
+const safeNumber = (value: unknown): number => {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : 0;
+  }
+
+  if (typeof value === 'string') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  return 0;
+};
+
+const safeTags = (value: unknown): string[] => {
+  if (!Array.isArray(value)) return [];
+
+  return value.filter(
+    (tag): tag is string => typeof tag === 'string',
+  );
+};
+
+const safeDate = (value: unknown): Date | null => {
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    return null;
+  }
+
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const getPaymentStatus = (
+  status: BackendPaymentStatus,
+): PaymentStatus => {
+  switch (status) {
+    case 'paid':
+      return 'PAID';
+    case 'partially_paid':
+      return 'PARTIALLY_PAID';
+    case 'refunded':
+      return 'REFUNDED';
+    default:
+      return 'TO_BE_PAID';
+  }
+};
+
+const formatPrice = (amount: number) =>
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 2,
+  }).format(amount);
+
+const getLocalDate = (date: Date | null) => {
+  if (!date) return '—';
+
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+};
+
+const getLocalTime = (date: Date | null) => {
+  if (!date) return '—';
+
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }).format(date);
+};
+
+const getDateBoundary = (date: string, addDay = false) => {
+  if (!date) return undefined;
+
+  const value = new Date(`${date}T00:00:00+05:30`);
+
+  if (Number.isNaN(value.getTime())) return undefined;
+
+  if (addDay) {
+    value.setDate(value.getDate() + 1);
+  }
+
+  return value.toISOString();
+};
+
+const getPaymentTone = (
+  status: PaymentStatus,
+): 'success' | 'warning' | 'danger' | 'neutral' => {
+  switch (status) {
+    case 'PAID':
+      return 'success';
+    case 'PARTIALLY_PAID':
+      return 'warning';
+    case 'TO_BE_PAID':
+      return 'danger';
+    case 'REFUNDED':
+      return 'neutral';
+  }
+};
+
+const csvEscape = (value: string | number) =>
+  `"${String(value).replace(/"/g, '""')}"`;
+
+function SummaryCard({
+  title,
+  value,
+  icon,
+  description,
+}: {
+  title: string;
+  value: string;
+  icon: ReactNode;
+  description?: string;
+}) {
+  return (
+    <div className="glass-card rounded-[var(--radius-lg)] border border-[var(--table-border)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-sm)]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm text-[var(--text-muted)]">{title}</p>
+          <p className="mt-2 text-xl font-semibold text-[var(--text-primary)]">
+            {value}
+          </p>
+
+          {description && (
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              {description}
+            </p>
+          )}
+        </div>
+
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--bg-muted)] text-[var(--color-primary)]">
+          {icon}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function FoodReportsScreen() {
+  const { scope, ready } = useFoodScope();
+
   const [activeType, setActiveType] = useState<ReportType>('FOOD');
   const [search, setSearch] = useState('');
-  const [paymentFilter, setPaymentFilter] = useState('ALL');
+  const [paymentFilter, setPaymentFilter] = useState('all');
+  const [dietaryFilter, setDietaryFilter] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [totalSort, setTotalSort] = useState<'asc' | 'desc' | 'all'>('all');
+  const [page, setPage] = useState(1);
+  const [limit] = useState(10);
+  const [exporting, setExporting] = useState(false);
 
-  const reportItems = useMemo(() => {
-    return mockReportItems.filter((item) => {
-      const matchesType = item.type === activeType;
-
-      const matchesSearch =
-        item.itemName.toLowerCase().includes(search.toLowerCase()) ||
-        item.orderId.toLowerCase().includes(search.toLowerCase()) ||
-        item.tableName.toLowerCase().includes(search.toLowerCase());
-
-      const matchesPayment =
-        paymentFilter === 'ALL' || item.paymentStatus === paymentFilter;
-
-      const matchesFrom = !dateFrom || item.date >= dateFrom;
-      const matchesTo = !dateTo || item.date <= dateTo;
-
-      return (
-        matchesType &&
-        matchesSearch &&
-        matchesPayment &&
-        matchesFrom &&
-        matchesTo
-      );
-    });
-  }, [activeType, search, paymentFilter, dateFrom, dateTo]);
-
-  const summary = useMemo(() => {
-    return reportItems.reduce(
-      (acc, item) => ({
-        quantity: acc.quantity + item.quantity,
-        sales: acc.sales + item.totalAmount,
-        paid: acc.paid + item.paidAmount,
-        pending: acc.pending + (item.totalAmount - item.paidAmount),
-      }),
-      { quantity: 0, sales: 0, paid: 0, pending: 0 },
-    );
-  }, [reportItems]);
-
-  const exportCsv = () => {
-    const headers = [
-      'Order ID',
-      'Item',
-      'Type',
-      'Dietary Classification',
-      'Quantity',
-      'Total',
-      'Paid',
-      'Pending',
-      'Payment Status',
-      'Table',
-      'Date',
-      'Time',
-    ];
-
-    const rows = reportItems.map((item) => [
-      item.orderId,
-      item.itemName,
-      item.type,
-      item.dietaryTags.join(', '),
-      item.quantity,
-      item.totalAmount,
-      item.paidAmount,
-      item.totalAmount - item.paidAmount,
-      paymentLabels[item.paymentStatus],
-      item.tableName,
-      item.date,
-      item.time,
-    ]);
-
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row
-          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
-          .join(','),
-      )
-      .join('\n');
-
-    const url = URL.createObjectURL(
-      new Blob([csv], { type: 'text/csv;charset=utf-8;' }),
-    );
-
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${activeType.toLowerCase()}-report.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+  const reportQuery = {
+    ...scope,
+    page,
+    limit,
+    categoryType: activeType,
+    search: search.trim() || undefined,
+    dietaryTag:
+      dietaryFilter === 'all' ? undefined : dietaryFilter,
+    paymentStatus:
+      paymentFilter === 'all'
+        ? undefined
+        : (paymentFilter as BackendPaymentStatus),
+    createdAtFrom: getDateBoundary(dateFrom),
+    createdAtBefore: getDateBoundary(dateTo, true),
+    totalSort: totalSort === 'all' ? undefined : totalSort,
   };
 
+  const {
+    data: reportsResponse,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = foodApi.useFoodReportsQuery(reportQuery, {
+    skip: !ready,
+  });
+
+  const [triggerReports] = foodApi.useLazyFoodReportsQuery();
+
+  const reportItems = useMemo<FoodReportRow[]>(() => {
+    const items = Array.isArray(reportsResponse?.items)
+      ? reportsResponse.items
+      : [];
+
+    return items.map((item) => {
+      const createdAt = safeDate(item.createdAt);
+
+      const rawType = safeText(item.categoryType).toUpperCase();
+
+      const rawStatus = safeText(item.paymentStatus).toLowerCase();
+
+      return {
+        id: safeText(item.id),
+        orderId:
+          safeText(item.orderRef) || safeText(item.orderId),
+        itemName: safeText(item.itemName, 'Unknown item'),
+        type: rawType === 'BEVERAGE' ? 'BEVERAGE' : 'FOOD',
+        dietaryTags: safeTags(item.dietaryTags),
+        quantity: safeNumber(item.quantity),
+        totalAmount:
+          safeNumber(item.lineTotalMinorUnits) / 100,
+        paidAmount:
+          safeNumber(item.paidAmountMinorUnits) / 100,
+        pendingAmount:
+          safeNumber(item.pendingAmountMinorUnits) / 100,
+        paymentStatus: getPaymentStatus(
+          rawStatus as BackendPaymentStatus,
+        ),
+        date: getLocalDate(createdAt),
+        time: getLocalTime(createdAt),
+        tableName: safeText(item.tableName) || 'Counter',
+      };
+    });
+  }, [reportsResponse]);
+
+  const summary = {
+    quantity: safeNumber(
+      reportsResponse?.summary?.totalQuantity,
+    ),
+    sales:
+      safeNumber(
+        reportsResponse?.summary?.totalSalesMinorUnits,
+      ) / 100,
+    paid:
+      safeNumber(
+        reportsResponse?.summary?.totalPaidMinorUnits,
+      ) / 100,
+    pending:
+      safeNumber(
+        reportsResponse?.summary?.totalPendingMinorUnits,
+      ) / 100,
+  };
+
+  const columns: DataTableColumn<FoodReportRow>[] = [
+    {
+      key: 'item',
+      header: 'Item',
+      accessor: 'itemName',
+      sortValue: (row) => row.itemName,
+      align: 'left',
+      className: 'min-w-[180px]',
+    },
+    {
+      key: 'dietary',
+      header: 'Dietary',
+      align: 'left',
+      render: (row) => (
+        <div className="flex min-w-[130px] flex-wrap gap-1">
+          {row.dietaryTags.length > 0 ? (
+            row.dietaryTags.map((tag) => (
+              <Badge key={tag} tone="neutral">
+                {dietaryLabels[tag] ?? tag}
+              </Badge>
+            ))
+          ) : (
+            <span className="text-xs text-[var(--text-muted)]">
+              —
+            </span>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'quantity',
+      header: 'Qty',
+      accessor: 'quantity',
+      sortValue: (row) => row.quantity,
+      align: 'center',
+    },
+    {
+      key: 'total',
+      header: 'Total',
+      sortValue: (row) => row.totalAmount,
+      align: 'right',
+      render: (row) => (
+        <span className="font-medium">
+          {formatPrice(row.totalAmount)}
+        </span>
+      ),
+    },
+    {
+      key: 'payment',
+      header: 'Payment',
+      align: 'left',
+      render: (row) => (
+        <div className="flex min-w-[125px] flex-col items-start gap-1">
+          <Badge tone={getPaymentTone(row.paymentStatus)}>
+            {paymentLabels[row.paymentStatus]}
+          </Badge>
+
+          <span className="text-xs text-[var(--text-muted)]">
+            Paid: {formatPrice(row.paidAmount)}
+          </span>
+
+          {row.pendingAmount > 0 && (
+            <span className="text-xs text-[var(--text-muted)]">
+              Due: {formatPrice(row.pendingAmount)}
+            </span>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'table',
+      header: 'Table',
+      accessor: 'tableName',
+      sortValue: (row) => row.tableName,
+    },
+    {
+      key: 'date',
+      header: 'Date & Time',
+      sortValue: (row) => `${row.date} ${row.time}`,
+      render: (row) => (
+        <div className="min-w-[125px]">
+          <div className="flex items-center gap-1.5 text-xs">
+            <CalendarDays className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+            {row.date}
+          </div>
+
+          <div className="mt-1 flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+            <Clock className="h-3.5 w-3.5" />
+            {row.time}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'order',
+      header: 'Order ID',
+      accessor: 'orderId',
+      sortValue: (row) => row.orderId,
+      align: 'left',
+    },
+  ];
+
+  const handleExport = async () => {
+    if (exporting || !ready) return;
+
+    setExporting(true);
+
+    try {
+      const exportLimit = 100;
+
+      const exportQuery = {
+        ...scope,
+        limit: exportLimit,
+        categoryType: activeType,
+        search: search.trim() || undefined,
+        dietaryTag:
+          dietaryFilter === 'all' ? undefined : dietaryFilter,
+        paymentStatus:
+          paymentFilter === 'all'
+            ? undefined
+            : (paymentFilter as BackendPaymentStatus),
+        createdAtFrom: getDateBoundary(dateFrom),
+        createdAtBefore: getDateBoundary(dateTo, true),
+        totalSort: totalSort === 'all' ? undefined : totalSort,
+      };
+
+      const firstPage = await triggerReports({
+        ...exportQuery,
+        page: 1,
+      }).unwrap();
+
+      const allItems = Array.isArray(firstPage.items)
+        ? [...firstPage.items]
+        : [];
+
+      const totalPages = Math.ceil(
+        safeNumber(firstPage.total) / exportLimit,
+      );
+
+      for (
+        let currentPage = 2;
+        currentPage <= totalPages;
+        currentPage++
+      ) {
+        const response = await triggerReports({
+          ...exportQuery,
+          page: currentPage,
+        }).unwrap();
+
+        if (Array.isArray(response.items)) {
+          allItems.push(...response.items);
+        }
+      }
+
+      const headers = [
+        'Order ID',
+        'Item',
+        'Type',
+        'Dietary Classification',
+        'Quantity',
+        'Total',
+        'Paid',
+        'Pending',
+        'Payment Status',
+        'Table',
+        'Date',
+        'Time',
+      ];
+
+      const rows = allItems.map((item) => {
+        const createdAt = safeDate(item.createdAt);
+
+        const status = getPaymentStatus(
+          safeText(item.paymentStatus).toLowerCase() as BackendPaymentStatus,
+        );
+
+        return [
+          safeText(item.orderRef) || safeText(item.orderId),
+          safeText(item.itemName, 'Unknown item'),
+          safeText(item.categoryType),
+          safeTags(item.dietaryTags)
+            .map((tag) => dietaryLabels[tag] ?? tag)
+            .join(', '),
+          safeNumber(item.quantity),
+          (
+            safeNumber(item.lineTotalMinorUnits) / 100
+          ).toFixed(2),
+          (
+            safeNumber(item.paidAmountMinorUnits) / 100
+          ).toFixed(2),
+          (
+            safeNumber(item.pendingAmountMinorUnits) / 100
+          ).toFixed(2),
+          paymentLabels[status],
+          safeText(item.tableName) || 'Counter',
+          getLocalDate(createdAt),
+          getLocalTime(createdAt),
+        ];
+      });
+
+      const csvContent = [
+        headers.map(csvEscape).join(','),
+        ...rows.map((row) => row.map(csvEscape).join(',')),
+      ].join('\n');
+
+      const blob = new Blob(['\uFEFF' + csvContent], {
+        type: 'text/csv;charset=utf-8;',
+      });
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+
+      link.href = url;
+      link.download = `food-reports-${activeType.toLowerCase()}-${getLocalDate(new Date())}.csv`;
+
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      URL.revokeObjectURL(url);
+    } catch (exportError) {
+      console.error('Food report export failed:', exportError);
+      window.alert(
+        'Unable to export the food report. Please try again.',
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const resetPage = () => setPage(1);
+
+  const handleTypeChange = (type: ReportType) => {
+    setActiveType(type);
+    resetPage();
+  };
+
+  const handleDateFromChange = (value: string) => {
+    setDateFrom(value);
+    resetPage();
+  };
+
+  const handleDateToChange = (value: string) => {
+    setDateTo(value);
+    resetPage();
+  };
+
+  const hasInvalidDateRange =
+    Boolean(dateFrom && dateTo && dateFrom > dateTo);
+
+  const totalItems = safeNumber(reportsResponse?.total);
+  const totalPages = Math.max(
+    1,
+    Math.ceil(totalItems / limit),
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-[var(--text-primary)]">
             Food Reports
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Track food and beverage sales, quantities and payments.
+
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
+            View food and beverage sales, quantities and payment details.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={exportCsv}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface)]"
+          onClick={handleExport}
+          disabled={
+            exporting ||
+            isLoading ||
+            totalItems === 0 ||
+            hasInvalidDateRange
+          }
+          className="inline-flex h-10 items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-primary)] px-4 text-sm font-medium text-[var(--color-primary-foreground)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Download size={16} />
-          Export CSV
+          <Download className="h-4 w-4" />
+          {exporting ? 'Exporting...' : 'Export CSV'}
         </button>
       </div>
 
       {/* Food / Beverage tabs */}
-      <div className="glass-card card-gradient-one inline-flex w-fit items-center gap-1 rounded-xl border-[0.5px] border-[var(--border-default)] p-1">
+      <div className="flex gap-2">
         <button
           type="button"
-          onClick={() => setActiveType('FOOD')}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-all ${
+          onClick={() => handleTypeChange('FOOD')}
+          className={`inline-flex items-center gap-2 rounded-[var(--radius-md)] border px-4 py-2 text-sm font-medium transition-colors ${
             activeType === 'FOOD'
-              ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)] shadow-sm'
-              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]'
+              ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-primary-foreground)]'
+              : 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted)]'
           }`}
         >
-          <Utensils size={16} />
+          <Utensils className="h-4 w-4" />
           Foods
         </button>
 
         <button
           type="button"
-          onClick={() => setActiveType('BEVERAGE')}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-all ${
+          onClick={() => handleTypeChange('BEVERAGE')}
+          className={`inline-flex items-center gap-2 rounded-[var(--radius-md)] border px-4 py-2 text-sm font-medium transition-colors ${
             activeType === 'BEVERAGE'
-              ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)] shadow-sm'
-              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]'
+              ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-primary-foreground)]'
+              : 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted)]'
           }`}
         >
-          <Coffee size={16} />
+          <Coffee className="h-4 w-4" />
           Beverages
         </button>
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
-          label="Items Sold"
-          value={summary.quantity.toString()}
-          description={`Total ${activeType === 'FOOD' ? 'food' : 'beverage'} quantity`}
-          icon={<ShoppingBag size={19} />}
+          title="Total Quantity"
+          value={summary.quantity.toLocaleString('en-IN')}
+          icon={<ShoppingBag className="h-5 w-5" />}
+          description="Units sold across matching records"
         />
 
         <SummaryCard
-          label="Total Sales"
+          title="Total Sales"
           value={formatPrice(summary.sales)}
-          description="Total item value"
-          icon={<IndianRupee size={19} />}
+          icon={<IndianRupee className="h-5 w-5" />}
+          description="Total value of matching items"
         />
 
         <SummaryCard
-          label="Amount Paid"
+          title="Amount Paid"
           value={formatPrice(summary.paid)}
-          description="Payments received"
-          icon={<IndianRupee size={19} />}
+          icon={<IndianRupee className="h-5 w-5" />}
+          description="Allocated payments"
         />
 
         <SummaryCard
-          label="Pending Amount"
+          title="Pending Amount"
           value={formatPrice(summary.pending)}
-          description="Amount yet to be collected"
-          icon={<Clock size={19} />}
+          icon={<Clock className="h-5 w-5" />}
+          description="Outstanding amount"
         />
       </div>
 
-      {/* Filters */}
-      <div className="glass-card card-gradient-one rounded-2xl border-[0.5px] border-[var(--border-default)] p-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-          {/* Search */}
-          <div className="relative min-w-0 flex-1">
-            <Search
-              size={17}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
-            />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search item, order ID or table..."
-              className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] py-2.5 pl-9 pr-3 text-sm text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)]"
-            />
-          </div>
+      {/* Date and sort filters */}
+      <div className="flex flex-wrap items-end gap-3 rounded-[var(--radius-lg)] border border-[var(--table-border)] bg-[var(--bg-card)] p-4">
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-medium text-[var(--text-muted)]">
+            From date
+          </label>
 
-          <div className="flex flex-wrap gap-2">
-            {/* Payment filter */}
-            <div className="relative">
-              <select
-                value={paymentFilter}
-                onChange={(e) => setPaymentFilter(e.target.value)}
-                className="w-full appearance-none rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] py-2.5 pl-3 pr-9 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--color-primary)]"
-              >
-                <option value="ALL">All Payments</option>
-                <option value="PAID">Paid</option>
-                <option value="PARTIALLY_PAID">Partially Paid</option>
-                <option value="TO_BE_PAID">To Be Paid</option>
-              </select>
-              <ChevronDown
-                size={15}
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
-              />
-            </div>
-
-            {/* From date */}
-            <div className="flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3">
-              <CalendarDays
-                size={15}
-                className="shrink-0 text-[var(--text-muted)]"
-              />
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                aria-label="From date"
-                className="w-[125px] bg-transparent py-2.5 text-xs text-[var(--text-primary)] outline-none"
-              />
-            </div>
-
-            {/* To date */}
-            <div className="flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3">
-              <span className="text-xs font-medium text-[var(--text-muted)]">
-                To
-              </span>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                aria-label="To date"
-                className="w-[125px] bg-transparent py-2.5 text-xs text-[var(--text-primary)] outline-none"
-              />
-            </div>
-          </div>
+          <input
+            type="date"
+            value={dateFrom}
+            max={dateTo || undefined}
+            onChange={(event) =>
+              handleDateFromChange(event.target.value)
+            }
+            className="h-9 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--color-primary)]"
+          />
         </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-medium text-[var(--text-muted)]">
+            To date
+          </label>
+
+          <input
+            type="date"
+            value={dateTo}
+            min={dateFrom || undefined}
+            onChange={(event) =>
+              handleDateToChange(event.target.value)
+            }
+            className="h-9 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--color-primary)]"
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-medium text-[var(--text-muted)]">
+            Total amount
+          </label>
+
+          <select
+            value={totalSort}
+            onChange={(event) => {
+              setTotalSort(
+                event.target.value as 'asc' | 'desc' | 'all',
+              );
+              resetPage();
+            }}
+            className="h-9 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--color-primary)]"
+          >
+            <option value="all">Default order</option>
+            <option value="asc">Low to High</option>
+            <option value="desc">High to Low</option>
+          </select>
+        </div>
+
+        {(dateFrom || dateTo || totalSort !== 'all') && (
+          <button
+            type="button"
+            onClick={() => {
+              setDateFrom('');
+              setDateTo('');
+              setTotalSort('all');
+              resetPage();
+            }}
+            className="h-9 px-2 text-sm font-medium text-[var(--color-primary)] hover:underline"
+          >
+            Clear filters
+          </button>
+        )}
+
+        {hasInvalidDateRange && (
+          <p className="w-full text-xs text-red-500">
+            The From date cannot be later than the To date.
+          </p>
+        )}
       </div>
 
       {/* Report table */}
-      <div className="glass-card card-gradient-one overflow-hidden rounded-2xl border-[0.5px] border-[var(--border-default)]">
-        {/* Table header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-default)] px-5 py-4">
-          <div>
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-              {activeType === 'FOOD' ? 'Food Items' : 'Beverage Items'}
-            </h2>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              {reportItems.length} records found
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 rounded-lg bg-[var(--color-primary-soft)] px-3 py-1.5 text-xs font-medium text-[var(--color-primary)]">
-            {activeType === 'FOOD' ? (
-              <Utensils size={14} />
-            ) : (
-              <Coffee size={14} />
-            )}
-            {activeType === 'FOOD' ? 'Food Report' : 'Beverage Report'}
-          </div>
-        </div>
-
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1050px] text-left">
-            <thead>
-              <tr className="border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
-                {[
-                  'Item',
-                  'Dietary Classification',
-                  'Qty',
-                  'Total',
-                  'Payment',
-                  'Date & Time',
-                  'Order / Table',
-                  'Actions',
-                ].map((heading) => (
-                  <th
-                    key={heading}
-                    className="whitespace-nowrap px-5 py-3 text-xs font-semibold text-[var(--text-secondary)]"
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-[var(--border-default)]">
-              {reportItems.map((item) => (
-                <tr
-                  key={item.id}
-                  className="transition-colors hover:bg-[var(--bg-surface)]"
-                >
-                  <td className="px-5 py-4">
-                    <p className="text-sm font-medium text-[var(--text-primary)]">
-                      {item.itemName}
-                    </p>
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <div className="flex flex-wrap gap-1.5">
-                      {item.dietaryTags.length ? (
-                        item.dietaryTags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="inline-flex items-center rounded-md border border-[var(--border-default)] bg-[var(--bg-card)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)]"
-                          >
-                            {tag}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-xs text-[var(--text-muted)]">
-                          —
-                        </span>
-                      )}
-                    </div>
-                  </td>
-
-                  <td className="px-5 py-4 text-sm text-[var(--text-primary)]">
-                    {item.quantity}
-                  </td>
-
-                  <td className="px-5 py-4 text-sm font-semibold text-[var(--text-primary)]">
-                    {formatPrice(item.totalAmount)}
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <PaymentBadge status={item.paymentStatus} />
-                    {item.paymentStatus !== 'PAID' && (
-                      <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                        Due: {formatPrice(item.totalAmount - item.paidAmount)}
-                      </p>
-                    )}
-                  </td>
-
-                  <td className="whitespace-nowrap px-5 py-4">
-                    <p className="text-sm text-[var(--text-primary)]">
-                      {new Date(`${item.date}T00:00:00`).toLocaleDateString(
-                        'en-IN',
-                        {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        },
-                      )}
-                    </p>
-                    <p className="mt-1 text-xs text-[var(--text-muted)]">
-                      {item.time}
-                    </p>
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <p className="text-sm font-medium text-[var(--text-primary)]">
-                      {item.orderId}
-                    </p>
-                    <p className="mt-1 text-xs text-[var(--text-muted)]">
-                      {item.tableName}
-                    </p>
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <button
-                      type="button"
-                      title="View order"
-                      onClick={() => {
-                        // Connect to the order detail screen later.
-                      }}
-                      className="rounded-lg border border-transparent p-2 text-[var(--text-secondary)] transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-card)] hover:text-[var(--color-primary)]"
-                    >
-                      <Eye size={17} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-
-              {reportItems.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="px-5 py-14 text-center">
-                    <div className="flex flex-col items-center">
-                      {activeType === 'FOOD' ? (
-                        <Utensils
-                          size={28}
-                          className="text-[var(--text-muted)]"
-                        />
-                      ) : (
-                        <Coffee
-                          size={28}
-                          className="text-[var(--text-muted)]"
-                        />
-                      )}
-                      <p className="mt-3 text-sm font-medium text-[var(--text-primary)]">
-                        No {activeType === 'FOOD' ? 'food' : 'beverage'} records
-                        found
-                      </p>
-                      <p className="mt-1 text-xs text-[var(--text-muted)]">
-                        Try changing your search or filters.
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Table footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-default)] px-5 py-3">
-          <p className="text-xs text-[var(--text-muted)]">
-            Showing {reportItems.length} records
-          </p>
-          <p className="text-xs text-[var(--text-secondary)]">
-            Total: <span className="font-semibold text-[var(--text-primary)]">{formatPrice(summary.sales)}</span>
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function SummaryCard({
-  label,
-  value,
-  description,
-  icon,
-}: {
-  label: string;
-  value: string;
-  description: string;
-  icon: React.ReactNode;
-}) {
-  return (
-    <div className="glass-card card-gradient-one group relative overflow-hidden rounded-2xl border-[0.5px] border-[var(--border-default)] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
-      {/* Subtle background accent */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full opacity-[0.07] blur-2xl transition-opacity duration-200 group-hover:opacity-[0.12]"
-        style={{
-          background:
-            'radial-gradient(circle, var(--color-primary), transparent 70%)',
+      <DataTable
+        columns={columns}
+        data={reportItems}
+        rowKey={(item) => item.id}
+        searchPlaceholder="Search item, order ID or table..."
+        onSearchChange={(value) => {
+          setSearch(value);
+          resetPage();
         }}
+        filters={[
+          {
+            key: 'payment',
+            label: 'Payment',
+            value: paymentFilter,
+            options: [
+              { label: 'Paid', value: 'paid' },
+              {
+                label: 'Partially Paid',
+                value: 'partially_paid',
+              },
+              { label: 'To Be Paid', value: 'to_be_paid' },
+              { label: 'Refunded', value: 'refunded' },
+            ],
+            onChange: (value) => {
+              setPaymentFilter(value);
+              resetPage();
+            },
+            showInToolbar: true,
+          },
+          {
+            key: 'dietary',
+            label: 'Dietary',
+            value: dietaryFilter,
+            options: [
+              { label: 'Vegetarian', value: 'VEGETARIAN' },
+              { label: 'Contains egg', value: 'CONTAINS_EGG' },
+              { label: 'Meat / poultry', value: 'MEAT_POULTRY' },
+              { label: 'Jain-friendly', value: 'JAIN_FRIENDLY' },
+            ],
+            onChange: (value) => {
+              setDietaryFilter(value);
+              resetPage();
+            },
+            showInToolbar: true,
+          },
+        ]}
+        paginated
+        serverPagination={{
+          page,
+          pageSize: limit,
+          totalPages,
+          totalItems,
+          onPageChange: setPage,
+        }}
+        stickyHeader
+        maxHeightClass="max-h-[540px]"
+        emptyTitle={
+          error ? 'Unable to load reports' : 'No report records found'
+        }
+        emptyDescription={
+          error
+            ? 'Please check your connection and try again.'
+            : 'Try changing the date range, search term or filters.'
+        }
+        toolbarRight={
+          isFetching ? (
+            <span className="text-xs text-[var(--text-muted)]">
+              Updating...
+            </span>
+          ) : undefined
+        }
       />
 
-      <div className="relative flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-[var(--text-secondary)]">
-            {label}
-          </p>
-
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-            {value}
-          </p>
+      {error && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="text-sm font-medium text-[var(--color-primary)] hover:underline"
+          >
+            Retry loading reports
+          </button>
         </div>
-
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--color-primary-soft)] text-[var(--color-primary)] transition-transform duration-200 group-hover:scale-105">
-          {icon}
-        </div>
-      </div>
-
-      <div className="relative mt-4 border-t border-[var(--border-default)] pt-3">
-        <p className="text-[11px] text-[var(--text-muted)]">
-          {description}
-        </p>
-      </div>
+      )}
     </div>
-  );
-}
-
-function PaymentBadge({ status }: { status: PaymentStatus }) {
-  const styles: Record<PaymentStatus, string> = {
-    PAID: 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-600',
-    PARTIALLY_PAID: 'border border-amber-500/20 bg-amber-500/10 text-amber-600',
-    TO_BE_PAID: 'border border-red-500/20 bg-red-500/10 text-red-600',
-  };
-
-  return (
-    <span
-      className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium ${styles[status]}`}
-    >
-      {paymentLabels[status]}
-    </span>
   );
 }

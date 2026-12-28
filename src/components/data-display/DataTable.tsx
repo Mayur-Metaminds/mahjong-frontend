@@ -279,24 +279,50 @@ export function DataTable<T>({
   const filtered = useMemo(() => {
   const trimmed = query.trim().toLowerCase();
 
-  if (!trimmed || onSearchChange) {
-    return data;
-  }
+  const searched =
+    !trimmed || onSearchChange
+      ? data
+      : data.filter((row) => {
+          if (searchFilter) return searchFilter(row, trimmed);
 
-  return data.filter((row) => {
-    if (searchFilter) return searchFilter(row, trimmed);
+          if (searchKeys) {
+            return searchKeys.some((key) =>
+              String(row[key] ?? '')
+                .toLowerCase()
+                .includes(trimmed),
+            );
+          }
 
-    if (searchKeys) {
-      return searchKeys.some((key) =>
-        String(row[key] ?? '')
-          .toLowerCase()
-          .includes(trimmed),
-      );
-    }
+          return true;
+        });
 
-    return true;
+  if (!sortKey) return searched;
+
+  const column = columns.find((col) => col.key === sortKey);
+
+  if (!column?.sortValue) return searched;
+
+  return [...searched].sort((a, b) => {
+    const av = column.sortValue!(a);
+    const bv = column.sortValue!(b);
+
+    const comparison =
+      typeof av === 'number' && typeof bv === 'number'
+        ? av - bv
+        : String(av).localeCompare(String(bv));
+
+    return _sortDir === 'asc' ? comparison : -comparison;
   });
-}, [data, query, searchFilter, searchKeys, onSearchChange]);
+}, [
+  data,
+  query,
+  onSearchChange,
+  searchFilter,
+  searchKeys,
+  sortKey,
+  _sortDir,
+  columns,
+]);
 
   const totalItems = serverPagination?.totalItems ?? filtered.length;
   const totalPages = serverPagination

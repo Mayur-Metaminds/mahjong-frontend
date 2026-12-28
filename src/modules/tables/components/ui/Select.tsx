@@ -136,7 +136,7 @@ export function Select({
         disabled={disabled}
         onClick={() => setOpen((previous) => !previous)}
         onKeyDown={handleKeyDown}
-        className="
+        className={`
           flex h-9 w-full items-center justify-between gap-2
           rounded-[var(--radius-md)]
           border border-[var(--border-default)]
@@ -147,7 +147,7 @@ export function Select({
           focus:border-[var(--color-primary)]
           focus:ring-2 focus:ring-[var(--color-primary-soft)]
           disabled:cursor-not-allowed disabled:opacity-50
-        "
+        `}
       >
         <span className={selected ? "" : "text-[var(--text-muted)]"}>
           {selected?.label ?? placeholder}
