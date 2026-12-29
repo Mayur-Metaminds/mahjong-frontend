@@ -45,7 +45,7 @@ export function SettleOrderPaymentModal({
     <Modal
       open
       onClose={busy ? () => undefined : onClose}
-      title={` ${order.orderRef}`}
+      title={`   ${order.orderRef}`}
       subtitle={`${order.tableName}${order.customerName ? ` • ${order.customerName}` : ''} • ₹${order.totalAmountInr}`}
       maxWidthClass="max-w-md"
     >

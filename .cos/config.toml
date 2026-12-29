@@ -1,0 +1,39 @@
+# ContextOS (.cos) configuration
+
+# Token budget for context compilation.
+token_budget = 8000
+
+# AI provider: gemini | anthropic | openai | openrouter | groq
+provider = "gemini"
+
+# Model name for the selected provider.
+model = "gemini-2.5-flash"
+
+# Paths to skip while scanning the repository.
+ignore_paths = [".git", ".cos", "node_modules", "dist", "build", "vendor", ".venv", "__pycache__", "target", "bin", "obj"]
+
+# How many days to keep full chat history details.
+retention_days = 90
+
+# UI theme: auto | dark | light | plain
+theme = "auto"
+
+# Max automatic verify-and-retry loops inside the same turn (0..5).
+max_reverify = 2
+
+# Pre-send grace bar in milliseconds so Ctrl+E can hold before calling AI (0 = instant).
+send_grace_ms = 1500
+
+# Two-pass prompt sharpener for vague/zero-anchor queries: auto | off.
+prompt_enhancer = "auto"
+
+# Optional review-role check comparing answer against user requirements.
+semantic_verify = false
+
+# Optional local display name.
+user_name = ""
+
+# Optional type checkers per language, e.g.:
+# [type_checker]
+# go = "go vet ./..."
+[type_checker]

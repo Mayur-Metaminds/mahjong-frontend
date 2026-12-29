@@ -1,0 +1,893 @@
+{
+  "version": "1",
+  "name": "mahjong-frontend",
+  "summary": "This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.",
+  "patterns": [
+    "feature-modules",
+    "monorepo"
+  ],
+  "frameworks": [
+    "react",
+    "vite"
+  ],
+  "workspaces": [
+    {
+      "path": ".",
+      "frameworks": [
+        "react",
+        "vite"
+      ]
+    }
+  ],
+  "entrypoints": [
+    "src/components/index.ts"
+  ],
+  "scripts": {
+    "build": "tsc -b \u0026\u0026 vite build",
+    "dev": "vite",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "total_files": 215,
+  "modules": [
+    {
+      "name": ".",
+      "slug": "root",
+      "description": "This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.",
+      "file_count": 4,
+      "key_files": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "README.md",
+        "vite.config.ts"
+      ],
+      "roles": [
+        "root"
+      ],
+      "top_symbols": [
+        "manualChunks"
+      ]
+    },
+    {
+      "name": "docs",
+      "slug": "docs",
+      "file_count": 9,
+      "key_files": [
+        "docs/backend-integration-plan.md",
+        "docs/food-ordering-frontend-plan.md",
+        "docs/frontend-architecture.md",
+        "docs/frontend-changes-before-pull.md",
+        "docs/frontend-development-plan.md",
+        "docs/platform-owner-portal-plan.md"
+      ],
+      "roles": [
+        "docs/memory"
+      ]
+    },
+    {
+      "name": "src",
+      "slug": "src",
+      "file_count": 2,
+      "key_files": [
+        "src/main.tsx",
+        "src/vite-env.d.ts"
+      ],
+      "roles": [
+        "module"
+      ],
+      "top_symbols": [
+        "ImportMetaEnv"
+      ],
+      "depends_on": [
+        "src/app",
+        "src/components"
+      ]
+    },
+    {
+      "name": "src/app",
+      "slug": "src-app",
+      "file_count": 4,
+      "key_files": [
+        "src/app/router.tsx",
+        "src/app/hooks.ts",
+        "src/app/providers.tsx",
+        "src/app/store.ts"
+      ],
+      "roles": [
+        "module"
+      ],
+      "top_symbols": [
+        "ThemeSync",
+        "AppProviders",
+        "restoreBrowserSession"
+      ],
+      "depends_on": [
+        "src/modules/session",
+        "src/lib",
+        "src/components",
+        "src/layouts",
+        "src/modules/bookings",
+        "src/modules/events"
+      ],
+      "used_by": [
+        "src/screens",
+        "src/modules/session",
+        "src/modules/bookings",
+        "src",
+        "src/components",
+        "src/layouts"
+      ]
+    },
+    {
+      "name": "src/components",
+      "slug": "src-components",
+      "file_count": 34,
+      "key_files": [
+        "src/components/index.ts",
+        "src/components/SplashTransition.tsx",
+        "src/components/animation/PageEntrance.tsx",
+        "src/components/data-display/AuditHistory.tsx",
+        "src/components/data-display/DataTable.tsx",
+        "src/components/data-display/EmptyState.tsx"
+      ],
+      "roles": [
+        "ui/frontend"
+      ],
+      "top_symbols": [
+        "SplashLogoContextValue",
+        "useSplashLogoTransition",
+        "BrandMark",
+        "SplashTransitionProps",
+        "LogoPosition",
+        "SplashTransition",
+        "PageEntranceProps",
+        "PageEntrance"
+      ],
+      "depends_on": [
+        "src/lib",
+        "src/modules/session",
+        "src/app",
+        "src/config",
+        "src/modules/access",
+        "src/modules/customers"
+      ],
+      "used_by": [
+        "src/screens",
+        "src/modules/bookings",
+        "src/modules/food",
+        "src/modules/tables",
+        "src/layouts",
+        "src/modules/session"
+      ]
+    },
+    {
+      "name": "src/config",
+      "slug": "src-config",
+      "file_count": 1,
+      "key_files": [
+        "src/config/navigation.ts"
+      ],
+      "roles": [
+        "config"
+      ],
+      "top_symbols": [
+        "NavPermission",
+        "NavChildItem",
+        "NavItem",
+        "NavSection",
+        "filterNavigationByPermission"
+      ],
+      "used_by": [
+        "src/components",
+        "src/layouts"
+      ]
+    },
+    {
+      "name": "src/layouts",
+      "slug": "src-layouts",
+      "file_count": 4,
+      "key_files": [
+        "src/layouts/AuthLayout.tsx",
+        "src/layouts/DashboardLayout.tsx",
+        "src/layouts/PlatformLayout.tsx",
+        "src/layouts/StatusLayout.tsx"
+      ],
+      "roles": [
+        "module"
+      ],
+      "top_symbols": [
+        "AuthLayout",
+        "DashboardLayout",
+        "PlatformLayout",
+        "StatusLayout"
+      ],
+      "depends_on": [
+        "src/modules/session",
+        "src/components",
+        "src/app",
+        "src/config",
+        "src/modules/bookings",
+        "src/modules/food"
+      ],
+      "used_by": [
+        "src/app"
+      ]
+    },
+    {
+      "name": "src/lib",
+      "slug": "src-lib",
+      "file_count": 8,
+      "key_files": [
+        "src/lib/confirmation.ts",
+        "src/lib/formatPrice.ts",
+        "src/lib/formatTime.ts",
+        "src/lib/http/axiosClient.ts",
+        "src/lib/http/baseApi.ts",
+        "src/lib/http/submissionKey.ts"
+      ],
+      "roles": [
+        "api/routes",
+        "shared/util"
+      ],
+      "top_symbols": [
+        "ConfirmationOptions",
+        "useConfirmation",
+        "formatPrice",
+        "formatTime",
+        "formatBookingTime",
+        "formatStoreDateTime",
+        "AxiosRequestConfig",
+        "ApiError"
+      ],
+      "depends_on": [
+        "src/modules/session"
+      ],
+      "used_by": [
+        "src/modules/bookings",
+        "src/screens",
+        "src/components",
+        "src/modules/tables",
+        "src/modules/food",
+        "src/modules/access"
+      ]
+    },
+    {
+      "name": "src/modules/access",
+      "slug": "src-modules-access",
+      "file_count": 7,
+      "key_files": [
+        "src/modules/access/api/accessApi.ts",
+        "src/modules/access/api/organizationsApi.ts",
+        "src/modules/access/components/ManageCustomRoleModal.tsx",
+        "src/modules/access/hooks/useAccess.ts",
+        "src/modules/access/hooks/useOrganizations.ts",
+        "src/modules/access/hooks/useTenantAccess.ts"
+      ],
+      "roles": [
+        "api/routes",
+        "module",
+        "ui/frontend"
+      ],
+      "top_symbols": [
+        "StaffMember",
+        "Role",
+        "StaffPermissionsProfile",
+        "request",
+        "Invitation",
+        "ManageCustomRoleModal",
+        "ManageCustomRoleModal.rename",
+        "ManageCustomRoleModal.cancelInvitation"
+      ],
+      "depends_on": [
+        "src/lib",
+        "src/modules/session",
+        "src/app",
+        "src/components",
+        "src/utils"
+      ],
+      "used_by": [
+        "src/screens",
+        "src/modules/bookings",
+        "src/modules/tables",
+        "src/modules/taxes",
+        "src/components",
+        "src/modules/food"
+      ]
+    },
+    {
+      "name": "src/modules/analytics",
+      "slug": "src-modules-analytics",
+      "file_count": 1,
+      "key_files": [
+        "src/modules/analytics/components/RevenueOccupancyChart.tsx"
+      ],
+      "roles": [
+        "ui/frontend"
+      ],
+      "top_symbols": [
+        "RevenueOccupancyChart"
+      ],
+      "depends_on": [
+        "src/lib",
+        "src/app",
+        "src/utils"
+      ]
+    },
+    {
+      "name": "src/modules/bookings",
+      "slug": "src-modules-bookings",
+      "file_count": 27,
+      "key_files": [
+        "src/modules/bookings/api/bookingsApi.ts",
+        "src/modules/bookings/components/BookingExportButton.tsx",
+        "src/modules/bookings/components/BookingFlowModal.tsx",
+        "src/modules/bookings/components/BookingForm.tsx",
+        "src/modules/bookings/components/BookingOperations.tsx",
+        "src/modules/bookings/components/BookingRulesDialog.tsx"
+      ],
+      "roles": [
+        "api/routes",
+        "data/infra",
+        "module",
+        "ui/frontend"
+      ],
+      "top_symbols": [
+        "SeatPlayerInput",
+        "BookingParty",
+        "TableAvailability",
+        "TableSlotBooking",
+        "BookingGroup",
+        "Booking",
+        "queryFn",
+        "datesInRange"
+      ],
+      "depends_on": [
+        "src/components",
+        "src/lib",
+        "src/modules/session",
+        "src/utils",
+        "src/modules/access",
+        "src/modules/customers"
+      ],
+      "used_by": [
+        "src/screens",
+        "src/modules/tables",
+        "test",
+        "src/utils",
+        "src/app",
+        "src/layouts"
+      ]
+    },
+    {
+      "name": "src/modules/customers",
+      "slug": "src-modules-customers",
+      "file_count": 4,
+      "key_files": [
+        "src/modules/customers/api/customersApi.ts",
+        "src/modules/customers/api/membershipApi.ts",
+        "src/modules/customers/components/CustomerProfileDialog.tsx",
+        "src/modules/customers/components/Memberships.tsx"
+      ],
+      "roles": [
+        "api/routes",
+        "ui/frontend"
+      ],
+      "top_symbols": [
+        "Customer",
+        "MembershipPlan",
+        "Membership",
+        "preferenceOptions",
+        "CustomerProfileDialog",
+        "Memberships"
+      ],
+      "depends_on": [
+        "src/lib",
+        "src/modules/session",
+        "src/components",
+        "src/modules/bookings"
+      ],
+      "used_by": [
+        "src/modules/bookings",
+        "src/screens",
+        "src/components",
+        "src/modules/food"
+      ]
+    },
+    {
+      "name": "src/modules/events",
+      "slug": "src-modules-events",
+      "file_count": 4,
+      "key_files": [
+        "src/modules/events/components/BookEventModal.tsx",
+        "src/modules/events/hooks/useEvents.ts",
+        "src/modules/events/index.ts",
+        "src/modules/events/store/eventsSlice.ts"
+      ],
+      "roles": [
+        "data/infra",
+        "module",
+        "ui/frontend"
+      ],
+      "top_symbols": [
+        "BookEventModalProps",
+        "BookEventModal",
+        "useEvents",
+        "EventBookingRecord",
+        "EventsState",
+        "createEvent",
+        "updateEventStatus",
+        "bookEventTickets"
+      ],
+      "depends_on": [
+        "src/utils",
+        "src/app",
+        "src/components"
+      ],
+      "used_by": [
+        "src/screens",
+        "src/app"
+      ]
+    },
+    {
+      "name": "src/modules/food",
+      "slug": "src-modules-food",
+      "file_count": 11,
+      "key_files": [
+        "src/modules/food/api/foodApi.ts",
+        "src/modules/food/components/CategoryModal.tsx",
+        "src/modules/food/components/FoodOrderActions.tsx",
+        "src/modules/food/components/FoodOrderPosModal.tsx",
+        "src/modules/food/components/MenuItemModal.tsx",
+        "src/modules/food/components/SettleOrderPaymentModal.tsx"
+      ],
+      "roles": [
+        "api/routes",
+        "module",
+        "ui/frontend"
+      ],
+      "top_symbols": [
+        "FoodCategoryRecord",
+        "FoodMenuItemRecord",
+        "FoodOrderAddOn",
+        "OrderLine",
+        "FoodOrderRecord",
+        "FoodReportItem",
+        "FoodReportSummary",
+        "FoodReportsResponse"
+      ],
+      "depends_on": [
+        "src/components",
+        "src/lib",
+        "src/utils",
+        "src/modules/taxes",
+        "src/modules/session",
+        "src/modules/access"
+      ],
+      "used_by": [
+        "src/screens",
+        "src/layouts",
+        "src/modules/bookings",
+        "src/utils"
+      ]
+    },
+    {
+      "name": "src/modules/games",
+      "slug": "src-modules-games",
+      "file_count": 1,
+      "key_files": [
+        "src/modules/games/store/gamesSlice.ts"
+      ],
+      "roles": [
+        "data/infra"
+      ],
+      "top_symbols": [
+        "GamesState",
+        "addGameFormat",
+        "updateGameFormat",
+        "toggleGameFormat",
+        "addGameLevel",
+        "updateGameLevel",
+        "toggleGameLevel"
+      ],
+      "depends_on": [
+        "src/components",
+        "src/utils"
+      ],
+      "used_by": [
+        "src/app"
+      ]
+    },
+    {
+      "name": "src/modules/platform",
+      "slug": "src-modules-platform",
+      "file_count": 4,
+      "key_files": [
+        "src/modules/platform/NotificationEditor.tsx",
+        "src/modules/platform/OwnerAccessModal.tsx",
+        "src/modules/platform/PlatformDataTable.tsx",
+        "src/modules/platform/platformApi.ts"
+      ],
+      "roles": [
+        "module"
+      ],
+      "top_symbols": [
+        "NotificationEditor",
+        "NotificationEditor.changeRule",
+        "NotificationEditor.submit",
+        "OwnerAccessModal",
+        "PlatformTableProps",
+        "PlatformDataTable",
+        "NotificationRule",
+        "NotificationInput"
+      ],
+      "depends_on": [
+        "src/components",
+        "src/lib",
+        "src/modules/session",
+        "src/modules/access"
+      ],
+      "used_by": [
+        "src/screens"
+      ]
+    },
+    {
+      "name": "src/modules/reports",
+      "slug": "src-modules-reports",
+      "file_count": 1,
+      "key_files": [
+        "src/modules/reports/api/reportsApi.ts"
+      ],
+      "roles": [
+        "api/routes"
+      ],
+      "top_symbols": [
+        "DailyReportRow"
+      ],
+      "depends_on": [
+        "src/lib",
+        "src/modules/session"
+      ],
+      "used_by": [
+        "src/screens"
+      ]
+    },
+    {
+      "name": "src/modules/session",
+      "slug": "src-modules-session",
+      "file_count": 11,
+      "key_files": [
+        "src/modules/session/PortalGuards.tsx",
+        "src/modules/session/RequireStoreFeature.tsx",
+        "src/modules/session/TenantStoreStatus.tsx",
+        "src/modules/session/TenantSwitcher.tsx",
+        "src/modules/session/browserSession.ts",
+        "src/modules/session/portalSession.ts"
+      ],
+      "roles": [
+        "module"
+      ],
+      "top_symbols": [
+        "SessionGate",
+        "RootRedirect",
+        "GuestGuard",
+        "RequireSuperAdmin",
+        "RequireStoreMember",
+        "RequireStoreFeature",
+        "TenantStoreStatus",
+        "TenantSwitcher"
+      ],
+      "depends_on": [
+        "src/app",
+        "src/components",
+        "src/lib"
+      ],
+      "used_by": [
+        "src/screens",
+        "src/modules/bookings",
+        "src/app",
+        "src/layouts",
+        "src/modules/tables",
+        "src/modules/access"
+      ]
+    },
+    {
+      "name": "src/modules/tables",
+      "slug": "src-modules-tables",
+      "file_count": 15,
+      "key_files": [
+        "src/modules/tables/api/setupApi.ts",
+        "src/modules/tables/api/storeSettingsApi.ts",
+        "src/modules/tables/components/CinemaSeatMap.tsx",
+        "src/modules/tables/components/CreateAreaModal.tsx",
+        "src/modules/tables/components/CreateTableModal.tsx",
+        "src/modules/tables/components/DaySlotOverrides.tsx"
+      ],
+      "roles": [
+        "api/routes",
+        "data/infra",
+        "module",
+        "ui/frontend"
+      ],
+      "top_symbols": [
+        "scoped",
+        "queryFn",
+        "Hours",
+        "Policy",
+        "CinemaSeatMapProps",
+        "getVipSuite",
+        "CinemaSeatMap",
+        "CreateAreaForm"
+      ],
+      "depends_on": [
+        "src/lib",
+        "src/components",
+        "src/modules/bookings",
+        "src/modules/session",
+        "src/utils",
+        "src/modules/access"
+      ],
+      "used_by": [
+        "src/screens",
+        "src/modules/bookings",
+        "src/app"
+      ]
+    },
+    {
+      "name": "src/modules/taxes",
+      "slug": "src-modules-taxes",
+      "file_count": 5,
+      "key_files": [
+        "src/modules/taxes/TaxBreakdown.tsx",
+        "src/modules/taxes/TaxRuleField.tsx",
+        "src/modules/taxes/TaxRulesPanel.tsx",
+        "src/modules/taxes/taxDefault.ts",
+        "src/modules/taxes/taxesApi.ts"
+      ],
+      "roles": [
+        "module"
+      ],
+      "top_symbols": [
+        "TaxBreakdown",
+        "TaxRuleField",
+        "TaxRulesPanel",
+        "TaxRulesPanel.submit",
+        "taxDefault",
+        "TaxRule",
+        "TaxTotals",
+        "request"
+      ],
+      "depends_on": [
+        "src/lib",
+        "src/components",
+        "src/modules/access",
+        "src/modules/session"
+      ],
+      "used_by": [
+        "src/modules/bookings",
+        "src/screens",
+        "src/modules/food",
+        "src/utils"
+      ]
+    },
+    {
+      "name": "src/screens",
+      "slug": "src-screens",
+      "file_count": 42,
+      "key_files": [
+        "src/screens/access/RolesPermissionsScreen.tsx",
+        "src/screens/access/StaffProfileScreen.tsx",
+        "src/screens/access/SuperAdminOrganizationsScreen.tsx",
+        "src/screens/access/UsersScreen.tsx",
+        "src/screens/auth/AccountAccessScreen.tsx",
+        "src/screens/auth/CreateOrganizationScreen.tsx"
+      ],
+      "roles": [
+        "config",
+        "ui/frontend"
+      ],
+      "top_symbols": [
+        "RolesPermissionsScreen",
+        "StaffProfileScreen",
+        "SuperAdminOrganizationsScreen",
+        "SuperAdminOrganizationsScreen.changeFilter",
+        "UsersScreen",
+        "AccountAccessScreen",
+        "CreateOrgValues",
+        "CreateOrganizationScreen"
+      ],
+      "depends_on": [
+        "src/components",
+        "src/modules/session",
+        "src/modules/access",
+        "src/modules/bookings",
+        "src/lib",
+        "src/modules/tables"
+      ],
+      "used_by": [
+        "src/modules/food"
+      ]
+    },
+    {
+      "name": "src/utils",
+      "slug": "src-utils",
+      "file_count": 14,
+      "key_files": [
+        "src/utils/data/access/organizations/organizationsData.ts",
+        "src/utils/data/access/users/accessData.ts",
+        "src/utils/data/bookings/list/bookingsData.ts",
+        "src/utils/data/customers/list/customersData.ts",
+        "src/utils/data/dashboard/overview/chartsData.ts",
+        "src/utils/data/dashboard/overview/summaryCards.ts"
+      ],
+      "roles": [
+        "config",
+        "shared/util"
+      ],
+      "top_symbols": [
+        "OrganizationRecord",
+        "OwnerInvitationRecord",
+        "SearchableOwnerUser",
+        "StaffUserRecord",
+        "RolePermissionEntry",
+        "BookingRecord",
+        "WaitlistEntry",
+        "CustomerWalletRecord"
+      ],
+      "depends_on": [
+        "src/components",
+        "src/modules/bookings",
+        "src/modules/food",
+        "src/modules/taxes"
+      ],
+      "used_by": [
+        "src/screens",
+        "src/modules/bookings",
+        "src/modules/food",
+        "src/modules/tables",
+        "src/modules/events",
+        "src/modules/access"
+      ]
+    },
+    {
+      "name": "test",
+      "slug": "test",
+      "file_count": 2,
+      "key_files": [
+        "test/groupBooking.test.ts",
+        "test/quickFloor.test.ts"
+      ],
+      "roles": [
+        "tests"
+      ],
+      "top_symbols": [
+        "table"
+      ],
+      "depends_on": [
+        "src/modules/bookings"
+      ]
+    }
+  ],
+  "flow_edges": [
+    {
+      "from": "src/screens",
+      "to": "src/components",
+      "count": 52
+    },
+    {
+      "from": "src/screens",
+      "to": "src/modules/session",
+      "count": 32
+    },
+    {
+      "from": "src/modules/bookings",
+      "to": "src/components",
+      "count": 30
+    },
+    {
+      "from": "src/modules/bookings",
+      "to": "src/lib",
+      "count": 28
+    },
+    {
+      "from": "src/screens",
+      "to": "src/modules/access",
+      "count": 21
+    },
+    {
+      "from": "src/screens",
+      "to": "src/modules/bookings",
+      "count": 19
+    },
+    {
+      "from": "src/modules/bookings",
+      "to": "src/modules/session",
+      "count": 18
+    },
+    {
+      "from": "src/screens",
+      "to": "src/lib",
+      "count": 18
+    },
+    {
+      "from": "src/screens",
+      "to": "src/modules/tables",
+      "count": 18
+    },
+    {
+      "from": "src/screens",
+      "to": "src/utils",
+      "count": 17
+    },
+    {
+      "from": "src/modules/food",
+      "to": "src/components",
+      "count": 15
+    },
+    {
+      "from": "src/screens",
+      "to": "src/modules/food",
+      "count": 15
+    },
+    {
+      "from": "src/screens",
+      "to": "src/modules/platform",
+      "count": 14
+    },
+    {
+      "from": "src/components",
+      "to": "src/lib",
+      "count": 11
+    },
+    {
+      "from": "src/modules/tables",
+      "to": "src/lib",
+      "count": 11
+    },
+    {
+      "from": "src/screens",
+      "to": "src/app",
+      "count": 10
+    },
+    {
+      "from": "src/modules/tables",
+      "to": "src/components",
+      "count": 9
+    },
+    {
+      "from": "src/modules/bookings",
+      "to": "src/utils",
+      "count": 8
+    },
+    {
+      "from": "src/modules/food",
+      "to": "src/lib",
+      "count": 8
+    },
+    {
+      "from": "src/modules/food",
+      "to": "src/utils",
+      "count": 8
+    },
+    {
+      "from": "src/modules/session",
+      "to": "src/app",
+      "count": 6
+    },
+    {
+      "from": "src/app",
+      "to": "src/modules/session",
+      "count": 5
+    },
+    {
+      "from": "src/layouts",
+      "to": "src/modules/session",
+      "count": 5
+    },
+    {
+      "from": "src/modules/access",
+      "to": "src/lib",
+      "count": 5
+    }
+  ],
+  "updated_at": 0
+}

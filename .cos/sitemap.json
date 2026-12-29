@@ -1,0 +1,456 @@
+{
+  "dirs": [
+    {
+      "path": ".",
+      "files": 4
+    },
+    {
+      "path": "docs",
+      "files": 9
+    },
+    {
+      "path": "src",
+      "files": 2
+    },
+    {
+      "path": "src/app",
+      "files": 4
+    },
+    {
+      "path": "src/components",
+      "files": 2
+    },
+    {
+      "path": "src/components/animation",
+      "files": 1
+    },
+    {
+      "path": "src/components/data-display",
+      "files": 3
+    },
+    {
+      "path": "src/components/feedback",
+      "files": 3
+    },
+    {
+      "path": "src/components/forms",
+      "files": 3
+    },
+    {
+      "path": "src/components/global/sidebar",
+      "files": 1
+    },
+    {
+      "path": "src/components/payments",
+      "files": 8
+    },
+    {
+      "path": "src/components/ui",
+      "files": 13
+    },
+    {
+      "path": "src/config",
+      "files": 1
+    },
+    {
+      "path": "src/layouts",
+      "files": 4
+    },
+    {
+      "path": "src/lib",
+      "files": 3
+    },
+    {
+      "path": "src/lib/http",
+      "files": 3
+    },
+    {
+      "path": "src/lib/theme",
+      "files": 2
+    },
+    {
+      "path": "src/modules/access",
+      "files": 1
+    },
+    {
+      "path": "src/modules/access/api",
+      "files": 2
+    },
+    {
+      "path": "src/modules/access/components",
+      "files": 1
+    },
+    {
+      "path": "src/modules/access/hooks",
+      "files": 3
+    },
+    {
+      "path": "src/modules/analytics/components",
+      "files": 1
+    },
+    {
+      "path": "src/modules/bookings",
+      "files": 3
+    },
+    {
+      "path": "src/modules/bookings/api",
+      "files": 1
+    },
+    {
+      "path": "src/modules/bookings/components",
+      "files": 18
+    },
+    {
+      "path": "src/modules/bookings/hooks",
+      "files": 4
+    },
+    {
+      "path": "src/modules/bookings/store",
+      "files": 1
+    },
+    {
+      "path": "src/modules/customers/api",
+      "files": 2
+    },
+    {
+      "path": "src/modules/customers/components",
+      "files": 2
+    },
+    {
+      "path": "src/modules/events",
+      "files": 1
+    },
+    {
+      "path": "src/modules/events/components",
+      "files": 1
+    },
+    {
+      "path": "src/modules/events/hooks",
+      "files": 1
+    },
+    {
+      "path": "src/modules/events/store",
+      "files": 1
+    },
+    {
+      "path": "src/modules/food",
+      "files": 1
+    },
+    {
+      "path": "src/modules/food/api",
+      "files": 1
+    },
+    {
+      "path": "src/modules/food/components",
+      "files": 5
+    },
+    {
+      "path": "src/modules/food/hooks",
+      "files": 4
+    },
+    {
+      "path": "src/modules/games/store",
+      "files": 1
+    },
+    {
+      "path": "src/modules/platform",
+      "files": 4
+    },
+    {
+      "path": "src/modules/reports/api",
+      "files": 1
+    },
+    {
+      "path": "src/modules/session",
+      "files": 11
+    },
+    {
+      "path": "src/modules/tables",
+      "files": 1
+    },
+    {
+      "path": "src/modules/tables/api",
+      "files": 2
+    },
+    {
+      "path": "src/modules/tables/components",
+      "files": 9
+    },
+    {
+      "path": "src/modules/tables/components/ui",
+      "files": 1
+    },
+    {
+      "path": "src/modules/tables/hooks",
+      "files": 1
+    },
+    {
+      "path": "src/modules/tables/store",
+      "files": 1
+    },
+    {
+      "path": "src/modules/taxes",
+      "files": 5
+    },
+    {
+      "path": "src/screens/access",
+      "files": 4
+    },
+    {
+      "path": "src/screens/auth",
+      "files": 4
+    },
+    {
+      "path": "src/screens/bookings",
+      "files": 3
+    },
+    {
+      "path": "src/screens/customers",
+      "files": 3
+    },
+    {
+      "path": "src/screens/dashboard",
+      "files": 1
+    },
+    {
+      "path": "src/screens/errors",
+      "files": 2
+    },
+    {
+      "path": "src/screens/events",
+      "files": 3
+    },
+    {
+      "path": "src/screens/food",
+      "files": 5
+    },
+    {
+      "path": "src/screens/games",
+      "files": 2
+    },
+    {
+      "path": "src/screens/platform",
+      "files": 5
+    },
+    {
+      "path": "src/screens/reports",
+      "files": 1
+    },
+    {
+      "path": "src/screens/settings",
+      "files": 4
+    },
+    {
+      "path": "src/screens/tableStructures",
+      "files": 1
+    },
+    {
+      "path": "src/screens/tables",
+      "files": 4
+    },
+    {
+      "path": "src/utils/data/access/organizations",
+      "files": 1
+    },
+    {
+      "path": "src/utils/data/access/users",
+      "files": 1
+    },
+    {
+      "path": "src/utils/data/bookings/list",
+      "files": 1
+    },
+    {
+      "path": "src/utils/data/customers/list",
+      "files": 1
+    },
+    {
+      "path": "src/utils/data/dashboard/overview",
+      "files": 2
+    },
+    {
+      "path": "src/utils/data/events/list",
+      "files": 1
+    },
+    {
+      "path": "src/utils/data/food",
+      "files": 1
+    },
+    {
+      "path": "src/utils/data/games/config",
+      "files": 1
+    },
+    {
+      "path": "src/utils/data/reports/summary",
+      "files": 1
+    },
+    {
+      "path": "src/utils/data/settings/venue",
+      "files": 1
+    },
+    {
+      "path": "src/utils/data/tableStructures/trial",
+      "files": 1
+    },
+    {
+      "path": "src/utils/data/tables/inventory",
+      "files": 1
+    },
+    {
+      "path": "src/utils/data/tables/pricing",
+      "files": 1
+    },
+    {
+      "path": "test",
+      "files": 2
+    }
+  ],
+  "frameworks": [
+    "react",
+    "vite"
+  ],
+  "patterns": [
+    "feature-modules",
+    "monorepo"
+  ],
+  "role_map": {
+    ".": "root",
+    "docs": "docs/memory",
+    "src": "module",
+    "src/app": "module",
+    "src/components": "ui/frontend",
+    "src/components/animation": "ui/frontend",
+    "src/components/data-display": "ui/frontend",
+    "src/components/feedback": "ui/frontend",
+    "src/components/forms": "ui/frontend",
+    "src/components/global/sidebar": "ui/frontend",
+    "src/components/payments": "ui/frontend",
+    "src/components/ui": "ui/frontend",
+    "src/config": "config",
+    "src/layouts": "module",
+    "src/lib": "shared/util",
+    "src/lib/http": "api/routes",
+    "src/lib/theme": "shared/util",
+    "src/modules/access": "module",
+    "src/modules/access/api": "api/routes",
+    "src/modules/access/components": "ui/frontend",
+    "src/modules/access/hooks": "module",
+    "src/modules/analytics/components": "ui/frontend",
+    "src/modules/bookings": "module",
+    "src/modules/bookings/api": "api/routes",
+    "src/modules/bookings/components": "ui/frontend",
+    "src/modules/bookings/hooks": "module",
+    "src/modules/bookings/store": "data/infra",
+    "src/modules/customers/api": "api/routes",
+    "src/modules/customers/components": "ui/frontend",
+    "src/modules/events": "module",
+    "src/modules/events/components": "ui/frontend",
+    "src/modules/events/hooks": "module",
+    "src/modules/events/store": "data/infra",
+    "src/modules/food": "module",
+    "src/modules/food/api": "api/routes",
+    "src/modules/food/components": "ui/frontend",
+    "src/modules/food/hooks": "module",
+    "src/modules/games/store": "data/infra",
+    "src/modules/platform": "module",
+    "src/modules/reports/api": "api/routes",
+    "src/modules/session": "module",
+    "src/modules/tables": "module",
+    "src/modules/tables/api": "api/routes",
+    "src/modules/tables/components": "ui/frontend",
+    "src/modules/tables/components/ui": "ui/frontend",
+    "src/modules/tables/hooks": "module",
+    "src/modules/tables/store": "data/infra",
+    "src/modules/taxes": "module",
+    "src/screens/access": "ui/frontend",
+    "src/screens/auth": "ui/frontend",
+    "src/screens/bookings": "ui/frontend",
+    "src/screens/customers": "ui/frontend",
+    "src/screens/dashboard": "ui/frontend",
+    "src/screens/errors": "ui/frontend",
+    "src/screens/events": "ui/frontend",
+    "src/screens/food": "ui/frontend",
+    "src/screens/games": "ui/frontend",
+    "src/screens/platform": "ui/frontend",
+    "src/screens/reports": "ui/frontend",
+    "src/screens/settings": "config",
+    "src/screens/tableStructures": "ui/frontend",
+    "src/screens/tables": "ui/frontend",
+    "src/utils/data/access/organizations": "shared/util",
+    "src/utils/data/access/users": "shared/util",
+    "src/utils/data/bookings/list": "shared/util",
+    "src/utils/data/customers/list": "shared/util",
+    "src/utils/data/dashboard/overview": "shared/util",
+    "src/utils/data/events/list": "shared/util",
+    "src/utils/data/food": "shared/util",
+    "src/utils/data/games/config": "config",
+    "src/utils/data/reports/summary": "shared/util",
+    "src/utils/data/settings/venue": "config",
+    "src/utils/data/tableStructures/trial": "shared/util",
+    "src/utils/data/tables/inventory": "shared/util",
+    "src/utils/data/tables/pricing": "shared/util",
+    "test": "tests"
+  },
+  "top_symbols": [
+    "AccountAccessScreen",
+    "AccountRole",
+    "Action",
+    "ApiError",
+    "AppDispatch",
+    "AppProviders",
+    "AuditHistory",
+    "AuditHistoryEntry",
+    "AuthLayout",
+    "AuthorizedStore",
+    "AxiosRequestConfig",
+    "BackendPaymentStatus",
+    "Badge",
+    "BadgeProps",
+    "BadgeTone",
+    "BaseTablePricing",
+    "Block",
+    "BookEventModal",
+    "BookEventModalProps",
+    "Booking",
+    "BookingAction",
+    "BookingConflict",
+    "BookingDetail",
+    "BookingDetailScreen",
+    "BookingExportButton",
+    "BookingExportForm",
+    "BookingExportForm.download",
+    "BookingFlowModal",
+    "BookingFlowModalProps",
+    "BookingFlowType",
+    "BookingForm",
+    "BookingFormHold",
+    "BookingGroup",
+    "BookingOperations",
+    "BookingParty",
+    "BookingPlayerSeat",
+    "BookingQuote",
+    "BookingRecord",
+    "BookingRulesDialog",
+    "BookingStatus",
+    "BookingTableSessionDetails",
+    "BookingTablesBreakdown",
+    "BookingWindow",
+    "BookingsScreen",
+    "BookingsState",
+    "BrandMark",
+    "BrowserSession",
+    "Button",
+    "ButtonProps",
+    "ButtonSize"
+  ],
+  "version": "2",
+  "workspaces": [
+    {
+      "path": ".",
+      "frameworks": [
+        "react",
+        "vite"
+      ]
+    }
+  ]
+}

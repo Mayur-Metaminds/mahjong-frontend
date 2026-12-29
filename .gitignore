@@ -27,3 +27,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# ContextOS local files
+.cos/index.db*
+.cos/cache/
+.cos/wiki/NOW.md
