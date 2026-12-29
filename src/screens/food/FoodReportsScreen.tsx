@@ -13,11 +13,15 @@ import {
 
 import { useFoodScope } from '@/modules/food/hooks/useFoodScope';
 import { foodApi } from '@/modules/food/api/foodApi';
-import { Badge } from '@/components/ui/Badge';
 import {
+  Badge,
+  Button,
   DataTable,
+  DateTimeButton,
+  Dropdown,
+  FormField,
   type DataTableColumn,
-} from '@/components/data-display/DataTable';
+} from '@/components';
 
 type ReportType = 'FOOD' | 'BEVERAGE';
 
@@ -660,72 +664,59 @@ export default function FoodReportsScreen() {
 
       {/* Date and sort filters */}
       <div className="flex flex-wrap items-end gap-3 rounded-[var(--radius-lg)] border border-[var(--table-border)] bg-[var(--bg-card)] p-4">
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-medium text-[var(--text-muted)]">
-            From date
-          </label>
-
-          <input
-            type="date"
+        <FormField label="From date">
+          <DateTimeButton
+            mode="date"
+            size="sm"
+            aria-label="From date"
             value={dateFrom}
             max={dateTo || undefined}
-            onChange={(event) =>
-              handleDateFromChange(event.target.value)
-            }
-            className="h-9 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--color-primary)]"
+            onChange={handleDateFromChange}
           />
-        </div>
+        </FormField>
 
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-medium text-[var(--text-muted)]">
-            To date
-          </label>
-
-          <input
-            type="date"
+        <FormField label="To date">
+          <DateTimeButton
+            mode="date"
+            size="sm"
+            aria-label="To date"
             value={dateTo}
             min={dateFrom || undefined}
-            onChange={(event) =>
-              handleDateToChange(event.target.value)
-            }
-            className="h-9 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--color-primary)]"
+            onChange={handleDateToChange}
           />
-        </div>
+        </FormField>
 
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-medium text-[var(--text-muted)]">
-            Total amount
-          </label>
-
-          <select
+        <FormField label="Total amount">
+          <Dropdown
+            size="sm"
+            ariaLabel="Total amount"
             value={totalSort}
-            onChange={(event) => {
-              setTotalSort(
-                event.target.value as 'asc' | 'desc' | 'all',
-              );
+            onChange={(value) => {
+              setTotalSort(value as 'asc' | 'desc' | 'all');
               resetPage();
             }}
-            className="h-9 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--color-primary)]"
-          >
-            <option value="all">Default order</option>
-            <option value="asc">Low to High</option>
-            <option value="desc">High to Low</option>
-          </select>
-        </div>
+            options={[
+              { label: 'Default order', value: 'all' },
+              { label: 'Low to High', value: 'asc' },
+              { label: 'High to Low', value: 'desc' },
+            ]}
+          />
+        </FormField>
 
         {(dateFrom || dateTo || totalSort !== 'all') && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               setDateFrom('');
               setDateTo('');
               setTotalSort('all');
               resetPage();
             }}
-            className="h-9 px-2 text-sm font-medium text-[var(--color-primary)] hover:underline"
           >
             Clear filters
-          </button>
+          </Button>
         )}
 
         {hasInvalidDateRange && (
