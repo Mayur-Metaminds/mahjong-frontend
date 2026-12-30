@@ -943,7 +943,7 @@ export default function FoodReportsScreen() {
     { label: 'High to Low', value: 'desc' },
   ],
   onChange: (value) => {
-    setTotalSort(value);
+  setTotalSort(value as 'asc' | 'desc' | 'all');
     resetPage();
   },
   showInToolbar: false,
