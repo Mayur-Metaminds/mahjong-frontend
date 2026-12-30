@@ -37,7 +37,7 @@ export function PriceAdjustmentFields({
     (preview ? (preview.baseAmountMinorUnits / 100).toFixed(2) : '');
 
   return (
-    <section className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-3.5">
+    <section className="space-y-3 glass-card card-gradient-one !rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3
           className={

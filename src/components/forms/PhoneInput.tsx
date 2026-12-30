@@ -107,7 +107,7 @@ export function PhoneInput({
         value={displayCode}
         onChange={(e) => handleCodeChange(e.target.value)}
         maxLength={5}
-        className="h-full w-14 shrink-0 border-r border-[var(--border-default)] bg-[var(--bg-muted)]/60 px-1.5 text-center typo-mono text-[var(--text-primary)] outline-none"
+        className="h-full w-10 shrink-0 border-r border-[var(--border-default)] bg-[var(--bg-muted)]/60 px-1.5 text-center typo-mono text-[var(--text-primary)] outline-none"
       />
       <input
         id={id}

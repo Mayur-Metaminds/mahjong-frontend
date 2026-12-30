@@ -58,7 +58,7 @@ const dietaryTagLabels: Record<string, string> = {
   key: 'dietary',
   header: 'Dietary',
   render: (item) => (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-1.5 justify-center">
       {item.dietaryTags.length > 0 ? (
         item.dietaryTags.map((tag) => (
           // <Badge key={tag} tone="neutral">

@@ -459,7 +459,7 @@ export default function FoodReportsScreen() {
       header: 'Date & Time',
       sortValue: (row) => `${row.date} ${row.time}`,
       render: (row) => (
-        <div className="min-w-[125px]">
+        <div className="flex flex-col min-w-[125px] items-center">
           <div className="flex items-center gap-1.5 text-xs">
             <CalendarDays className="h-3.5 w-3.5 text-[var(--text-muted)]" />
             {row.date}
@@ -786,7 +786,9 @@ export default function FoodReportsScreen() {
     w-full
     [&>button]:h-10
     [&>button]:w-full
-    [&>button]:justify-between
+    [&>button]:items-center
+    [&>button]:justify-start
+    [&>button]:gap-2
     [&>button]:rounded-[var(--radius-md)]
     [&>button]:border-[var(--table-border)]
     [&>button]:bg-[var(--bg-card)]
@@ -798,6 +800,8 @@ export default function FoodReportsScreen() {
     [&>button>svg]:h-4
     [&>button>svg]:w-4
     [&>button>span]:order-1
+    [&>button>span]:mr-auto
+[&>button>span]:!ml-0
     [&>button>span:empty]:before:content-['mm/dd/yyyy']
     [&>button>span:empty]:before:text-[var(--text-muted)]
   "
@@ -824,7 +828,8 @@ export default function FoodReportsScreen() {
   value={dateTo}
   onChange={handleDateToChange}
   min={dateFrom || undefined}
-  className="w-full [&>button]:h-10 [&>button]:w-full [&>button]:justify-between [&>button]:rounded-[var(--radius-md)] [&>button]:border-[var(--table-border)] [&>button]:bg-[var(--bg-card)] [&>button]:px-3 [&>button]:text-sm [&>button]:font-normal [&>button]:text-[var(--text-primary)] [&>button>svg]:order-2 [&>button>svg]:h-4 [&>button>svg]:w-4 [&>button>span]:order-1 [&>button>span:empty]:before:content-['mm/dd/yyyy'] [&>button>span:empty]:before:text-[var(--text-muted)]"
+  className="w-full [&>button]:h-10 [&>button]:w-full [&>button]:justify-start [&>button]:items-center [&>button]:gap-2 [&>button]:rounded-[var(--radius-md)] [&>button]:border-[var(--table-border)] [&>button]:bg-[var(--bg-card)] [&>button]:px-3 [&>button]:text-sm [&>button]:font-normal [&>button]:text-[var(--text-primary)] [&>button>svg]:order-2 [&>button>svg]:h-4 [&>button>svg]:w-4 [&>button>span]:order-1 [&>button>span]:mr-auto
+[&>button>span]:!ml-0 [&>button>span:empty]:before:content-['mm/dd/yyyy'] [&>button>span:empty]:before:text-[var(--text-muted)]"
 />
         </div>
 
