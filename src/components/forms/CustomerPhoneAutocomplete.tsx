@@ -13,6 +13,7 @@ interface CustomerPhoneAutocompleteProps {
   selectedCustomerId?: string | null;
   selectedCustomerName?: string;
   onChange: (nextPhone: string) => void;
+  onCustomerNameChange?: (name: string)=>void;
   onSelectCustomer: (customer: Customer) => void;
   placeholder?: string;
   disabled?: boolean;
@@ -26,6 +27,7 @@ export function CustomerPhoneAutocomplete({
   selectedCustomerId,
   selectedCustomerName,
   onChange,
+  onCustomerNameChange,
   onSelectCustomer,
   placeholder,
   disabled = false,
@@ -86,41 +88,22 @@ export function CustomerPhoneAutocomplete({
         if (e.key === 'Escape') setFocused(false);
       }}
     >
-      {/* <PhoneInput
-        value={value}
-        onChange={onChange}
-        placeholder={placeholder}
-        disabled={disabled}
-        error={error}
-      /> */}
-      {selectedCustomerId && selectedCustomerName ? (
-  <input
-    type="text"
-    value={`${selectedCustomerName} — ${value}`}
-    disabled={disabled}
-    onChange={(e) => {
-      const raw = e.target.value;
-      const digits = raw.replace(/\D/g, '').slice(-10);
-      const { countryCode } = splitPhoneValue(value);
 
-      onChange(digits ? `${countryCode}${digits}` : '');
-    }}
-    placeholder="Enter customer phone number"
-    className={`h-9 w-full rounded-[var(--radius-md)] border bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--color-primary)] ${
-      error
-        ? 'border-[var(--color-danger)]'
-        : 'border-[var(--border-default)]'
-    }`}
-  />
-) : (
-  <PhoneInput
-    value={value}
-    onChange={onChange}
-    placeholder={placeholder ?? 'Enter customer phone number'}
-    disabled={disabled}
-    error={error}
-  />
-)}
+            <div className="flex w-full min-w-0 items-center gap-2">
+        {/* Editable phone number */}
+        <div className="min-w-0 flex-1">
+          <PhoneInput
+            value={value}
+            onChange={onChange}
+            placeholder={placeholder ?? 'Enter customer phone number'}
+            disabled={disabled}
+            error={error}
+            displayPrefix={
+    selectedCustomerId ? selectedCustomerName : undefined
+  }
+          />
+        </div>
+      </div>
 
       {showDropdown && (
         <div

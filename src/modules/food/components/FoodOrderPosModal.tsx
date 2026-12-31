@@ -469,7 +469,7 @@ function FoodOrderForm({
     const entered = targetPhone.trim();
 
     if (!entered) {
-      openQuickCustomerPopup('');
+      // openQuickCustomerPopup('');
       return;
     }
 
@@ -492,7 +492,7 @@ function FoodOrderForm({
       const found = items[0];
 
       if (!found) {
-        openQuickCustomerPopup(entered);
+        // openQuickCustomerPopup(entered);
         return;
       }
 
@@ -1330,7 +1330,7 @@ function FoodOrderForm({
 
   {/* Customer Name */}
   <div className="min-w-0 flex-1">
-    <FormField label="Customer (Optional)">
+    <FormField label="Customer Phone (Optional)">
   <CustomerPhoneAutocomplete
     scope={scope}
     ready={ready}
@@ -1338,15 +1338,17 @@ function FoodOrderForm({
     selectedCustomerId={customerProfileId}
     selectedCustomerName={customerName}
     onChange={(next) => {
-      ++lookupVersion.current;
-      setCustomerProfileId(undefined);
-      setCustomerPhone(next);
-      setCustomerName('');
+  ++lookupVersion.current;
+  setCustomerProfileId(undefined);
+  setCustomerPhone(next);
 
-      if (isValidTenDigitPhone(next)) {
-        void handlePhoneLookup(next);
-      }
-    }}
+  if (isValidTenDigitPhone(next)) {
+    void handlePhoneLookup(next);
+  }
+}}
+
+  onCustomerNameChange={setCustomerName}
+
     onSelectCustomer={(found) => {
       ++lookupVersion.current;
       setCustomerProfileId(found.id);
@@ -1356,6 +1358,16 @@ function FoodOrderForm({
   />
 </FormField>
   </div>
+  <div className="shrink-0 pb-[2px]">
+  <Button
+    type="button"
+    size="sm"
+    variant="secondary"
+    onClick={() => openQuickCustomerPopup()}
+  >
+    <UserPlus className="h-3.5 w-3.5" />
+  </Button>
+</div>
 
 </div>
 

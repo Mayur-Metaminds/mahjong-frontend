@@ -10,6 +10,7 @@ interface PhoneInputProps {
   disabled?: boolean;
   error?: boolean;
   id?: string;
+  displayPrefix?: string;
 }
 
 const sizeClasses: Record<InputSize, string> = {
@@ -67,6 +68,7 @@ export function PhoneInput({
   disabled = false,
   error = false,
   id,
+  displayPrefix,
 }: PhoneInputProps) {
   const [countryCode, setCountryCode] = useState(() =>
     splitPhoneValue(value, defaultCountryCode).countryCode,
@@ -94,7 +96,7 @@ export function PhoneInput({
 
   return (
     <div
-      className={`inline-flex w-full min-w-0 items-center overflow-hidden border transition-colors ${sizeClasses[size]} ${
+      className={`flex w-full min-w-0 items-center overflow-hidden border transition-colors ${sizeClasses[size]} ${
         error
           ? 'border-[var(--color-danger)] bg-[var(--bg-surface)] focus-within:border-[var(--color-danger)]'
           : 'border-[var(--border-default)] bg-[var(--bg-surface)] focus-within:border-[var(--color-primary)]'
@@ -110,16 +112,22 @@ export function PhoneInput({
         className="h-full w-10 shrink-0 border-r border-[var(--border-default)] bg-[var(--bg-muted)]/60 px-1.5 text-center typo-mono text-[var(--text-primary)] outline-none"
       />
       <input
-        id={id}
-        type="tel"
-        inputMode="numeric"
-        disabled={disabled}
-        placeholder={placeholder}
-        value={nationalNumber}
-        onChange={(e) => handleDigitsChange(e.target.value)}
-        maxLength={10}
-        className="h-full min-w-0 flex-1 bg-transparent px-3 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
-      />
+  id={id}
+  type="tel"
+  inputMode="numeric"
+  disabled={disabled}
+  placeholder={placeholder}
+  value={nationalNumber}
+  onChange={(e) => handleDigitsChange(e.target.value)}
+  maxLength={10}
+  className="h-full min-w-0 flex-1 bg-transparent px-2 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
+/>
+      {displayPrefix && (
+  <span className="max-w-[35%] shrink-0 truncate border-l border-[var(--border-default)] px-2 text-sm font-medium text-[var(--text-primary)]">
+    {displayPrefix}
+  </span>
+)}
+
     </div>
   );
 }
