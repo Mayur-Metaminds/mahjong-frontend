@@ -161,7 +161,7 @@ export default function FoodOrdersScreen({
       //   </Badge>
       // ),
        render: (o) => (
-    <div className="flex flex-col items-start gap-1">
+    <div className="flex flex-col items-center gap-1">
       <Badge
         tone={
           o.paymentStatus === 'Paid'
@@ -385,7 +385,7 @@ export default function FoodOrdersScreen({
                     type="button"
                     aria-label="Clear date filter"
                     onClick={() => onChange('all')}
-                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                    className="flex cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] "
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>

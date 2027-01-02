@@ -35,7 +35,7 @@ const colorClasses: Record<DateTimeColor, string> = {
 };
 
 const sizeClasses: Record<'sm' | 'md', string> = {
-  sm: 'h-8 px-3 text-xs rounded-[var(--radius-sm)]',
+  sm: 'h-8 px-2 text-xs rounded-[var(--radius-sm)]',
   md: 'h-9 px-3.5 text-sm rounded-[var(--radius-md)]',
 };
 
@@ -249,7 +249,7 @@ export function DateTimeButton({
         aria-expanded={open}
         disabled={disabled}
         onClick={() => !disabled && setOpen((o) => !o)}
-        className={`inline-flex flex-1 items-center gap-2 border font-medium whitespace-nowrap transition-colors focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] focus-visible:outline-none ${
+        className={`inline-flex flex-1 items-center border font-medium whitespace-nowrap transition-colors focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] focus-visible:outline-none ${
           disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
         } ${colorClasses[color]} ${sizeClasses[size]}`}
       >

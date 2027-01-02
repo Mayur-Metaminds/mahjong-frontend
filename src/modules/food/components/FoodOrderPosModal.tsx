@@ -462,7 +462,7 @@ function FoodOrderForm({
     const entered = targetPhone.trim();
 
     if (!entered) {
-      openQuickCustomerPopup('');
+      // openQuickCustomerPopup('');
       return;
     }
 
@@ -485,7 +485,7 @@ function FoodOrderForm({
       const found = items[0];
 
       if (!found) {
-        openQuickCustomerPopup(entered);
+        // openQuickCustomerPopup(entered);
         return;
       }
 
@@ -692,1131 +692,828 @@ function FoodOrderForm({
         subtitle={editingOrder?.orderRef ?? 'Select menu items and choose a table or booking.'}
         maxWidthClass="max-w-5xl"
       >
-        <div className="grid grid-cols-1 gap-4 lg:h-[calc(70vh-2.25rem)] lg:grid-cols-12">
-          {/* Left pane: Menu */}
-          <div className="flex flex-col space-y-3 lg:col-span-7 lg:min-h-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="min-w-44 flex-1">
-                <Input
-                  type="text"
-                  leftIcon={<Search className="h-3.5 w-3.5" />}
-                  placeholder="Search food or drinks..."
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              </div>
-            </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {[{ id: 'All', name: 'All' }, ...activeCategories].map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategory(cat.id)}
-                  className={`cursor-pointer rounded-[var(--radius-md)] border px-2.5 py-1 text-xs font-medium transition-colors ${
-                    category === cat.id
-                      ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
-                      : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              ))}
-            </div>
+<div className="grid grid-cols-1 gap-4 lg:h-[calc(70vh-2.25rem)] lg:grid-cols-12">
 
-            <div className="grid max-h-[55vh] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2 lg:max-h-none lg:min-h-0 lg:flex-1">
-              {!filteredMenu.length && (
-                <p className="typo-caption col-span-full">
-                  {!canCreate
-                    ? 'Food ordering is unavailable for this store or account.'
-                    : catalog.isError
-                      ? 'Could not load the menu.'
-                      : catalog.isFetching
-                        ? 'Loading menu…'
-                        : 'No available items found.'}
-                </p>
-              )}
+  {/* ================================================== */}
+  {/* COLUMN 1: CATEGORY SIDEBAR                         */}
+  {/* ================================================== */}
 
-              {filteredMenu.map((item) => {
-                const cartLine = cartLines.find(
-                  (line) => line.menuItemId === item.id,
-                );
-                const quantity = cartLine?.quantity ?? 0;
+  <div className="flex min-w-0 flex-col gap-1 lg:col-span-2 lg:min-h-0">
 
-                return (
-                  <div
-                    key={item.id}
-                    className={`flex flex-col justify-between rounded-[var(--radius-md)] border p-3 transition-colors ${
-                      quantity > 0
-                        ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)]/25'
-                        : 'border-[var(--border-default)] bg-[var(--bg-surface)]'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-semibold text-[var(--text-primary)]">
-                          {item.name}
-                        </p>
-                        <div className="shrink-0 [&_*]:whitespace-nowrap">
-                          <Badge tone="neutral">{item.category}</Badge>
-                        </div>
-                      </div>
+    <p className="flex items-center h-12 px-1 text-sm font-semibold text-[var(--text-secondary)] ">
+      Categories
+    </p>
 
-                      {item.dietaryTags.length > 0 && (
-                        <div className="mt-1.5 flex flex-wrap gap-1">
-                          {item.dietaryTags.map((tag) => (
-                            // <Badge key={tag} tone="neutral">
-                            <Badge key={tag} tone={dietaryTagTones[tag] ?? "neutral"}>
-                              {dietaryTagLabels[tag] ?? tag}
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
+    <div className="flex flex-row gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0">
 
-                      {item.description && (
-                        <p className="typo-caption mt-1 line-clamp-2">
-                          {item.description}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="mt-3 flex items-center justify-between">
-                      <span className="typo-mono text-xs font-semibold text-[var(--color-primary)]">
-                        ₹{item.amountInr}
-                      </span>
-
-                      {quantity === 0 ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => addMenuItemToCart(item)}
-                        >
-                          <Plus className="h-3 w-3" />
-                          Add
-                        </Button>
-                      ) : (
-                        <div className="flex items-center gap-1.5">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              if (cartLine) setLineQty(cartLine.id, -1);
-                            }}
-                          >
-                            <Minus className="h-3 w-3" />
-                          </Button>
-
-                          <span className="w-5 text-center typo-mono text-xs font-semibold">
-                            {quantity}
-                          </span>
-
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => addMenuItemToCart(item)}
-                          >
-                            <Plus className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-
-              {filteredMenu.length === 0 && menuItems.length > 0 && (
-                <p className="typo-caption col-span-full py-6 text-center">
-                  No available items match your filter.
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Right pane: Cart and checkout */}
-          {/* <div className="flex flex-col justify-between space-y-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/35 p-3.5 lg:col-span-5 lg:min-h-0 lg:overflow-y-auto">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <ShoppingBag className="h-4 w-4 text-[var(--icon-accent)]" />
-                  <span className="text-xs font-semibold text-[var(--text-primary)]">
-                    Cart ({cartItems.reduce((sum, item) => sum + item.quantity, 0)} items)
-                  </span>
-                </div>
-
-                {cartItems.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCartLines([]);
-                      setExpandedAddOns(null);
-                    }}
-                    className="cursor-pointer text-xs text-[var(--color-danger)] hover:underline"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-
-              <div className="max-h-64 space-y-2 overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-2.5">
-                {cartItems.length === 0 ? (
-                  <p className="typo-caption py-3 text-center">
-                    Select items from the menu to add to cart.
-                  </p>
-                ) : (
-                  cartItems.map((item) => {
-                    const isAddOnsExpanded = expandedAddOns === item.menuItemId;
-
-                    return (
-                      <div
-                        key={item.id}
-                        className="rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-2.5 text-xs"
-                      >
-                        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-                          <div className="min-w-0">
-                            <p className="truncate font-medium">{item.name}</p>
-                            <p className="typo-caption">
-                              {item.quantity} × ₹{item.unitPriceMinorUnits / 100}
-                              {item.addOns.length > 0 && (
-  <div className="mt-1 space-y-0.5">
-    {item.addOns.map((addOn, index) => (
-      <p
-        key={`${item.id}-addon-info-${index}`}
-        className="typo-caption text-[var(--text-secondary)]"
-      >
-        Dip: {addOn.name} (+₹{(addOn.priceMinorUnits / 100).toFixed(2)})
-      </p>
-    ))}
-  </div>
-)}
-                            </p>
-                            <div className="mt-1.5 flex items-center gap-1.5">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => setLineQty(item.id, -1)}
-                              >
-                                <Minus className="h-3 w-3" />
-                              </Button>
-                              <span className="w-5 text-center typo-mono text-xs font-semibold">
-                                {item.quantity}
-                              </span>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => setLineQty(item.id, 1)}
-                              >
-                                <Plus className="h-3 w-3" />
-                              </Button>
-                            </div>
-                          </div>
-
-                          <div className="flex min-w-[112px] flex-col items-end gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <span className="typo-mono font-semibold">
-                                ₹{item.lineTotalMinorUnits / 100}
-                              </span>
-                              {allows('update', 'FoodOrder') && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (editingPriceLineId === item.id) {
-                                      setEditingPriceLineId(null);
-                                      return;
-                                    }
-                                    setEditingPriceLineId(item.id);
-                                    setLinePriceDraft(
-                                      (
-                                        (item.customUnitPriceMinorUnits ??
-                                          item.basePriceMinorUnits) /
-                                        100
-                                      ).toFixed(2),
-                                    );
-                                  }}
-                                  className="cursor-pointer text-[var(--text-muted)] hover:text-[var(--color-primary)]"
-                                  title="Edit unit price"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => setLineQty(item.id, -item.quantity)}
-                                className="cursor-pointer text-[var(--text-muted)] hover:text-[var(--color-danger)]"
-                                title="Remove item"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                            {editingPriceLineId === item.id && (
-                              <div className="flex items-center gap-1">
-                                <Input
-                                  aria-label={`Unit price for ${item.name}`}
-                                  inputMode="decimal"
-                                  className="h-7 w-20 px-2 text-xs"
-                                  value={linePriceDraft}
-                                  onChange={(event) => {
-                                    const next = event.target.value;
-                                    setLinePriceDraft(next);
-                                    const trimmed = next.trim();
-                                    if (/^\d+(\.\d{1,2})?$/.test(trimmed)) {
-                                      const [r, p = ''] = trimmed.split('.');
-                                      const minor = Number(
-                                        r + p.padEnd(2, '0'),
-                                      );
-                                      if (Number.isSafeInteger(minor)) {
-                                        setCartLines((prev) =>
-                                          prev.map((line) =>
-                                            line.id === item.id
-                                              ? {
-                                                  ...line,
-                                                  customUnitPriceMinorUnits:
-                                                    minor,
-                                                }
-                                              : line,
-                                          ),
-                                        );
-                                      }
-                                    }
-                                  }}
-                                />
-                                {item.customUnitPriceMinorUnits !== undefined && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setCartLines((prev) =>
-                                        prev.map((line) =>
-                                          line.id === item.id
-                                            ? {
-                                                ...line,
-                                                customUnitPriceMinorUnits:
-                                                  undefined,
-                                              }
-                                            : line,
-                                        ),
-                                      );
-                                      setLinePriceDraft(
-                                        (item.basePriceMinorUnits / 100).toFixed(
-                                          2,
-                                        ),
-                                      );
-                                    }}
-                                    className="cursor-pointer text-[11px] text-[var(--color-primary)] hover:underline"
-                                  >
-                                    Reset
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedAddOns((current) =>
-                                  current === item.menuItemId ? null : item.menuItemId,
-                                )
-                              }
-                              className="cursor-pointer rounded border border-[var(--border-default)] px-2 py-1 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                            >
-                              {isAddOnsExpanded
-                                ? 'Hide add-ons'
-                                : `Add-ons${item.addOns.length ? ` (${item.addOns.length})` : ''}`}
-                            </button>
-                          </div>
-                        </div>
-
-                        {isAddOnsExpanded && (
-                          <div className="mt-2 ml-auto w-full max-w-[360px] space-y-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-2.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-xs font-semibold">Add-ons</p>
-                              <span className="typo-caption">
-                                {item.addOns.length}/10
-                              </span>
-                            </div>
-                            <p className="typo-caption">
-                              Each add-on is charged per unit.
-                            </p>
-
-                            {item.addOns.length > 0 && (
-                              <div className="space-y-1">
-                                {item.addOns.map((addOn, index) => (
-                                  <div
-                                    key={`${item.id}-addon-${index}`}
-                                    className="flex items-center justify-between gap-2 text-xs"
-                                  >
-                                    <span className="min-w-0 flex-1 truncate">
-                                      {addOn.name} · ₹{addOn.priceMinorUnits / 100}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => removeAddOnFromLine(item.id, index)}
-                                      className="cursor-pointer text-[var(--text-muted)] hover:text-[var(--color-danger)]"
-                                      title="Remove add-on"
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-
-                            {item.addOns.length < 10 ? (
-                              <InlineAddOnInput
-                                onAdd={(name, priceMinorUnits) =>
-                                  addAddOnToLine(item.id, name, priceMinorUnits)
-                                }
-                              />
-                            ) : (
-                              <p className="typo-caption">Maximum 10 add-ons reached.</p>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-
-              {!editingOrder && <>
-              <FormField label="Table (For Reference)">
-                <Dropdown
-                  fullWidth
-                  searchable
-                  value={tableId}
-                  onChange={handleTableChange}
-                  options={tableOptions}
-                />
-              </FormField>
-
-              {tableId !== 'counter' && (
-                <FormField label="Select Booking Contact">
-                  {contactsLoading ? (
-                    <p className="typo-caption">Loading table contacts...</p>
-                  ) : tableBookingsQuery.isError ? (
-                    <p className="typo-caption text-[var(--color-danger)]">
-                      Could not load table bookings.
-                    </p>
-                  ) : tableContacts.length > 0 ? (
-                    <Dropdown
-                      fullWidth
-                      searchable
-                      value={selectedContact}
-                      onChange={handleContactChange}
-                      options={tableContacts.map((contact) => ({
-                        label: `${contact.playerName} - ${contact.customerPhone}`,
-                        value: contact.bookingId,
-                      }))}
-                    />
-                  ) : (
-                    <p className="typo-caption">
-                      No booking contact numbers available for this table.
-                    </p>
-                  )}
-                </FormField>
-              )}
-
-              <div className="space-y-2.5">
-                <FormField label="Phone (Optional)">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <div className="min-w-0 flex-1">
-                      <CustomerPhoneAutocomplete
-                        scope={scope}
-                        ready={ready}
-                        value={customerPhone}
-                        selectedCustomerId={customerProfileId}
-                        onChange={(next) => {
-                          ++lookupVersion.current;
-                          setCustomerProfileId(undefined);
-                          setCustomerPhone(next);
-                          if (isValidTenDigitPhone(next)) {
-                            void handlePhoneLookup(next);
-                          }
-                        }}
-                        onSelectCustomer={(found) => {
-                          ++lookupVersion.current;
-                          setCustomerProfileId(found.id);
-                          setCustomerPhone(found.phone);
-                          setCustomerName(found.displayName);
-                        }}
-                      />
-                    </div>
-
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      className="shrink-0"
-                      disabled={
-                        !allows('read', 'CustomerProfile') ||
-                        !isValidTenDigitPhone(customerPhone) ||
-                        lookingUp.isFetching
-                      }
-                      onClick={() => void handlePhoneLookup()}
-                    >
-                      Lookup
-                    </Button>
-                  </div>
-                </FormField>
-
-                <FormField label="Customer Name (Optional)">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Input
-                      type="text"
-                      placeholder="Optional name"
-                      value={customerName}
-                      maxLength={120}
-                      onChange={(event) => setCustomerName(event.target.value)}
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      className="shrink-0"
-                      disabled={!allows('create', 'CustomerProfile')}
-                      onClick={() => openQuickCustomerPopup(customerPhone)}
-                      title="Add new customer"
-                    >
-                      <UserPlus className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </FormField>
-              </div>
-
-              </>}
-
-              <PriceAdjustmentFields
-                label="Food price (incl. GST)"
-                taxInclusive
-                priceMode={{
-                  custom: customPricing,
-                  onChange: (custom) => {
-                    setCustomPricing(custom);
-                    if (!custom)
-                      setPriceDraft((draft) => ({ ...draft, price: undefined }));
-                  },
-                }}
-                draft={priceDraft}
-                onChange={setPriceDraft}
-                preview={
-                  quoted
-                    ? {
-                        ...quoted,
-                        baseAmountMinorUnits:
-                          quoted.totalAmountMinorUnits +
-                          (quoted.discountAmountMinorUnits ?? 0),
-                      }
-                    : undefined
-                }
-                editable={allows('update', 'FoodOrder')}
-                disabled={saving}
-              />
-              {quote.isError && (
-                <p role="alert" className="typo-caption text-[var(--color-danger)]">
-                  {(quote.error as { message?: string }).message ?? 'Could not calculate the order total.'}
-                </p>
-              )}
-
-              {!editingOrder && <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <FormField label="Payment Status">
-                  <Dropdown
-                    fullWidth
-                    value={paymentStatus}
-                    onChange={(value) =>
-                      setPaymentStatus(value as FoodPaymentStatus)
-                    }
-                    options={[
-                      ...(canRecord ? [{ label: 'Paid', value: 'Paid' }] : []),
-                      { label: 'To Be Paid', value: 'To Be Paid' },
-                    ]}
-                  />
-                </FormField>
-              </div>}
-
-              {paymentStatus === 'Paid' && (
-                <PaymentPartsEditor
-                  totalInr={grandTotal}
-                  parts={paymentParts}
-                  onChange={setPaymentParts}
-                  disabled={saving}
-                  label="Paid By"
-                />
-              )}
-            </div>
-
-            <div className="space-y-2.5 border-t border-[var(--border-default)] pt-3">
-              <div className="flex items-center justify-between text-sm font-semibold">
-                <span>Total</span>
-                <span className="typo-mono text-[var(--color-primary)]">
-                  ₹{grandTotal}
-                </span>
-              </div>
-
-              {hasUnavailableItems && !catalog.isFetching && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    setCartLines((previous) =>
-                      previous.filter((line) =>
-                        availableMenuIds.has(line.menuItemId),
-                      ),
-                    );
-                    setExpandedAddOns(null);
-                  }}
-                >
-                  Remove unavailable items
-                </Button>
-              )}
-
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={resetAndClose}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  disabled={
-                    !canCreate ||
-                    saving || !quoted || quote.isFetching || quote.isError || !adjustment ||
-                    hasUnavailableItems ||
-                    cartItems.length === 0
-                  }
-                  onClick={() => void handlePlaceOrder()}
-                >
-                  {editingOrder ? 'Save changes' : `Place Order (₹${grandTotal})`}
-                </Button>
-              </div>
-            </div>
-          </div> */}
-          <div className="flex flex-col justify-between space-y-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/35 p-3.5 lg:col-span-5 lg:min-h-0 lg:overflow-y-auto">
-
-  {/* ORDER SECTION */}
-  <section className="space-y-3">
-    <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-2.5">
-      <div className="flex items-center gap-2">
-        <ShoppingBag className="h-4 w-4 text-[var(--icon-accent)]" />
-        <div>
-          <p className="text-xs font-semibold text-[var(--text-primary)]">
-            Order
-          </p>
-          <p className="typo-caption">
-            {cartItems.reduce((sum, item) => sum + item.quantity, 0)} items in cart
-          </p>
-        </div>
-      </div>
-
-      {cartItems.length > 0 && (
+      {[{ id: 'All', name: 'All' }, ...activeCategories].map((cat) => (
         <button
+          key={cat.id}
           type="button"
-          onClick={() => {
-            setCartLines([]);
-            setExpandedAddOns(null);
-          }}
-          className="cursor-pointer text-xs text-[var(--color-danger)] hover:underline"
+          onClick={() => setCategory(cat.id)}
+          className={`shrink-0 cursor-pointer rounded-[var(--radius-md)] border px-3 py-2 text-left text-xs font-medium transition-colors ${
+            category === cat.id
+              ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+              : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
         >
-          Clear
+          {cat.name}
         </button>
-      )}
+      ))}
+
+    </div>
+  </div>
+
+
+  {/* ================================================== */}
+  {/* COLUMN 2: MENU SEARCH AND ITEMS                    */}
+  {/* ================================================== */}
+
+  <div className="flex min-w-0 flex-col space-y-3 lg:col-span-5 lg:min-h-0 w-[110%]">
+
+    {/* Search bar */}
+
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1">
+        <Input
+          type="text"
+          leftIcon={<Search className="h-3.5 w-3.5" />}
+          placeholder="Search food or drinks..."
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </div>
     </div>
 
-    {/* Cart items */}
-    <div className="max-h-64 space-y-2 overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-2.5">
-      {cartItems.length === 0 ? (
-        <p className="typo-caption py-3 text-center">
-          Select items from the menu to add to cart.
+
+    {/* Menu cards */}
+
+    <div className="grid max-h-[55vh] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2 lg:max-h-none lg:min-h-0 lg:flex-1">
+
+      {!filteredMenu.length && (
+        <p className="typo-caption col-span-full">
+          {!canCreate
+            ? 'Food ordering is unavailable for this store or account.'
+            : catalog.isError
+              ? 'Could not load the menu.'
+              : catalog.isFetching
+                ? 'Loading menu…'
+                : 'No available items found.'}
         </p>
-      ) : (
-        cartItems.map((item) => {
-          const isAddOnsExpanded = expandedAddOns === item.menuItemId;
+      )}
 
-          return (
-            <div
-              key={item.id}
-              className="rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-2.5 text-xs"
-            >
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{item.name}</p>
+      {filteredMenu.map((item) => {
+        const cartLine = cartLines.find(
+          (line) => line.menuItemId === item.id,
+        );
 
-                  <p className="typo-caption">
-                    {item.quantity} × ₹{item.unitPriceMinorUnits / 100}
-                  </p>
+        const quantity = cartLine?.quantity ?? 0;
 
-                  {item.addOns.length > 0 && (
-                    <div className="mt-1 space-y-0.5">
-                      {item.addOns.map((addOn, index) => (
-                        <p
-                          key={`${item.id}-addon-info-${index}`}
-                          className="typo-caption text-[var(--text-secondary)]"
-                        >
-                          Dip: {addOn.name} (+₹
-                          {(addOn.priceMinorUnits / 100).toFixed(2)})
-                        </p>
-                      ))}
-                    </div>
-                  )}
+        return (
+          <div
+            key={item.id}
+            className={`flex min-w-0 flex-col card-gradient justify-between rounded-[var(--radius-md)] border p-3 transition-colors ${
+              quantity > 0
+                ? 'border-[var(--color-primary)] bg-[var(--bg-surface)]/25'
+                : 'border-[var(--border-default)] bg-[var(--bg-surface)]'
+            }`}
+          >
 
-                  <div className="mt-1.5 flex items-center gap-1.5">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setLineQty(item.id, -1)}
+            <div>
+
+              <div className="flex items-start justify-between gap-2">
+                <p className="min-w-0 text-xs font-semibold text-[var(--text-primary)]">
+                  {item.name}
+                </p>
+
+                {/* <div className="shrink-0 [&_*]:whitespace-nowrap">
+                  <Badge tone="neutral">
+                    {item.category}
+                  </Badge>
+                </div> */}
+              </div>
+
+
+              {/* Dietary tags */}
+
+              {item.dietaryTags.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {item.dietaryTags.map((tag) => (
+                    <Badge
+                      key={tag}
+                      tone={dietaryTagTones[tag] ?? 'neutral'}
                     >
-                      <Minus className="h-3 w-3" />
-                    </Button>
-
-                    <span className="w-5 text-center typo-mono text-xs font-semibold">
-                      {item.quantity}
-                    </span>
-
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setLineQty(item.id, 1)}
-                    >
-                      <Plus className="h-3 w-3" />
-                    </Button>
-                  </div>
+                      {dietaryTagLabels[tag] ?? tag}
+                    </Badge>
+                  ))}
                 </div>
+              )}
 
-                <div className="flex min-w-[112px] flex-col items-end gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="typo-mono font-semibold">
-                      ₹{item.lineTotalMinorUnits / 100}
-                    </span>
 
-                    {allows('update', 'FoodOrder') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (editingPriceLineId === item.id) {
-                            setEditingPriceLineId(null);
-                            return;
-                          }
-                          setEditingPriceLineId(item.id);
-                          setLinePriceDraft(
-                            (
-                              (item.customUnitPriceMinorUnits ??
-                                item.basePriceMinorUnits) /
-                              100
-                            ).toFixed(2),
-                          );
-                        }}
-                        className="cursor-pointer text-[var(--text-muted)] hover:text-[var(--color-primary)]"
-                        title="Edit unit price"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
+              {/* Description */}
+
+              {item.description && (
+                <p className="typo-caption mt-1 line-clamp-2">
+                  {item.description}
+                </p>
+              )}
+
+            </div>
+
+
+            {/* Price and quantity */}
+
+            <div className="mt-3 flex items-center justify-between gap-2">
+
+              <span className="typo-mono text-xs font-semibold text-[var(--color-primary)]">
+                ₹{item.amountInr}
+              </span>
+
+              {quantity === 0 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => addMenuItemToCart(item)}
+                >
+                  <Plus className="h-3 w-3" />
+                  Add
+                </Button>
+              ) : (
+                // <div className="flex items-center gap-1.5">
+
+                //   <Button
+                //     type="button"
+                //     size="sm"
+                //     variant="secondary"
+                //     onClick={() => {
+                //       if (cartLine) setLineQty(cartLine.id, -1);
+                //     }}
+                //   >
+                //     <Minus className="h-3 w-3" />
+                //   </Button>
+
+                //   <span className="w-5 text-center typo-mono text-xs font-semibold">
+                //     {quantity}
+                //   </span>
+
+                //   <Button
+                //     type="button"
+                //     size="sm"
+                //     variant="secondary"
+                //     onClick={() => addMenuItemToCart(item)}
+                //   >
+                //     <Plus className="h-3 w-3" />
+                //   </Button>
+
+                // </div>
+                <div></div>
+              )}
+
+            </div>
+
+          </div>
+        );
+      })}
+
+
+      {filteredMenu.length === 0 && menuItems.length > 0 && (
+        <p className="typo-caption col-span-full py-6 text-center">
+          No available items match your filter.
+        </p>
+      )}
+
+    </div>
+
+  </div>
+
+
+  {/* ================================================== */}
+  {/* COLUMN 3: ORDER AND CHECKOUT                       */}
+  {/* ================================================== */}
+
+  <div className="flex min-w-0 flex-col card-gradient !rounded-[10px] gap-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/85 p-3.5 lg:col-span-5 lg:min-h-0 lg:overflow-y-auto w-[95%] mx-8">
+
+    {/* ORDER SECTION */}
+
+    <section className="space-y-3">
+
+      <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-2.5">
+
+        <div className="flex items-center gap-2">
+          <ShoppingBag className="h-4 w-4 text-[var(--icon-accent)]" />
+
+          <div>
+            <p className="text-xs font-semibold text-[var(--text-primary)]">
+              Order
+            </p>
+
+            <p className="typo-caption">
+              {cartItems.reduce((sum, item) => sum + item.quantity, 0)} items in cart
+            </p>
+          </div>
+        </div>
+
+        {cartItems.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setCartLines([]);
+              setExpandedAddOns(null);
+            }}
+            className="cursor-pointer text-xs text-[var(--color-danger)] hover:underline"
+          >
+            Clear
+          </button>
+        )}
+
+      </div>
+
+
+      {/* CART ITEMS */}
+
+      {/* <div className="max-h-64 space-y-2 overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-2.5"> */}
+      <div className="space-y-2">
+
+        {cartItems.length === 0 ? (
+          <p className="typo-caption py-3 text-center">
+            Select items from the menu to add to cart.
+          </p>
+        ) : (
+          cartItems.map((item) => {
+            const isAddOnsExpanded =
+              expandedAddOns === item.menuItemId;
+
+            return (
+              <div
+                key={item.id}
+                className="rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-2.5 text-xs"
+              >
+
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+
+                  <div className="min-w-0">
+
+                    <p className="truncate font-medium">
+                      {item.name}
+                    </p>
+
+                    <p className="typo-caption">
+                      {item.quantity} × ₹{item.unitPriceMinorUnits / 100}
+                    </p>
+
+                    {item.addOns.length > 0 && (
+                      <div className="mt-1 space-y-0.5">
+                        {item.addOns.map((addOn, index) => (
+                          <p
+                            key={`${item.id}-addon-info-${index}`}
+                            className="typo-caption text-[var(--text-secondary)]"
+                          >
+                            Dip: {addOn.name} (+₹
+                            {(addOn.priceMinorUnits / 100).toFixed(2)})
+                          </p>
+                        ))}
+                      </div>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={() => setLineQty(item.id, -item.quantity)}
-                      className="cursor-pointer text-[var(--text-muted)] hover:text-[var(--color-danger)]"
-                      title="Remove item"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="mt-1.5 flex items-center gap-1.5">
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setLineQty(item.id, -1)}
+                      >
+                        <Minus className="h-3 w-3" />
+                      </Button>
+
+                      <span className="w-5 text-center typo-mono text-xs font-semibold">
+                        {item.quantity}
+                      </span>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setLineQty(item.id, 1)}
+                      >
+                        <Plus className="h-3 w-3" />
+                      </Button>
+
+                    </div>
                   </div>
 
-                  {editingPriceLineId === item.id && (
-                    <div className="flex items-center gap-1">
-                      <Input
-                        aria-label={`Unit price for ${item.name}`}
-                        inputMode="decimal"
-                        className="h-7 w-20 px-2 text-xs"
-                        value={linePriceDraft}
-                        onChange={(event) => {
-                          const next = event.target.value;
-                          setLinePriceDraft(next);
-                          const trimmed = next.trim();
 
-                          if (/^\d+(\.\d{1,2})?$/.test(trimmed)) {
-                            const [r, p = ''] = trimmed.split('.');
-                            const minor = Number(r + p.padEnd(2, '0'));
+                  <div className="flex min-w-[112px] flex-col items-end gap-2">
 
-                            if (Number.isSafeInteger(minor)) {
+                    <div className="flex items-center gap-1.5">
+
+                      <span className="typo-mono font-semibold">
+                        ₹{item.lineTotalMinorUnits / 100}
+                      </span>
+
+                      {allows('update', 'FoodOrder') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (editingPriceLineId === item.id) {
+                              setEditingPriceLineId(null);
+                              return;
+                            }
+
+                            setEditingPriceLineId(item.id);
+
+                            setLinePriceDraft(
+                              (
+                                (item.customUnitPriceMinorUnits ??
+                                  item.basePriceMinorUnits) / 100
+                              ).toFixed(2),
+                            );
+                          }}
+                          className="cursor-pointer text-[var(--text-muted)] hover:text-[var(--color-primary)]"
+                          title="Edit unit price"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLineQty(item.id, -item.quantity)
+                        }
+                        className="cursor-pointer text-[var(--text-muted)] hover:text-[var(--color-danger)]"
+                        title="Remove item"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+
+                    </div>
+
+
+                    {editingPriceLineId === item.id && (
+                      <div className="flex items-center gap-1">
+
+                        <Input
+                          aria-label={`Unit price for ${item.name}`}
+                          inputMode="decimal"
+                          className="h-7 w-20 px-2 text-xs"
+                          value={linePriceDraft}
+                          onChange={(event) => {
+                            const next = event.target.value;
+                            setLinePriceDraft(next);
+
+                            const trimmed = next.trim();
+
+                            if (/^\d+(\.\d{1,2})?$/.test(trimmed)) {
+                              const [r, p = ''] = trimmed.split('.');
+                              const minor = Number(r + p.padEnd(2, '0'));
+
+                              if (Number.isSafeInteger(minor)) {
+                                setCartLines((prev) =>
+                                  prev.map((line) =>
+                                    line.id === item.id
+                                      ? {
+                                          ...line,
+                                          customUnitPriceMinorUnits: minor,
+                                        }
+                                      : line,
+                                  ),
+                                );
+                              }
+                            }
+                          }}
+                        />
+
+                        {item.customUnitPriceMinorUnits !== undefined && (
+                          <button
+                            type="button"
+                            onClick={() => {
                               setCartLines((prev) =>
                                 prev.map((line) =>
                                   line.id === item.id
                                     ? {
                                         ...line,
-                                        customUnitPriceMinorUnits: minor,
+                                        customUnitPriceMinorUnits: undefined,
                                       }
                                     : line,
                                 ),
                               );
-                            }
-                          }
-                        }}
-                      />
 
-                      {item.customUnitPriceMinorUnits !== undefined && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCartLines((prev) =>
-                              prev.map((line) =>
-                                line.id === item.id
-                                  ? {
-                                      ...line,
-                                      customUnitPriceMinorUnits: undefined,
-                                    }
-                                  : line,
-                              ),
-                            );
-                            setLinePriceDraft(
-                              (item.basePriceMinorUnits / 100).toFixed(2),
-                            );
-                          }}
-                          className="cursor-pointer text-[11px] text-[var(--color-primary)] hover:underline"
-                        >
-                          Reset
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedAddOns((current) =>
-                        current === item.menuItemId ? null : item.menuItemId,
-                      )
-                    }
-                    className="cursor-pointer rounded border border-[var(--border-default)] px-2 py-1 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  >
-                    {isAddOnsExpanded
-                      ? 'Hide add-ons'
-                      : `Add-ons${item.addOns.length ? ` (${item.addOns.length})` : ''}`}
-                  </button>
-                </div>
-              </div>
-
-              {isAddOnsExpanded && (
-                <div className="mt-2 ml-auto w-full max-w-[360px] space-y-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold">Add-ons</p>
-                    <span className="typo-caption">
-                      {item.addOns.length}/10
-                    </span>
-                  </div>
-
-                  <p className="typo-caption">
-                    Each add-on is charged per unit.
-                  </p>
-
-                  {item.addOns.length > 0 && (
-                    <div className="space-y-1">
-                      {item.addOns.map((addOn, index) => (
-                        <div
-                          key={`${item.id}-addon-${index}`}
-                          className="flex items-center justify-between gap-2 text-xs"
-                        >
-                          <span className="min-w-0 flex-1 truncate">
-                            {addOn.name} · ₹{addOn.priceMinorUnits / 100}
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() => removeAddOnFromLine(item.id, index)}
-                            className="cursor-pointer text-[var(--text-muted)] hover:text-[var(--color-danger)]"
-                            title="Remove add-on"
+                              setLinePriceDraft(
+                                (item.basePriceMinorUnits / 100).toFixed(2),
+                              );
+                            }}
+                            className="cursor-pointer text-[11px] text-[var(--color-primary)] hover:underline"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            Reset
                           </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                        )}
 
-                  {item.addOns.length < 10 ? (
-                    <InlineAddOnInput
-                      onAdd={(name, priceMinorUnits) =>
-                        addAddOnToLine(item.id, name, priceMinorUnits)
+                      </div>
+                    )}
+
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedAddOns((current) =>
+                          current === item.menuItemId
+                            ? null
+                            : item.menuItemId,
+                        )
                       }
-                    />
-                  ) : (
-                    <p className="typo-caption">
-                      Maximum 10 add-ons reached.
-                    </p>
-                  )}
+                      className="cursor-pointer rounded border border-[var(--border-default)] px-2 py-1 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    >
+                      {isAddOnsExpanded
+                        ? 'Hide add-ons'
+                        : `Add-ons${item.addOns.length ? ` (${item.addOns.length})` : ''}`}
+                    </button>
+
+                  </div>
                 </div>
-              )}
-            </div>
-          );
-        })
-      )}
-    </div>
 
-    {/* Price adjustment */}
-    <PriceAdjustmentFields
-      label="Food price (incl. GST)"
-      taxInclusive
-      priceMode={{
-        custom: customPricing,
-        onChange: (custom) => {
-          setCustomPricing(custom);
-          if (!custom)
-            setPriceDraft((draft) => ({ ...draft, price: undefined }));
-        },
-      }}
-      draft={priceDraft}
-      onChange={setPriceDraft}
-      preview={
-        quoted
-          ? {
-              ...quoted,
-              baseAmountMinorUnits:
-                quoted.totalAmountMinorUnits +
-                (quoted.discountAmountMinorUnits ?? 0),
+
+                {/* ADD-ONS */}
+
+                {isAddOnsExpanded && (
+                  <div className="mt-2 ml-auto w-full max-w-[360px] space-y-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-muted)]/70 p-2.5">
+
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold">Add-ons</p>
+
+                      <span className="typo-caption">
+                        {item.addOns.length}/10
+                      </span>
+                    </div>
+
+                    <p className="typo-caption">
+                      Each add-on is charged per unit.
+                    </p>
+
+                    {item.addOns.length > 0 && (
+                      <div className="space-y-1">
+                        {item.addOns.map((addOn, index) => (
+                          <div
+                            key={`${item.id}-addon-${index}`}
+                            className="flex items-center justify-between gap-2 text-xs"
+                          >
+                            <span className="min-w-0 flex-1 truncate">
+                              {addOn.name} · ₹{addOn.priceMinorUnits / 100}
+                            </span>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                removeAddOnFromLine(item.id, index)
+                              }
+                              className="cursor-pointer text-[var(--text-muted)] hover:text-[var(--color-danger)]"
+                              title="Remove add-on"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {item.addOns.length < 10 ? (
+                      <InlineAddOnInput
+                        onAdd={(name, priceMinorUnits) =>
+                          addAddOnToLine(item.id, name, priceMinorUnits)
+                        }
+                      />
+                    ) : (
+                      <p className="typo-caption">
+                        Maximum 10 add-ons reached.
+                      </p>
+                    )}
+
+                  </div>
+                )}
+
+              </div>
+            );
+          })
+        )}
+
+      </div>
+
+
+      {/* PRICING */}
+
+      <PriceAdjustmentFields
+        label="Food price (incl. GST)"
+        taxInclusive
+        priceMode={{
+          custom: customPricing,
+          onChange: (custom) => {
+            setCustomPricing(custom);
+
+            if (!custom) {
+              setPriceDraft((draft) => ({
+                ...draft,
+                price: undefined,
+              }));
             }
-          : undefined
-      }
-      editable={allows('update', 'FoodOrder')}
-      disabled={saving}
-    />
+          },
+        }}
+        draft={priceDraft}
+        onChange={setPriceDraft}
+        preview={
+          quoted
+            ? {
+                ...quoted,
+                baseAmountMinorUnits:
+                  quoted.totalAmountMinorUnits +
+                  (quoted.discountAmountMinorUnits ?? 0),
+              }
+            : undefined
+        }
+        editable={allows('update', 'FoodOrder')}
+        disabled={saving}
+      />
 
-    {quote.isError && (
-      <p role="alert" className="typo-caption text-[var(--color-danger)]">
-        {(quote.error as { message?: string }).message ??
-          'Could not calculate the order total.'}
-      </p>
-    )}
-  </section>
-
-  {/* TABLE & CUSTOMER SECTION */}
-  {!editingOrder && (
-    <section className="space-y-3 border-t border-[var(--border-default)] pt-3.5">
-      <div className="flex items-center gap-2 border-b border-[var(--border-default)] pb-2.5">
-        <UserPlus className="h-4 w-4 text-[var(--icon-accent)]" />
-        <div>
-          <p className="text-xs font-semibold text-[var(--text-primary)]">
-            Table & Customer
-          </p>
-          <p className="typo-caption">
-            Table assignment and customer details
-          </p>
-        </div>
-      </div>
-
-      <FormField label="Table">
-        <Dropdown
-          fullWidth
-          searchable
-          value={tableId}
-          onChange={handleTableChange}
-          options={tableOptions}
-        />
-      </FormField>
-
-      {/* Booking contact selection */}
-      {tableId !== 'counter' && (
-        <FormField label="Select Booking Contact" hint="Add this order to the selected booking’s bill.">
-          {bookingContactsLoading ? (
-            <p className="typo-caption">Loading table contacts...</p>
-          ) : tableBookingsQuery.isError ? (
-            <p className="typo-caption text-[var(--color-danger)]">
-              Could not load table bookings.
-            </p>
-          ) : tableContacts.length > 0 ? (
-            <Dropdown
-              fullWidth
-              searchable
-              value={selectedContact}
-              onChange={handleContactChange}
-              options={tableContacts.map((contact) => ({
-                label: [contact.playerName, contact.customerPhone].filter(Boolean).join(' · '),
-                value: contact.bookingId,
-              }))}
-            />
-          ) : (
-            <p className="typo-caption">
-              No active bookings available for this table and time.
-            </p>
-          )}
-        </FormField>
+      {quote.isError && (
+        <p role="alert" className="typo-caption text-[var(--color-danger)]">
+          {(quote.error as { message?: string }).message ??
+            'Could not calculate the order total.'}
+        </p>
       )}
 
-      <div className="space-y-2.5">
-        <FormField label="Phone (Optional)">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <CustomerPhoneAutocomplete
-                scope={scope}
-                ready={ready}
-                value={customerPhone}
-                selectedCustomerId={customerProfileId}
-                onChange={(next) => {
-                  ++lookupVersion.current;
-                  setSelectedContact('');
-                  setCustomerProfileId(undefined);
-                  setCustomerPhone(next);
-                  if (isValidTenDigitPhone(next)) {
-                    void handlePhoneLookup(next);
-                  }
-                }}
-                onSelectCustomer={(found) => {
-                  ++lookupVersion.current;
-                  setSelectedContact('');
-                  setCustomerProfileId(found.id);
-                  setCustomerPhone(found.phone);
-                  setCustomerName(found.displayName);
-                }}
-              />
-            </div>
-
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              className="shrink-0"
-              disabled={
-                !allows('read', 'CustomerProfile') ||
-                !isValidTenDigitPhone(customerPhone) ||
-                lookingUp.isFetching
-              }
-              onClick={() => void handlePhoneLookup()}
-            >
-              Lookup
-            </Button>
-          </div>
-        </FormField>
-
-        <FormField label="Customer Name (Optional)">
-          <div className="flex min-w-0 items-center gap-2">
-            <Input
-              type="text"
-              placeholder="Optional name"
-              value={customerName}
-              maxLength={120}
-              onChange={(event) => {
-                setSelectedContact('');
-                setCustomerName(event.target.value);
-              }}
-            />
-
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              className="shrink-0"
-              disabled={!allows('create', 'CustomerProfile')}
-              onClick={() => openQuickCustomerPopup(customerPhone)}
-              title="Add new customer"
-            >
-              <UserPlus className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </FormField>
-      </div>
     </section>
-  )}
 
-  {/* PAYMENT SECTION */}
-  <section className="space-y-3 border-t border-[var(--border-default)] pt-3.5">
-    <div className="border-b border-[var(--border-default)] pb-2.5">
-      <p className="text-xs font-semibold text-[var(--text-primary)]">
-        Payment
-      </p>
-      <p className="typo-caption">
-        Payment status and payment breakdown
-      </p>
-    </div>
+
+    {/* ================================================== */}
+    {/* TABLE & CUSTOMER                                  */}
+    {/* ================================================== */}
 
     {!editingOrder && (
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <FormField label="Payment Status">
+      <section className="space-y-3 border-t border-[var(--border-default)] pt-3.5">
+
+        {/* <div className="flex items-center gap-2 border-b border-[var(--border-default)] pb-2.5">
+
+          <UserPlus className="h-4 w-4 text-[var(--icon-accent)]" />
+
+          <div>
+            <p className="text-xs font-semibold text-[var(--text-primary)]">
+              Table & Customer
+            </p>
+
+            <p className="typo-caption">
+              Table assignment and customer details
+            </p>
+          </div>
+
+        </div> */}
+
+
+        <FormField label="Table (For Reference)">
           <Dropdown
             fullWidth
-            value={paymentStatus}
-            onChange={(value) =>
-              setPaymentStatus(value as FoodPaymentStatus)
-            }
-            options={[
-              ...(canRecord ? [{ label: 'Paid', value: 'Paid' }] : []),
-              { label: 'To Be Paid', value: 'To Be Paid' },
-            ]}
+            searchable
+            value={tableId}
+            onChange={handleTableChange}
+            options={tableOptions}
           />
         </FormField>
-      </div>
-    )}
 
-    {paymentStatus === 'Paid' && (
-      <PaymentPartsEditor
-        totalInr={grandTotal}
-        parts={paymentParts}
-        onChange={setPaymentParts}
-        disabled={saving}
-        label="Paid By"
-      />
-    )}
-  </section>
 
-  {/* TOTAL AND ACTIONS */}
-  <div className="space-y-2.5 border-t border-[var(--border-default)] pt-3">
-    <div className="flex items-center justify-between text-sm font-semibold">
-      <span>Total</span>
-      <span className="typo-mono text-[var(--color-primary)]">
-        ₹{grandTotal}
-      </span>
-    </div>
+        {tableId !== 'counter' && (
+          <FormField label="Select Booking Contact">
 
-    {hasUnavailableItems && !catalog.isFetching && (
-      <Button
-        type="button"
-        variant="secondary"
-        onClick={() => {
-          setCartLines((previous) =>
-            previous.filter((line) =>
-              availableMenuIds.has(line.menuItemId),
-            ),
-          );
-          setExpandedAddOns(null);
+            {contactsLoading ? (
+              <p className="typo-caption">
+                Loading table contacts...
+              </p>
+            ) : tableBookingsQuery.isError ? (
+              <p className="typo-caption text-[var(--color-danger)]">
+                Could not load table bookings.
+              </p>
+            ) : tableContacts.length > 0 ? (
+              <Dropdown
+                fullWidth
+                searchable
+                value={selectedContact}
+                onChange={handleContactChange}
+                options={tableContacts.map((contact) => ({
+                  label: `${contact.playerName} - ${contact.customerPhone}`,
+                  value: contact.bookingId,
+                }))}
+              />
+            ) : (
+              <p className="typo-caption">
+                No booking contact numbers available for this table.
+              </p>
+            )}
+
+          </FormField>
+        )}
+
+
+        <div className="flex flex-row items-end gap-3">
+
+  {/* Phone */}
+  {/* <div className="min-w-0 flex-1">
+    <FormField label="Phone (Optional)">
+      <CustomerPhoneAutocomplete
+        scope={scope}
+        ready={ready}
+        value={customerPhone}
+        selectedCustomerId={customerProfileId}
+        onChange={(next) => {
+          ++lookupVersion.current;
+          setCustomerProfileId(undefined);
+          setCustomerPhone(next);
+
+          if (isValidTenDigitPhone(next)) {
+            void handlePhoneLookup(next);
+          }
         }}
-      >
-        Remove unavailable items
-      </Button>
+        onSelectCustomer={(found) => {
+          ++lookupVersion.current;
+          setCustomerProfileId(found.id);
+          setCustomerPhone(found.phone);
+          setCustomerName(found.displayName);
+        }}
+      />
+    </FormField>
+  </div> */}
+
+  {/* Customer Name */}
+  <div className="min-w-0 flex-1">
+    <FormField label="Customer Phone (Optional)">
+  <CustomerPhoneAutocomplete
+    scope={scope}
+    ready={ready}
+    value={customerPhone}
+    selectedCustomerId={customerProfileId}
+    selectedCustomerName={customerName}
+    onChange={(next) => {
+  ++lookupVersion.current;
+  setCustomerProfileId(undefined);
+  setCustomerPhone(next);
+
+  if (isValidTenDigitPhone(next)) {
+    void handlePhoneLookup(next);
+  }
+}}
+
+  onCustomerNameChange={setCustomerName}
+
+    onSelectCustomer={(found) => {
+      ++lookupVersion.current;
+      setCustomerProfileId(found.id);
+      setCustomerPhone(found.phone);
+      setCustomerName(found.displayName);
+    }}
+  />
+</FormField>
+  </div>
+  <div className="shrink-0 pb-[2px]">
+  <Button
+    type="button"
+    size="sm"
+    variant="secondary"
+    onClick={() => openQuickCustomerPopup()}
+  >
+    <UserPlus className="h-3.5 w-3.5" />
+  </Button>
+</div>
+
+</div>
+
+      </section>
     )}
 
-    <div className="flex justify-end gap-2">
-      <Button
-        type="button"
-        variant="secondary"
-        onClick={resetAndClose}
-      >
-        Cancel
-      </Button>
 
-      <Button
-        type="button"
-        disabled={
-          !canCreate ||
-          saving ||
-          bookingContactsLoading ||
-          !quoted ||
-          quote.isFetching ||
-          quote.isError ||
-          !adjustment ||
-          hasUnavailableItems ||
-          cartItems.length === 0
-        }
-        onClick={() => void handlePlaceOrder()}
-      >
-        {editingOrder ? 'Save changes' : `Place Order (₹${grandTotal})`}
-      </Button>
-    </div>
-  </div>
-</div>
+    {/* ================================================== */}
+    {/* PAYMENT                                           */}
+    {/* ================================================== */}
+
+    <section className="space-y-3 border-t border-[var(--border-default)] pt-3.5">
+
+      {/* <div className="border-b border-[var(--border-default)] pb-2.5">
+        <p className="text-xs font-semibold text-[var(--text-primary)]">
+          Payment
+        </p>
+
+        <p className="typo-caption">
+          Payment status and payment breakdown
+        </p>
+      </div> */}
+
+
+      {!editingOrder && (
+        <div className="grid grid-cols-1 gap-2.5">
+
+          <FormField label="Payment Status">
+            <Dropdown
+              fullWidth
+              value={paymentStatus}
+              onChange={(value) =>
+                setPaymentStatus(value as FoodPaymentStatus)
+              }
+              options={[
+                ...(canRecord
+                  ? [{ label: 'Paid', value: 'Paid' }]
+                  : []),
+                { label: 'To Be Paid', value: 'To Be Paid' },
+              ]}
+            />
+          </FormField>
+
         </div>
+      )}
+
+
+      {paymentStatus === 'Paid' && (
+        <PaymentPartsEditor
+          totalInr={grandTotal}
+          parts={paymentParts}
+          onChange={setPaymentParts}
+          disabled={saving}
+          label="Paid By"
+        />
+      )}
+
+    </section>
+
+
+    {/* ================================================== */}
+    {/* TOTAL AND ACTIONS                                 */}
+    {/* ================================================== */}
+
+    <div className="mt-auto space-y-2.5 border-t border-[var(--border-default)] pt-3">
+
+      <div className="flex items-center justify-between text-lg font-bold">
+
+        <span>Total</span>
+
+        <span className=" text-[var(--color-primary)]">
+          ₹{grandTotal}
+        </span>
+
+      </div>
+
+
+      {hasUnavailableItems && !catalog.isFetching && (
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => {
+            setCartLines((previous) =>
+              previous.filter((line) =>
+                availableMenuIds.has(line.menuItemId),
+              ),
+            );
+
+            setExpandedAddOns(null);
+          }}
+        >
+          Remove unavailable items
+        </Button>
+      )}
+
+
+      <div className="flex justify-end gap-2">
+
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={resetAndClose}
+        >
+          Cancel
+        </Button>
+
+        <Button
+          type="button"
+          disabled={
+            !canCreate ||
+            saving ||
+            !quoted ||
+            quote.isFetching ||
+            quote.isError ||
+            !adjustment ||
+            hasUnavailableItems ||
+            cartItems.length === 0
+          }
+          onClick={() => void handlePlaceOrder()}
+        >
+          {editingOrder
+            ? 'Save changes'
+            : `Place Order (₹${grandTotal})`}
+        </Button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
       </Modal>
 
       {/* Quick-create customer modal */}

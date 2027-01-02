@@ -11,7 +11,9 @@ interface CustomerPhoneAutocompleteProps {
   ready: boolean;
   value: string;
   selectedCustomerId?: string | null;
+  selectedCustomerName?: string;
   onChange: (nextPhone: string) => void;
+  onCustomerNameChange?: (name: string)=>void;
   onSelectCustomer: (customer: Customer) => void;
   placeholder?: string;
   disabled?: boolean;
@@ -23,7 +25,9 @@ export function CustomerPhoneAutocomplete({
   ready,
   value,
   selectedCustomerId,
+  selectedCustomerName,
   onChange,
+  onCustomerNameChange,
   onSelectCustomer,
   placeholder,
   disabled = false,
@@ -84,13 +88,22 @@ export function CustomerPhoneAutocomplete({
         if (e.key === 'Escape') setFocused(false);
       }}
     >
-      <PhoneInput
-        value={value}
-        onChange={onChange}
-        placeholder={placeholder}
-        disabled={disabled}
-        error={error}
-      />
+
+            <div className="flex w-full min-w-0 items-center gap-2">
+        {/* Editable phone number */}
+        <div className="min-w-0 flex-1">
+          <PhoneInput
+            value={value}
+            onChange={onChange}
+            placeholder={placeholder ?? 'Enter customer phone number'}
+            disabled={disabled}
+            error={error}
+            displayPrefix={
+    selectedCustomerId ? selectedCustomerName : undefined
+  }
+          />
+        </div>
+      </div>
 
       {showDropdown && (
         <div
@@ -103,27 +116,49 @@ export function CustomerPhoneAutocomplete({
               Searching customers…
             </div>
           ) : (
+            // suggestions.map((item) => (
+            //   <button
+            //     key={item.id}
+            //     type="button"
+            //     role="option"
+            //     aria-selected={false}
+            //     onMouseDown={(e) => e.preventDefault()}
+            //     onClick={() => {
+            //       onSelectCustomer(item);
+            //       setFocused(false);
+            //     }}
+            //     className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--bg-muted)]"
+            //   >
+            //     <span className="typo-mono font-medium text-[var(--text-primary)]">
+            //       {item.phone}
+            //     </span>
+            //     <span className="truncate font-medium text-[var(--text-secondary)]">
+            //       {item.displayName}
+            //     </span>
+            //   </button>
+            // ))
             suggestions.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="option"
-                aria-selected={false}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  onSelectCustomer(item);
-                  setFocused(false);
-                }}
-                className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--bg-muted)]"
-              >
-                <span className="typo-mono font-medium text-[var(--text-primary)]">
-                  {item.phone}
-                </span>
-                <span className="truncate font-medium text-[var(--text-secondary)]">
-                  {item.displayName}
-                </span>
-              </button>
-            ))
+  <button
+    key={item.id}
+    type="button"
+    role="option"
+    aria-selected={false}
+    onMouseDown={(e) => e.preventDefault()}
+    onClick={() => {
+      onSelectCustomer(item);
+      setFocused(false);
+    }}
+    className="flex w-full cursor-pointer flex-col gap-0.5 px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-muted)]"
+  >
+    <span className="truncate text-sm font-medium text-[var(--text-primary)]">
+      {item.displayName}
+    </span>
+
+    <span className="typo-mono text-xs text-[var(--text-muted)]">
+      {item.phone}
+    </span>
+  </button>
+))
           )}
         </div>
       )}

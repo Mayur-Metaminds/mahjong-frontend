@@ -10,6 +10,7 @@ import {
   Clock,
   CalendarDays,
 } from 'lucide-react';
+import { DateTimeButton } from '@/components/ui/DateTimeButton';
 
 import { useFoodScope } from '@/modules/food/hooks/useFoodScope';
 import { foodApi } from '@/modules/food/api/foodApi';
@@ -21,7 +22,8 @@ import {
   Dropdown,
   FormField,
   type DataTableColumn,
-} from '@/components';
+} from '@/components/data-display/DataTable';
+import { dietaryTagTones } from './FoodOrdersScreen';
 
 type ReportType = 'FOOD' | 'BEVERAGE';
 
@@ -184,22 +186,56 @@ const getPaymentTone = (
 const csvEscape = (value: string | number) =>
   `"${String(value).replace(/"/g, '""')}"`;
 
+type SummaryCardTint =
+  | 'burgundy'
+  | 'blue'
+  | 'green'
+  | 'amber'
+  | 'purple'
+  | 'teal';
+
+const tintColors: Record<SummaryCardTint, string> = {
+  burgundy: 'rgba(128, 32, 56, 0.14)',
+  blue: 'rgba(59, 130, 246, 0.12)',
+  green: 'rgba(34, 197, 94, 0.12)',
+  amber: 'rgba(245, 158, 11, 0.14)',
+  purple: 'rgba(139, 92, 246, 0.12)',
+  teal: 'rgba(20, 184, 166, 0.12)',
+};
+
+const summaryIconTints: Record<SummaryCardTint, string> = {
+  burgundy: 'bg-[rgba(128,32,56,0.12)] text-[#802038]',
+  blue: 'bg-[rgba(59,130,246,0.12)] text-[#3b82f6]',
+  green: 'bg-[rgba(34,197,94,0.12)] text-[#16a34a]',
+  amber: 'bg-[rgba(245,158,11,0.14)] text-[#d97706]',
+  purple: 'bg-[rgba(139,92,246,0.12)] text-[#8b5cf6]',
+  teal: 'bg-[rgba(20,184,166,0.12)] text-[#0d9488]',
+};
+
 function SummaryCard({
   title,
   value,
   icon,
   description,
+  tint = 'burgundy',
 }: {
   title: string;
   value: string;
   icon: ReactNode;
   description?: string;
+  tint?: SummaryCardTint;
 }) {
   return (
-    <div className="glass-card rounded-[var(--radius-lg)] border border-[var(--table-border)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-sm)]">
+    <div
+      className="glass-card rounded-[var(--radius-lg)] border border-[var(--table-border)] p-4 shadow-[var(--shadow-sm)]"
+      style={{
+        background: `linear-gradient(135deg, ${tintColors[tint]} 0%, var(--bg-card) 100%)`,
+      }}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm text-[var(--text-muted)]">{title}</p>
+
           <p className="mt-2 text-xl font-semibold text-[var(--text-primary)]">
             {value}
           </p>
@@ -211,7 +247,9 @@ function SummaryCard({
           )}
         </div>
 
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--bg-muted)] text-[var(--color-primary)]">
+        <div
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] ${summaryIconTints[tint]}`}
+        >
           {icon}
         </div>
       </div>
@@ -317,34 +355,63 @@ export default function FoodReportsScreen() {
   };
 
   const columns: DataTableColumn<FoodReportRow>[] = [
+    // {
+    //   key: 'item',
+    //   header: 'Item',
+    //   accessor: 'itemName',
+    //   sortValue: (row) => row.itemName,
+    //   align: 'left',
+    //   className: 'min-w-[180px]',
+    // },
     {
-      key: 'item',
-      header: 'Item',
-      accessor: 'itemName',
-      sortValue: (row) => row.itemName,
-      align: 'left',
-      className: 'min-w-[180px]',
-    },
-    {
-      key: 'dietary',
-      header: 'Dietary',
-      align: 'left',
-      render: (row) => (
-        <div className="flex min-w-[130px] flex-wrap gap-1">
-          {row.dietaryTags.length > 0 ? (
-            row.dietaryTags.map((tag) => (
-              <Badge key={tag} tone="neutral">
-                {dietaryLabels[tag] ?? tag}
-              </Badge>
-            ))
-          ) : (
-            <span className="text-xs text-[var(--text-muted)]">
-              —
-            </span>
-          )}
+  key: 'item',
+  header: 'Item',
+  accessor: 'itemName',
+  sortValue: (row) => row.itemName,
+  align: 'left',
+  className: 'min-w-[200px]',
+  render: (row) => (
+    <div className="flex min-w-[180px] flex-col items-start gap-1.5">
+      <span className="font-medium text-[var(--text-primary)]">
+        {row.itemName}
+      </span>
+
+      {row.dietaryTags.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {row.dietaryTags.map((tag) => (
+            <Badge
+              key={tag}
+              tone={dietaryTagTones[tag] ?? 'neutral'}
+            >
+              {dietaryLabels[tag] ?? tag}
+            </Badge>
+          ))}
         </div>
-      ),
-    },
+      )}
+    </div>
+  ),
+},
+    // {
+    //   key: 'dietary',
+    //   header: 'Dietary',
+    //   align: 'left',
+    //   render: (row) => (
+    //     <div className="flex min-w-[130px] flex-wrap gap-1">
+    //       {row.dietaryTags.length > 0 ? (
+    //         row.dietaryTags.map((tag) => (
+    //           // <Badge key={tag} tone="neutral">
+    //           <Badge key={tag} tone={dietaryTagTones[tag] ?? "neutral"}>
+    //             {dietaryLabels[tag] ?? tag}
+    //           </Badge>
+    //         ))
+    //       ) : (
+    //         <span className="text-xs text-[var(--text-muted)]">
+    //           —
+    //         </span>
+    //       )}
+    //     </div>
+    //   ),
+    // },
     {
       key: 'quantity',
       header: 'Qty',
@@ -366,9 +433,9 @@ export default function FoodReportsScreen() {
     {
       key: 'payment',
       header: 'Payment',
-      align: 'left',
+      align: 'center',
       render: (row) => (
-        <div className="flex min-w-[125px] flex-col items-start gap-1">
+        <div className="flex min-w-[125px] flex-col items-center gap-1">
           <Badge tone={getPaymentTone(row.paymentStatus)}>
             {paymentLabels[row.paymentStatus]}
           </Badge>
@@ -396,7 +463,7 @@ export default function FoodReportsScreen() {
       header: 'Date & Time',
       sortValue: (row) => `${row.date} ${row.time}`,
       render: (row) => (
-        <div className="min-w-[125px]">
+        <div className="flex flex-col min-w-[125px] items-center">
           <div className="flex items-center gap-1.5 text-xs">
             <CalendarDays className="h-3.5 w-3.5 text-[var(--text-muted)]" />
             {row.date}
@@ -577,8 +644,9 @@ export default function FoodReportsScreen() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">
-            Food Reports
+          {/* <h1 className="text-xl font-semibold text-[var(--text-primary)]"> */}
+          <h1 className="typo-h1">
+            Food & Beverage Reports
           </h1>
 
           <p className="mt-1 text-sm text-[var(--text-muted)]">
@@ -586,7 +654,7 @@ export default function FoodReportsScreen() {
           </p>
         </div>
 
-        <button
+        {/* <button
           type="button"
           onClick={handleExport}
           disabled={
@@ -599,10 +667,8 @@ export default function FoodReportsScreen() {
         >
           <Download className="h-4 w-4" />
           {exporting ? 'Exporting...' : 'Export CSV'}
-        </button>
-      </div>
-
-      {/* Food / Beverage tabs */}
+        </button> */}
+        {/* Food / Beverage tabs */}
       <div className="flex gap-2">
         <button
           type="button"
@@ -630,6 +696,36 @@ export default function FoodReportsScreen() {
           Beverages
         </button>
       </div>
+      </div>
+
+      {/* Food / Beverage tabs */}
+      {/* <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => handleTypeChange('FOOD')}
+          className={`inline-flex items-center gap-2 rounded-[var(--radius-md)] border px-4 py-2 text-sm font-medium transition-colors ${
+            activeType === 'FOOD'
+              ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-primary-foreground)]'
+              : 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted)]'
+          }`}
+        >
+          <Utensils className="h-4 w-4" />
+          Foods
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleTypeChange('BEVERAGE')}
+          className={`inline-flex items-center gap-2 rounded-[var(--radius-md)] border px-4 py-2 text-sm font-medium transition-colors ${
+            activeType === 'BEVERAGE'
+              ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-primary-foreground)]'
+              : 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted)]'
+          }`}
+        >
+          <Coffee className="h-4 w-4" />
+          Beverages
+        </button>
+      </div> */}
 
       {/* Summary cards */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -638,6 +734,7 @@ export default function FoodReportsScreen() {
           value={summary.quantity.toLocaleString('en-IN')}
           icon={<ShoppingBag className="h-5 w-5" />}
           description="Units sold across matching records"
+          tint="burgundy"
         />
 
         <SummaryCard
@@ -645,6 +742,7 @@ export default function FoodReportsScreen() {
           value={formatPrice(summary.sales)}
           icon={<IndianRupee className="h-5 w-5" />}
           description="Total value of matching items"
+          tint="green"
         />
 
         <SummaryCard
@@ -652,6 +750,7 @@ export default function FoodReportsScreen() {
           value={formatPrice(summary.paid)}
           icon={<IndianRupee className="h-5 w-5" />}
           description="Allocated payments"
+          tint="green"
         />
 
         <SummaryCard
@@ -659,49 +758,103 @@ export default function FoodReportsScreen() {
           value={formatPrice(summary.pending)}
           icon={<Clock className="h-5 w-5" />}
           description="Outstanding amount"
+          tint="amber"
         />
       </div>
 
       {/* Date and sort filters */}
-      <div className="flex flex-wrap items-end gap-3 rounded-[var(--radius-lg)] border border-[var(--table-border)] bg-[var(--bg-card)] p-4">
-        <FormField label="From date">
-          <DateTimeButton
-            mode="date"
-            size="sm"
-            aria-label="From date"
+      <div className='flex justify-between items-center flex flex-wrap gap-3 rounded-[var(--radius-lg)] border border-[var(--table-border)] card-gradient glass-card p-4 '>
+      <div className="flex flex-wrap items-end gap-3 rounded-[var(--radius-lg)] items-end">
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-medium text-[var(--text-muted)]">
+            From date
+          </label>
+
+          {/* <input
+            type="date"
             value={dateFrom}
             max={dateTo || undefined}
-            onChange={handleDateFromChange}
-          />
-        </FormField>
-
-        <FormField label="To date">
+            onChange={(event) =>
+              handleDateFromChange(event.target.value)
+            }
+            className="h-9 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--color-primary)]"
+          /> */}
           <DateTimeButton
-            mode="date"
-            size="sm"
-            aria-label="To date"
+  mode="date"
+  size="md"
+  value={dateFrom}
+  onChange={handleDateFromChange}
+  min={undefined}
+  max={dateTo || undefined}
+  className="
+    w-full
+    [&>button]:h-10
+    [&>button]:w-full
+    [&>button]:items-center
+    [&>button]:justify-start
+    [&>button]:gap-2
+    [&>button]:rounded-[var(--radius-md)]
+    [&>button]:border-[var(--table-border)]
+    [&>button]:bg-[var(--bg-card)]
+    [&>button]:px-3
+    [&>button]:text-sm
+    [&>button]:font-normal
+    [&>button]:text-[var(--text-primary)]
+    [&>button>svg]:order-2
+    [&>button>svg]:h-4
+    [&>button>svg]:w-4
+    [&>button>span]:order-1
+    [&>button>span]:mr-auto
+[&>button>span]:!ml-0
+    [&>button>span:empty]:before:content-['mm/dd/yyyy']
+    [&>button>span:empty]:before:text-[var(--text-muted)]
+  "
+/>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-medium text-[var(--text-muted)]">
+            To date
+          </label>
+
+          {/* <input
+            type="date"
             value={dateTo}
             min={dateFrom || undefined}
-            onChange={handleDateToChange}
-          />
-        </FormField>
+            onChange={(event) =>
+              handleDateToChange(event.target.value)
+            }
+            className="h-9 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--color-primary)]"
+          /> */}
+          <DateTimeButton
+  mode="date"
+  size="md"
+  value={dateTo}
+  onChange={handleDateToChange}
+  min={dateFrom || undefined}
+  className="w-full [&>button]:h-10 [&>button]:w-full [&>button]:justify-start [&>button]:items-center [&>button]:gap-2 [&>button]:rounded-[var(--radius-md)] [&>button]:border-[var(--table-border)] [&>button]:bg-[var(--bg-card)] [&>button]:px-3 [&>button]:text-sm [&>button]:font-normal [&>button]:text-[var(--text-primary)] [&>button>svg]:order-2 [&>button>svg]:h-4 [&>button>svg]:w-4 [&>button>span]:order-1 [&>button>span]:mr-auto
+[&>button>span]:!ml-0 [&>button>span:empty]:before:content-['mm/dd/yyyy'] [&>button>span:empty]:before:text-[var(--text-muted)]"
+/>
+        </div>
 
-        <FormField label="Total amount">
-          <Dropdown
-            size="sm"
-            ariaLabel="Total amount"
+        {/* <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-medium text-[var(--text-muted)]">
+            Total amount
+          </label>
+
+          <select
             value={totalSort}
             onChange={(value) => {
               setTotalSort(value as 'asc' | 'desc' | 'all');
               resetPage();
             }}
-            options={[
-              { label: 'Default order', value: 'all' },
-              { label: 'Low to High', value: 'asc' },
-              { label: 'High to Low', value: 'desc' },
-            ]}
-          />
-        </FormField>
+            className="h-9 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--color-primary)]"
+          >
+            <option value="all">Default order</option>
+            <option value="asc">Low to High</option>
+            <option value="desc">High to Low</option>
+          </select>
+        </div> */}
 
         {(dateFrom || dateTo || totalSort !== 'all') && (
           <Button
@@ -724,6 +877,23 @@ export default function FoodReportsScreen() {
             The From date cannot be later than the To date.
           </p>
         )}
+
+      </div>
+
+      <button
+          type="button"
+          onClick={handleExport}
+          disabled={
+            exporting ||
+            isLoading ||
+            totalItems === 0 ||
+            hasInvalidDateRange
+          }
+          className="inline-flex h-10 items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-primary)] px-4 text-sm font-medium text-[var(--color-primary-foreground)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Download className="h-4 w-4" />
+          {exporting ? 'Exporting...' : 'Export CSV'}
+        </button>
       </div>
 
       {/* Report table */}
@@ -754,7 +924,7 @@ export default function FoodReportsScreen() {
               setPaymentFilter(value);
               resetPage();
             },
-            showInToolbar: true,
+            showInToolbar: false,
           },
           {
             key: 'dietary',
@@ -770,8 +940,22 @@ export default function FoodReportsScreen() {
               setDietaryFilter(value);
               resetPage();
             },
-            showInToolbar: true,
+            showInToolbar: false,
           },
+          {
+  key: 'total',
+  label: 'Total Amount',
+  value: totalSort,
+  options: [
+    { label: 'Low to High', value: 'asc' },
+    { label: 'High to Low', value: 'desc' },
+  ],
+  onChange: (value) => {
+  setTotalSort(value as 'asc' | 'desc' | 'all');
+    resetPage();
+  },
+  showInToolbar: false,
+},
         ]}
         paginated
         serverPagination={{
