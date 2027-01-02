@@ -2,16 +2,16 @@
 # Module: `src/modules/food`
 
 ## Files & Roles
-- `src/modules/food/api/foodApi.ts` (api/routes · 12 caller(s))
+- `src/modules/food/api/foodApi.ts` (api/routes · 13 caller(s))
 - `src/modules/food/components/CategoryModal.tsx` (ui/frontend · 0 caller(s))
-- `src/modules/food/components/FoodOrderActions.tsx` (ui/frontend · 12 caller(s))
+- `src/modules/food/components/FoodOrderActions.tsx` (ui/frontend · 13 caller(s))
 - `src/modules/food/components/FoodOrderPosModal.tsx` (ui/frontend · 1 caller(s))
 - `src/modules/food/components/MenuItemModal.tsx` (ui/frontend · 0 caller(s))
 - `src/modules/food/components/SettleOrderPaymentModal.tsx` (ui/frontend · 1 caller(s))
 - `src/modules/food/hooks/useFoodCategories.ts` (module · 1 caller(s))
 - `src/modules/food/hooks/useFoodMenu.ts` (module · 2 caller(s))
 - `src/modules/food/hooks/useFoodOrders.ts` (module · 4 caller(s))
-- `src/modules/food/hooks/useFoodScope.ts` (module · 15 caller(s))
+- `src/modules/food/hooks/useFoodScope.ts` (module · 17 caller(s))
 - `src/modules/food/index.ts` (module · 8 caller(s))
 
 ## Key Symbols
@@ -24,6 +24,7 @@
 - `FoodReportSummary` (interface · `src/modules/food/api/foodApi.ts`)
 - `FoodReportsResponse` (interface · `src/modules/food/api/foodApi.ts`)
 - `FoodOrderInput` (interface · `src/modules/food/api/foodApi.ts`)
+- `LinkableFoodOrder` (interface · `src/modules/food/api/foodApi.ts`)
 - `fetchAll` (function · `src/modules/food/api/foodApi.ts`)
 - `CategoryModalProps` (interface · `src/modules/food/components/CategoryModal.tsx`)
 - `CategoryModal` (function · `src/modules/food/components/CategoryModal.tsx`)
@@ -44,8 +45,7 @@
 - `useFoodMenu.openCreate` (method · `src/modules/food/hooks/useFoodMenu.ts`)
 - `useFoodMenu.openEdit` (method · `src/modules/food/hooks/useFoodMenu.ts`)
 - `useFoodMenu.updateItemTax` (method · `src/modules/food/hooks/useFoodMenu.ts`)
-- `getLocalDayRange` (function · `src/modules/food/hooks/useFoodOrders.ts`)
-- ... (+3 more)
+- ... (+4 more)
 
 ## Depends On
 - `src/components` (15 import(s))

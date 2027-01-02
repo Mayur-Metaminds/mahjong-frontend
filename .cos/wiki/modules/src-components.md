@@ -2,7 +2,7 @@
 # Module: `src/components`
 
 ## Files & Roles
-- `src/components/SplashTransition.tsx` (ui/frontend · 105 caller(s))
+- `src/components/SplashTransition.tsx` (ui/frontend · 120 caller(s))
 - `src/components/animation/PageEntrance.tsx` (ui/frontend · 7 caller(s))
 - `src/components/data-display/AuditHistory.tsx` (ui/frontend · 5 caller(s))
 - `src/components/data-display/DataTable.tsx` (ui/frontend · 0 caller(s))
@@ -15,7 +15,7 @@
 - `src/components/forms/PhoneInput.tsx` (ui/frontend · 6 caller(s))
 - `src/components/global/sidebar/Sidebar.tsx` (ui/frontend · 0 caller(s))
 - `src/components/index.ts` (ui/frontend · 0 caller(s))
-- `src/components/payments/PaymentPartsEditor.tsx` (ui/frontend · 12 caller(s))
+- `src/components/payments/PaymentPartsEditor.tsx` (ui/frontend · 15 caller(s))
 - `src/components/payments/PaymentSettlement.tsx` (ui/frontend · 5 caller(s))
 - `src/components/payments/PaymentTimeline.tsx` (ui/frontend · 5 caller(s))
 - `src/components/payments/PriceAdjustmentFields.tsx` (ui/frontend · 2 caller(s))

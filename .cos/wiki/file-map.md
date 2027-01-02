@@ -1,7 +1,7 @@
 <!-- cos:generated -->
 # File Map (By Responsibility)
 
-## api/routes (12)
+## api/routes (13)
 - `src/lib/http/axiosClient.ts`
 - `src/lib/http/baseApi.ts`
 - `src/lib/http/submissionKey.ts`
@@ -11,12 +11,15 @@
 - `src/modules/customers/api/customersApi.ts`
 - `src/modules/customers/api/membershipApi.ts`
 - `src/modules/food/api/foodApi.ts`
+- `src/modules/notifications/api/notificationsApi.ts`
 - `src/modules/reports/api/reportsApi.ts`
 - `src/modules/tables/api/setupApi.ts`
 - `src/modules/tables/api/storeSettingsApi.ts`
 
-## config (7)
+## config (9)
 - `src/config/navigation.ts`
+- `src/screens/settings/NotificationTemplateDetailScreen.tsx`
+- `src/screens/settings/NotificationsSettingsScreen.tsx`
 - `src/screens/settings/SettingsScreen.tsx`
 - `src/screens/settings/StoreBookingPolicyPanel.tsx`
 - `src/screens/settings/StoreSelectionScreen.tsx`
@@ -36,7 +39,7 @@
 - `docs/frontend-changes-before-pull.md`
 - `docs/project-flow.md`
 
-## module (55)
+## module (58)
 - `src/app/hooks.ts`
 - `src/app/providers.tsx`
 - `src/app/router.tsx`
@@ -54,6 +57,7 @@
 - `src/modules/bills/BillList.tsx`
 - `src/modules/bills/SeeBillLink.tsx`
 - `src/modules/bills/TableBillPicker.tsx`
+- `src/modules/bills/UnlinkedFoodOrders.tsx`
 - `src/modules/bills/billsApi.ts`
 - `src/modules/bookings/groupBooking.ts`
 - `src/modules/bookings/hooks/useBookingFormHold.ts`
@@ -69,15 +73,14 @@
 - `src/modules/food/hooks/useFoodOrders.ts`
 - `src/modules/food/hooks/useFoodScope.ts`
 - `src/modules/food/index.ts`
+- `src/modules/notifications/catalog.ts`
+- `src/modules/notifications/types.ts`
 - `src/modules/platform/NotificationEditor.tsx`
 - `src/modules/platform/OwnerAccessModal.tsx`
 - `src/modules/platform/PlatformDataTable.tsx`
 - `src/modules/platform/platformApi.ts`
 - `src/modules/session/PortalGuards.tsx`
-- `src/modules/session/RequireStoreFeature.tsx`
-- `src/modules/session/TenantStoreStatus.tsx`
-- `src/modules/session/TenantSwitcher.tsx`
-- ... (+15 more)
+- ... (+18 more)
 
 ## root (4)
 - `AGENTS.md`
@@ -108,7 +111,7 @@
 - `test/groupBooking.test.ts`
 - `test/quickFloor.test.ts`
 
-## ui/frontend (112)
+## ui/frontend (127)
 - `src/components/SplashTransition.tsx`
 - `src/components/animation/PageEntrance.tsx`
 - `src/components/data-display/AuditHistory.tsx`
@@ -149,5 +152,5 @@
 - `src/modules/bookings/components/BookingFlowModal.tsx`
 - `src/modules/bookings/components/BookingForm.tsx`
 - `src/modules/bookings/components/BookingOperations.tsx`
-- ... (+72 more)
+- ... (+87 more)
 

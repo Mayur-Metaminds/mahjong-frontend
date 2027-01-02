@@ -29,6 +29,7 @@
 - [src/modules/events](modules/src-modules-events.md)
 - [src/modules/food](modules/src-modules-food.md)
 - [src/modules/games](modules/src-modules-games.md)
+- [src/modules/notifications](modules/src-modules-notifications.md)
 - [src/modules/platform](modules/src-modules-platform.md)
 - [src/modules/reports](modules/src-modules-reports.md)
 - [src/modules/session](modules/src-modules-session.md)

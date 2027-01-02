@@ -90,7 +90,7 @@
     },
     {
       "path": "src/modules/bills",
-      "files": 5
+      "files": 6
     },
     {
       "path": "src/modules/bookings",
@@ -119,6 +119,10 @@
     {
       "path": "src/modules/customers/components",
       "files": 2
+    },
+    {
+      "path": "src/modules/customers/components/memberships",
+      "files": 6
     },
     {
       "path": "src/modules/events",
@@ -155,6 +159,18 @@
     {
       "path": "src/modules/games/store",
       "files": 1
+    },
+    {
+      "path": "src/modules/notifications",
+      "files": 2
+    },
+    {
+      "path": "src/modules/notifications/api",
+      "files": 1
+    },
+    {
+      "path": "src/modules/notifications/components",
+      "files": 8
     },
     {
       "path": "src/modules/platform",
@@ -214,7 +230,7 @@
     },
     {
       "path": "src/screens/customers",
-      "files": 3
+      "files": 4
     },
     {
       "path": "src/screens/dashboard",
@@ -246,7 +262,7 @@
     },
     {
       "path": "src/screens/settings",
-      "files": 4
+      "files": 6
     },
     {
       "path": "src/screens/tableStructures",
@@ -352,6 +368,7 @@
     "src/modules/bookings/store": "data/infra",
     "src/modules/customers/api": "api/routes",
     "src/modules/customers/components": "ui/frontend",
+    "src/modules/customers/components/memberships": "ui/frontend",
     "src/modules/events": "module",
     "src/modules/events/components": "ui/frontend",
     "src/modules/events/hooks": "module",
@@ -361,6 +378,9 @@
     "src/modules/food/components": "ui/frontend",
     "src/modules/food/hooks": "module",
     "src/modules/games/store": "data/infra",
+    "src/modules/notifications": "module",
+    "src/modules/notifications/api": "api/routes",
+    "src/modules/notifications/components": "ui/frontend",
     "src/modules/platform": "module",
     "src/modules/reports/api": "api/routes",
     "src/modules/session": "module",
@@ -405,11 +425,17 @@
     "AccountAccessScreen",
     "AccountRole",
     "Action",
+    "ActivateMembershipInput",
+    "ActivationMode",
     "ApiError",
     "AppDispatch",
     "AppProviders",
+    "AssignMembershipInput",
+    "AssignMembershipModal",
+    "AssignMembershipModalProps",
     "AuditHistory",
     "AuditHistoryEntry",
+    "AuditSummaryChips",
     "AuthLayout",
     "AuthorizedStore",
     "AxiosRequestConfig",
@@ -417,11 +443,15 @@
     "Badge",
     "BadgeProps",
     "BadgeTone",
+    "BadgeTone",
     "BaseTablePricing",
     "BillBalance",
     "BillDetailScreen",
     "BillDetails",
     "BillList",
+    "BillPaymentFilter",
+    "BillTableTime",
+    "BillTotals",
     "BillsScreen",
     "Block",
     "BookEventModal",
@@ -441,17 +471,7 @@
     "BookingFormHold",
     "BookingGroup",
     "BookingOperations",
-    "BookingParty",
-    "BookingPlayerSeat",
-    "BookingQuote",
-    "BookingRecord",
-    "BookingRulesDialog",
-    "BookingStatus",
-    "BookingTableSessionDetails",
-    "BookingTablesBreakdown",
-    "BookingWindow",
-    "BookingsScreen",
-    "BookingsState"
+    "BookingParty"
   ],
   "version": "2",
   "workspaces": [

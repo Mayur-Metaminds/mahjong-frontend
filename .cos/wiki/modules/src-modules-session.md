@@ -10,9 +10,9 @@
 - `src/modules/session/portalSession.ts` (module · 11 caller(s))
 - `src/modules/session/sessionApi.ts` (module · 19 caller(s))
 - `src/modules/session/sessionSlice.ts` (module · 12 caller(s))
-- `src/modules/session/storePath.ts` (module · 55 caller(s))
-- `src/modules/session/tenantApi.ts` (module · 64 caller(s))
-- `src/modules/session/useStoreFeatures.ts` (module · 18 caller(s))
+- `src/modules/session/storePath.ts` (module · 67 caller(s))
+- `src/modules/session/tenantApi.ts` (module · 72 caller(s))
+- `src/modules/session/useStoreFeatures.ts` (module · 22 caller(s))
 
 ## Key Symbols
 - `SessionGate` (function · `src/modules/session/PortalGuards.tsx`)

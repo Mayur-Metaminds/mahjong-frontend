@@ -28,7 +28,7 @@
     "lint": "oxlint",
     "preview": "vite preview"
   },
-  "total_files": 217,
+  "total_files": 238,
   "modules": [
     {
       "name": ".",
@@ -154,8 +154,8 @@
         "src/modules/bookings",
         "src/modules/food",
         "src/modules/tables",
-        "src/modules/bills",
-        "src/layouts"
+        "src/modules/customers",
+        "src/modules/bills"
       ]
     },
     {
@@ -245,8 +245,8 @@
         "src/screens",
         "src/components",
         "src/modules/tables",
-        "src/modules/food",
-        "src/modules/access"
+        "src/modules/customers",
+        "src/modules/food"
       ]
     },
     {
@@ -314,12 +314,13 @@
     {
       "name": "src/modules/bills",
       "slug": "src-modules-bills",
-      "file_count": 5,
+      "file_count": 6,
       "key_files": [
         "src/modules/bills/BillDetails.tsx",
         "src/modules/bills/BillList.tsx",
         "src/modules/bills/SeeBillLink.tsx",
         "src/modules/bills/TableBillPicker.tsx",
+        "src/modules/bills/UnlinkedFoodOrders.tsx",
         "src/modules/bills/billsApi.ts"
       ],
       "roles": [
@@ -327,18 +328,19 @@
       ],
       "top_symbols": [
         "statuses",
+        "BillTotals",
         "BillDetails",
         "BillBalance",
         "BillList",
         "SeeBillLink",
         "TableBillOption",
-        "TableBillPicker",
-        "CustomerBill"
+        "TableBillPicker"
       ],
       "depends_on": [
         "src/modules/session",
-        "src/components",
         "src/lib",
+        "src/components",
+        "src/modules/food",
         "src/modules/bookings"
       ],
       "used_by": [
@@ -394,12 +396,14 @@
     {
       "name": "src/modules/customers",
       "slug": "src-modules-customers",
-      "file_count": 4,
+      "file_count": 10,
       "key_files": [
         "src/modules/customers/api/customersApi.ts",
         "src/modules/customers/api/membershipApi.ts",
         "src/modules/customers/components/CustomerProfileDialog.tsx",
-        "src/modules/customers/components/Memberships.tsx"
+        "src/modules/customers/components/Memberships.tsx",
+        "src/modules/customers/components/memberships/AssignMembershipModal.tsx",
+        "src/modules/customers/components/memberships/CustomerMembershipSection.tsx"
       ],
       "roles": [
         "api/routes",
@@ -407,21 +411,24 @@
       ],
       "top_symbols": [
         "Customer",
+        "MembershipPaymentInput",
         "MembershipPlan",
+        "MembershipPlanInput",
         "Membership",
-        "preferenceOptions",
-        "CustomerProfileDialog",
-        "Memberships"
+        "AssignMembershipInput",
+        "ActivateMembershipInput",
+        "PauseMembershipInput"
       ],
       "depends_on": [
         "src/lib",
         "src/modules/session",
         "src/components",
+        "src/modules/taxes",
         "src/modules/bookings"
       ],
       "used_by": [
-        "src/modules/bookings",
         "src/screens",
+        "src/modules/bookings",
         "src/components",
         "src/modules/food"
       ]
@@ -498,6 +505,7 @@
       ],
       "used_by": [
         "src/screens",
+        "src/modules/bills",
         "src/layouts",
         "src/modules/bookings",
         "src/utils"
@@ -528,6 +536,42 @@
       ],
       "used_by": [
         "src/app"
+      ]
+    },
+    {
+      "name": "src/modules/notifications",
+      "slug": "src-modules-notifications",
+      "file_count": 11,
+      "key_files": [
+        "src/modules/notifications/api/notificationsApi.ts",
+        "src/modules/notifications/catalog.ts",
+        "src/modules/notifications/components/JsonMetadataField.tsx",
+        "src/modules/notifications/components/NotificationLogsPanel.tsx",
+        "src/modules/notifications/components/NotificationSettingsPanel.tsx",
+        "src/modules/notifications/components/NotificationTemplatesPanel.tsx"
+      ],
+      "roles": [
+        "api/routes",
+        "module",
+        "ui/frontend"
+      ],
+      "top_symbols": [
+        "listOf",
+        "normalizeRule",
+        "normalizeSettings",
+        "normalizeTemplate",
+        "normalizeLog",
+        "LogsQuery",
+        "CatalogEvent",
+        "PayloadFieldOption"
+      ],
+      "depends_on": [
+        "src/components",
+        "src/modules/session",
+        "src/lib"
+      ],
+      "used_by": [
+        "src/screens"
       ]
     },
     {
@@ -617,10 +661,10 @@
       "used_by": [
         "src/screens",
         "src/modules/bookings",
+        "src/modules/customers",
         "src/modules/bills",
         "src/app",
-        "src/layouts",
-        "src/modules/tables"
+        "src/layouts"
       ]
     },
     {
@@ -697,6 +741,7 @@
       ],
       "used_by": [
         "src/modules/bookings",
+        "src/modules/customers",
         "src/screens",
         "src/modules/food",
         "src/utils"
@@ -705,7 +750,7 @@
     {
       "name": "src/screens",
       "slug": "src-screens",
-      "file_count": 44,
+      "file_count": 47,
       "key_files": [
         "src/screens/access/RolesPermissionsScreen.tsx",
         "src/screens/access/StaffProfileScreen.tsx",
@@ -732,8 +777,8 @@
         "src/components",
         "src/modules/session",
         "src/modules/access",
-        "src/modules/bookings",
         "src/lib",
+        "src/modules/bookings",
         "src/modules/tables"
       ],
       "used_by": [
@@ -804,12 +849,12 @@
     {
       "from": "src/screens",
       "to": "src/components",
-      "count": 54
+      "count": 57
     },
     {
       "from": "src/screens",
       "to": "src/modules/session",
-      "count": 33
+      "count": 37
     },
     {
       "from": "src/modules/bookings",
@@ -824,21 +869,21 @@
     {
       "from": "src/screens",
       "to": "src/modules/access",
-      "count": 24
-    },
-    {
-      "from": "src/screens",
-      "to": "src/modules/bookings",
-      "count": 19
+      "count": 27
     },
     {
       "from": "src/modules/bookings",
       "to": "src/modules/session",
-      "count": 18
+      "count": 19
     },
     {
       "from": "src/screens",
       "to": "src/lib",
+      "count": 19
+    },
+    {
+      "from": "src/screens",
+      "to": "src/modules/bookings",
       "count": 18
     },
     {
@@ -877,6 +922,16 @@
       "count": 11
     },
     {
+      "from": "src/modules/customers",
+      "to": "src/lib",
+      "count": 10
+    },
+    {
+      "from": "src/modules/customers",
+      "to": "src/modules/session",
+      "count": 10
+    },
+    {
       "from": "src/screens",
       "to": "src/app",
       "count": 10
@@ -887,39 +942,29 @@
       "count": 9
     },
     {
+      "from": "src/screens",
+      "to": "src/modules/customers",
+      "count": 9
+    },
+    {
+      "from": "src/screens",
+      "to": "src/modules/notifications",
+      "count": 9
+    },
+    {
+      "from": "src/modules/bills",
+      "to": "src/modules/session",
+      "count": 8
+    },
+    {
       "from": "src/modules/bookings",
       "to": "src/utils",
       "count": 8
     },
     {
-      "from": "src/modules/food",
-      "to": "src/lib",
+      "from": "src/modules/customers",
+      "to": "src/components",
       "count": 8
-    },
-    {
-      "from": "src/modules/food",
-      "to": "src/utils",
-      "count": 8
-    },
-    {
-      "from": "src/screens",
-      "to": "src/modules/bills",
-      "count": 8
-    },
-    {
-      "from": "src/modules/bills",
-      "to": "src/modules/session",
-      "count": 7
-    },
-    {
-      "from": "src/modules/session",
-      "to": "src/app",
-      "count": 6
-    },
-    {
-      "from": "src/app",
-      "to": "src/modules/session",
-      "count": 5
     }
   ],
   "updated_at": 0
