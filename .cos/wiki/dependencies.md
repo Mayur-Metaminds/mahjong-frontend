@@ -93,7 +93,7 @@
 | `src/modules/taxes` | `src/modules/access` | 2 |
 | `src/modules/taxes` | `src/modules/session` | 1 |
 | `src/screens` | `src/app` | 10 |
-| `src/screens` | `src/components` | 57 |
+| `src/screens` | `src/components` | 58 |
 | `src/screens` | `src/lib` | 19 |
 | `src/screens` | `src/modules/access` | 27 |
 | `src/screens` | `src/modules/bills` | 8 |

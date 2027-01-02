@@ -2,10 +2,10 @@
 # Module: `src/components`
 
 ## Files & Roles
-- `src/components/SplashTransition.tsx` (ui/frontend · 120 caller(s))
+- `src/components/SplashTransition.tsx` (ui/frontend · 119 caller(s))
 - `src/components/animation/PageEntrance.tsx` (ui/frontend · 7 caller(s))
 - `src/components/data-display/AuditHistory.tsx` (ui/frontend · 5 caller(s))
-- `src/components/data-display/DataTable.tsx` (ui/frontend · 0 caller(s))
+- `src/components/data-display/DataTable.tsx` (ui/frontend · 1 caller(s))
 - `src/components/data-display/EmptyState.tsx` (ui/frontend · 1 caller(s))
 - `src/components/feedback/ConfirmationProvider.tsx` (ui/frontend · 1 caller(s))
 - `src/components/feedback/ErrorBoundary.tsx` (ui/frontend · 2 caller(s))
@@ -27,7 +27,7 @@
 - `src/components/ui/Button.tsx` (ui/frontend · 5 caller(s))
 - `src/components/ui/Card.tsx` (ui/frontend · 1 caller(s))
 - `src/components/ui/Checkbox.tsx` (ui/frontend · 0 caller(s))
-- `src/components/ui/DateTimeButton.tsx` (ui/frontend · 1 caller(s))
+- `src/components/ui/DateTimeButton.tsx` (ui/frontend · 2 caller(s))
 - `src/components/ui/Drawer.tsx` (ui/frontend · 0 caller(s))
 - `src/components/ui/Dropdown.tsx` (ui/frontend · 1 caller(s))
 - `src/components/ui/FutureScopeBox.tsx` (ui/frontend · 0 caller(s))
