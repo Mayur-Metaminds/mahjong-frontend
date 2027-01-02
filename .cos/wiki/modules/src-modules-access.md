@@ -7,7 +7,7 @@
 - `src/modules/access/components/ManageCustomRoleModal.tsx` (ui/frontend · 1 caller(s))
 - `src/modules/access/hooks/useAccess.ts` (module · 9 caller(s))
 - `src/modules/access/hooks/useOrganizations.ts` (module · 5 caller(s))
-- `src/modules/access/hooks/useTenantAccess.ts` (module · 50 caller(s))
+- `src/modules/access/hooks/useTenantAccess.ts` (module · 58 caller(s))
 - `src/modules/access/index.ts` (module · 4 caller(s))
 
 ## Key Symbols

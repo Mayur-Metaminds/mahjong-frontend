@@ -1,4 +1,5 @@
 import { useStorePath } from '@/modules/session/storePath';
+import { BillList } from '@/modules/bills/BillList';
 import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -24,6 +25,7 @@ import { foodApi, type FoodOrderRecord } from '@/modules/food/api/foodApi';
 import { SettleOrderPaymentModal } from '@/modules/food/components/SettleOrderPaymentModal';
 import { useFoodOrderPayment } from '@/modules/food/hooks/useFoodOrders';
 import type { StoreScope } from '@/modules/session/tenantApi';
+import { CustomerMembershipSection } from '@/modules/customers/components/memberships/CustomerMembershipSection';
 import { toFoodOrder } from '@/utils/data/food/foodData';
 
 const pageSize = 5;
@@ -190,23 +192,41 @@ interface CustomerHistoryTabsProps {
   customer: Customer;
   scope: StoreScope;
   canReadBookings: boolean;
+  canReadBills: boolean;
   canReadFoodOrders: boolean;
   canRecordPayment: boolean;
+  canReadMemberships: boolean;
+  canCreateMembership: boolean;
+  canEditMembership: boolean;
 }
 
 function CustomerHistoryTabs({
   customer,
   scope,
   canReadBookings,
+  canReadBills,
   canReadFoodOrders,
   canRecordPayment,
+  canReadMemberships,
+  canCreateMembership,
+  canEditMembership,
 }: CustomerHistoryTabsProps) {
   const navigate = useNavigate();
   const path = useStorePath();
   const [params, setParams] = useSearchParams();
   const [selectedOrderId, setSelectedOrderId] = useState<string>();
-  const foodEnabled = useStoreFeatures().enabled('food_pos_enabled');
-  const tab = foodEnabled && params.get('tab') === 'food' ? 'food' : 'bookings';
+  const storeFeatures = useStoreFeatures();
+  const foodEnabled = storeFeatures.enabled('food_pos_enabled');
+  const membershipsEnabled =
+    storeFeatures.enabled('memberships_enabled') && canReadMemberships;
+  const tab =
+    membershipsEnabled && params.get('tab') === 'membership'
+      ? 'membership'
+      : canReadBills && params.get('tab') === 'bills'
+        ? 'bills'
+        : foodEnabled && params.get('tab') === 'food'
+          ? 'food'
+          : 'bookings';
   const bookingsPage = historyPage(params.get('bookingsPage'));
   const foodOrdersPage = historyPage(params.get('foodPage'));
   const history = { ...scope, customerProfileId: customer.id, limit: pageSize };
@@ -243,7 +263,11 @@ function CustomerHistoryTabs({
       <Tabs
         options={[
           { id: 'bookings', label: 'Bookings' },
+          ...(canReadBills ? [{ id: 'bills', label: 'Bills' }] as const : []),
           ...(foodEnabled ? [{ id: 'food', label: 'Food Orders' }] as const : []),
+          ...(membershipsEnabled
+            ? ([{ id: 'membership', label: 'Membership' }] as const)
+            : []),
         ]}
         value={tab}
         onChange={(value) => {
@@ -269,6 +293,16 @@ function CustomerHistoryTabs({
           page={bookingsPage}
           onPageChange={(page) => setHistoryPage('bookingsPage', page)}
           onView={(booking) => navigate(path(`bookings/${booking.id}`))}
+        />
+      ) : tab === 'bills' ? (
+        <BillList scope={scope} customerProfileId={customer.id} />
+      ) : tab === 'membership' ? (
+        <CustomerMembershipSection
+          scope={scope}
+          storeId={scope.storeId}
+          customer={customer}
+          canCreate={canCreateMembership}
+          canEdit={canEditMembership}
         />
       ) : (
         <CustomerHistory
@@ -326,7 +360,9 @@ export default function CustomerDetailScreen() {
         title={customer?.displayName ?? 'Customer Details'}
         subtitle={
           customer &&
-          [customer.phone, customer.email].filter(Boolean).join(' · ')
+          [customer.customerRef, customer.phone, customer.email]
+            .filter(Boolean)
+            .join(' · ')
         }
         actions={
           <Button
@@ -345,8 +381,12 @@ export default function CustomerDetailScreen() {
           customer={customer}
           scope={scope}
           canReadBookings={access.allows('read', 'Booking', 'store')}
+          canReadBills={access.allows('read', 'Booking', 'store', 'customerProfileId')}
           canReadFoodOrders={access.allows('read', 'FoodOrder', 'store')}
           canRecordPayment={access.allows('recordPayment', 'Payment', 'store')}
+          canReadMemberships={access.allows('read', 'Membership', 'organization')}
+          canCreateMembership={access.allows('create', 'Membership', 'organization')}
+          canEditMembership={access.allows('update', 'Membership', 'organization')}
         />
       ) : access.loading || profile.isFetching ? (
         <PageSkeleton />

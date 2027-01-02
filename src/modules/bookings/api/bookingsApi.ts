@@ -101,6 +101,7 @@ export interface BookingGroup {
     bookedSeatCount: number;
     reservedSeatCount: number;
     amountMinorUnits: number | null;
+    membershipBenefitMinorUnits?: number;
     seatPositions: Wind[];
     gameFormatId?: string | null;
     skillLevelId?: string | null;
@@ -117,6 +118,7 @@ export interface Booking extends TaxTotals {
   auditHistory?: AuditHistoryEntry[];
   baseAmountMinorUnits?: number;
   discountAmountMinorUnits?: number;
+  membershipBenefitMinorUnits?: number;
   discountReason?: string | null;
   playerSeats?: BookingPlayerSeat[];
   seatPlayers: {
@@ -278,14 +280,22 @@ export type BookingConflict = {
   }[];
 };
 
-type BookingQuote = TaxTotals & PricePreview & { amountMinorUnits: number };
+type BookingQuote = TaxTotals & PricePreview & {
+  amountMinorUnits: number;
+  membershipBenefitMinorUnits?: number;
+  membershipPlanName?: string | null;
+};
 type QuoteTable = {
   tableId: string;
   bookingMode: 'private' | 'host' | 'join';
   seatCount?: number;
 };
 type QuoteScope = StoreScope & { date: string } & BookingWindow;
-type SelectionQuote = QuoteScope & CustomBookingTerms;
+type SelectionQuote = QuoteScope &
+  CustomBookingTerms & {
+    customerProfileId?: string;
+    applyMembership?: boolean;
+  };
 
 const bookingTags = (scope: StoreScope) => [
   { type: 'Bookings' as const, id: scope.storeId },

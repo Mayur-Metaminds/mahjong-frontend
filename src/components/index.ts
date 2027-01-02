@@ -9,7 +9,11 @@ export {
 export { Card } from './ui/Card';
 export { Badge } from './ui/Badge';
 export { PageHeader } from './ui/PageHeader';
-export { FutureScopeBox, isFutureScopeEnabled } from './ui/FutureScopeBox';
+export {
+  FutureScopeBox,
+  isFutureScopeEnabled,
+  isShowFeatureEnabled,
+} from './ui/FutureScopeBox';
 export { ThemeToggle } from './ui/ThemeToggle';
 export { Modal } from './ui/Modal';
 export { Drawer } from './ui/Drawer';

@@ -49,6 +49,9 @@ export const baseApi = createApi({
     "FoodCatalog",
     "FoodOrders",
     "Memberships",
+    "NotificationSettings",
+    "NotificationTemplates",
+    "NotificationLogs",
   ],
   endpoints: () => ({}),
 });

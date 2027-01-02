@@ -130,6 +130,7 @@ export interface FoodReportsResponse {
 }
 
 export interface FoodOrderInput extends PaymentInput, PriceAdjustment {
+  bookingId?: string;
   priceIncludesTax?: boolean;
   expectedTotalMinorUnits?: number;
   tableId?: string;
@@ -142,6 +143,13 @@ export interface FoodOrderInput extends PaymentInput, PriceAdjustment {
 
 
 export type FoodPaymentInput = PaymentInput;
+
+interface LinkableFoodOrder {
+  id: string;
+  orderRef?: string;
+  totalAmountMinorUnits?: number;
+  createdAt?: string;
+}
 
 type Scope = { scope: StoreScope };
 type Mutation<T> = Scope & { id?: string; data: Partial<T> };
@@ -445,6 +453,23 @@ foodCategories: build.query<
         data,
       }),
       invalidatesTags: (_, error, { scope }) => error ? catalogTag(scope) : ordersTag(scope),
+    }),
+    linkableFoodOrders: build.query<LinkableFoodOrder[], StoreScope & { bookingId: string }>({
+      query: ({ bookingId, ...scope }) => ({
+        url: orders + '/linkable',
+        headers: storeHeaders(scope),
+        params: { bookingId },
+      }),
+      providesTags: (_, __, scope) => ordersTag(scope),
+    }),
+    linkFoodOrder: build.mutation<void, Scope & { id: string; bookingId: string; key: string }>({
+      query: ({ scope, id, bookingId, key }) => ({
+        url: orders + '/' + id + '/link-booking',
+        method: 'POST',
+        headers: { ...storeHeaders(scope), 'Idempotency-Key': key },
+        data: { bookingId },
+      }),
+      invalidatesTags: (_, error, { scope }) => error ? [] : ordersTag(scope),
     }),
     foodOrderAction: build.mutation<
       FoodOrderRecord,

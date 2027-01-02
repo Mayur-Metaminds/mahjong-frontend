@@ -32,6 +32,8 @@ If you are developing a production application, we recommend enabling type-aware
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
 # mahjong-frontend
 
+[Frontend execution plan](docs/backend-integration-plan.md) · [Completed plans](../mahjong-backend/docs/execution-plans/completed-plans.md)
+
 ## Connect to the backend
 
 The Axios client defaults to `http://localhost:3000/api/v1`. Set `VITE_API_URL` for another API base, such as `http://localhost:5089/api/v1`. SuperAdmins land at `/platform-portal`. Staff land at `/:storeSlug/bookings` for an authorized store. The switcher updates the URL, and Axios sends the matching tenant UUID headers. [Frontend architecture](docs/frontend-architecture.md#6-multi-tenancy-auth--rbac-alignment-with-backend)

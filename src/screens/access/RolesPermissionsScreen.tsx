@@ -228,7 +228,7 @@ const permissionGroups = new Map<
                           !editable
                         }
                         aria-label={`${displayName(permission.action)} ${displayName(resource)}`}
-                        className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-slate-400 transition-colors before:absolute before:left-0.5 before:top-0.5 before:h-4 before:w-4 before:rounded-full before:bg-white before:transition-transform checked:bg-[var(--color-primary)] checked:before:translate-x-4 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-slate-400 transition-colors before:absolute before:left-0.5 before:top-0.5 before:h-4 before:w-4 before:rounded-full before:bg-white before:transition-transform checked:bg-[var(--color-primary)] checked:before:translate-x-4 checked:before:bg-[var(--color-primary-foreground)] disabled:cursor-not-allowed disabled:opacity-40"
                         onChange={(event) =>
                           void vm.toggleRolePermission(
                             selectedRole.id,

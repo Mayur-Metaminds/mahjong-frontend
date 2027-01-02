@@ -46,7 +46,7 @@
 | Module | Files | Role | Summary |
 | :--- | ---: | :--- | :--- |
 | [.](modules/root.md) | 4 | root | _(pending AI/MCP summary)_ |
-| [docs](modules/docs.md) | 9 | docs/memory | _(pending AI/MCP summary)_ |
+| [docs](modules/docs.md) | 4 | docs/memory | _(pending AI/MCP summary)_ |
 | [src](modules/src.md) | 2 | module | _(pending AI/MCP summary)_ |
 | [src/app](modules/src-app.md) | 4 | module | _(pending AI/MCP summary)_ |
 | [src/components](modules/src-components.md) | 34 | ui/frontend | _(pending AI/MCP summary)_ |
@@ -55,6 +55,7 @@
 | [src/lib](modules/src-lib.md) | 8 | shared/util | _(pending AI/MCP summary)_ |
 | [src/modules/access](modules/src-modules-access.md) | 7 | api/routes | _(pending AI/MCP summary)_ |
 | [src/modules/analytics](modules/src-modules-analytics.md) | 1 | ui/frontend | _(pending AI/MCP summary)_ |
+| [src/modules/bills](modules/src-modules-bills.md) | 5 | module | _(pending AI/MCP summary)_ |
 | [src/modules/bookings](modules/src-modules-bookings.md) | 27 | api/routes | _(pending AI/MCP summary)_ |
 | [src/modules/customers](modules/src-modules-customers.md) | 4 | api/routes | _(pending AI/MCP summary)_ |
 | [src/modules/events](modules/src-modules-events.md) | 4 | ui/frontend | _(pending AI/MCP summary)_ |
@@ -65,6 +66,6 @@
 | [src/modules/session](modules/src-modules-session.md) | 11 | module | _(pending AI/MCP summary)_ |
 | [src/modules/tables](modules/src-modules-tables.md) | 15 | api/routes | _(pending AI/MCP summary)_ |
 | [src/modules/taxes](modules/src-modules-taxes.md) | 5 | module | _(pending AI/MCP summary)_ |
-| [src/screens](modules/src-screens.md) | 42 | ui/frontend | _(pending AI/MCP summary)_ |
+| [src/screens](modules/src-screens.md) | 44 | ui/frontend | _(pending AI/MCP summary)_ |
 | [src/utils](modules/src-utils.md) | 14 | shared/util | _(pending AI/MCP summary)_ |
 | [test](modules/test.md) | 2 | tests | _(pending AI/MCP summary)_ |

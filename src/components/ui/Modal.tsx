@@ -132,7 +132,7 @@ export function Modal({
         </div> */}
         <div className="flex items-start justify-between gap-3 border-b border-[var(--border-default)] px-5 py-4">
   <div className="min-w-0">
-    <h2 className="typo-h3">{title}</h2>
+    <h2 id={modalId} className="typo-h3">{title}</h2>
     {subtitle && <p className="typo-caption mt-0.5">{subtitle}</p>}
   </div>
 

@@ -1,6 +1,7 @@
 import { formatTime } from '@/lib/formatTime';
 import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
 import { useStorePath } from '@/modules/session/storePath';
+import { SeeBillLink } from '@/modules/bills/SeeBillLink';
 import { TableBookingDetailsModal } from '@/modules/bookings/components/TableBookingDetailsModal';
 import { TableActions } from '@/modules/tables/components/TableActions';
 import { useState } from 'react';
@@ -202,6 +203,7 @@ export default function BookingsScreen() {
             <Edit2 className="h-3.5 w-3.5" />
             Edit
           </Button>
+          {r.status !== 'Held' && r.status !== 'Waitlisted' && <SeeBillLink bookingId={r.id} />}
           {r.whatsappInviteUrl && (
             <Button
               size="sm"

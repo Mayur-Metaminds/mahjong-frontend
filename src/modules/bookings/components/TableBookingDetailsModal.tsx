@@ -9,6 +9,8 @@ import { bookingsApi, type CustomTime } from '../api/bookingsApi';
 import { SeatHoldMessage } from './SeatHoldMessage';
 import { SeatedPlayers } from './SeatedPlayers';
 import { UtensilsCrossed } from 'lucide-react';
+import { useState } from 'react';
+import { TableBillPicker } from '@/modules/bills/TableBillPicker';
 
 export interface TableBookingSelection {
   table: ParlorTable;
@@ -31,6 +33,7 @@ export function TableBookingDetailsModal({
   onOpenFoodOrder?: (table: ParlorTable) => void;
 }) {
   const { table, date, slotId, customTime } = selection;
+  const [showBills, setShowBills] = useState(false);
   const access = useTenantAccess();
   const scope = { ...access.scope, storeId: access.storeId ?? '' };
   const canRead = !!scope.storeId && access.allows('read', 'Booking', 'store');
@@ -43,6 +46,7 @@ export function TableBookingDetailsModal({
     },
   );
   const players = query.currentData?.bookings ?? [];
+  const activeBookings = players.filter(({ status }) => status === 'confirmed' || status === 'checked-in');
   const seatedPlayers = players.flatMap((booking) =>
     booking.status === 'held'
       ? []
@@ -77,12 +81,20 @@ export function TableBookingDetailsModal({
     0,
   );
 
+  if (showBills && canRead && activeBookings.length)
+    return (
+      <TableBillPicker tableName={table.name} bookings={activeBookings} scope={scope} onClose={() => setShowBills(false)} />
+    );
+
   return (
     <Modal
       open
       title={table.name}
       subtitle="Table and player details"
       onClose={onClose}
+      headerAction={canRead && activeBookings.length > 0 && (
+        <Button size="sm" variant="secondary" onClick={() => setShowBills(true)}>View Bill</Button>
+      )}
       footer={
         !customTime && (onOpenFoodOrder || onOpenBooking) ? (
           <div className="flex w-full flex-wrap justify-end gap-3">

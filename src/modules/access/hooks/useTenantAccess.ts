@@ -25,15 +25,17 @@ export function useTenantAccess() {
     action: string,
     resource: string,
     level?: "organization" | "store",
+    field?: string,
   ) =>
     portalRole === "super_admin"
       ? platformPermissions.includes(`${action}:${resource}`)
       : can(
-          level === "organization"
+          (level === "organization"
             ? orgGrants
             : level === "store"
               ? storeGrants
-              : [...orgGrants, ...storeGrants],
+              : [...orgGrants, ...storeGrants]
+          ).filter(({ fields }) => !field || fields === null || fields.includes(field)),
           action,
           resource,
         );

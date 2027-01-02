@@ -16,6 +16,7 @@ import { TenantSwitcher } from '@/modules/session/TenantSwitcher';
 import { useStorePath } from '@/modules/session/storePath';
 import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
 import { FoodOrderPosModal } from '@/modules/food';
+import { useTenantAccess } from '@/modules/access/hooks/useTenantAccess';
 
 export function DashboardLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -25,10 +26,12 @@ export function DashboardLayout() {
   const dispatch = useAppDispatch();
   const handleSignOut = useSignOut();
   const foodEnabled = useStoreFeatures().enabled('food_pos_enabled');
+  const canReadBills = useTenantAccess().allows('read', 'Booking', 'store');
   const navigation = SIDEBAR_NAVIGATION.map((section) => ({
     ...section,
     items: section.items
       .filter(({ id }) => foodEnabled || id !== 'food')
+      .filter(({ id }) => canReadBills || id !== 'bills')
       .map((item) => ({
         ...item,
         to: item.to ? path(item.to) : undefined,

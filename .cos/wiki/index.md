@@ -23,6 +23,7 @@
 - [src/lib](modules/src-lib.md)
 - [src/modules/access](modules/src-modules-access.md)
 - [src/modules/analytics](modules/src-modules-analytics.md)
+- [src/modules/bills](modules/src-modules-bills.md)
 - [src/modules/bookings](modules/src-modules-bookings.md)
 - [src/modules/customers](modules/src-modules-customers.md)
 - [src/modules/events](modules/src-modules-events.md)

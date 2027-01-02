@@ -5,6 +5,7 @@ import {
   CalendarDays,
   Dice5,
   LayoutGrid,
+  ReceiptText,
   Settings,
   ShieldCheck,
   Table2,
@@ -190,9 +191,23 @@ export const SIDEBAR_NAVIGATION: NavSection[] = [
       {
         id: 'customers',
         label: 'Customers',
-        to: '/customers',
         icon: Users,
         permission: { action: 'read', subject: 'Customer' },
+        children: [
+          {
+            id: 'customers-list',
+            label: 'Customers',
+            to: '/customers',
+            end: true,
+            permission: { action: 'read', subject: 'Customer' },
+          },
+          {
+            id: 'customers-memberships',
+            label: 'Memberships',
+            to: '/customers/memberships',
+            permission: { action: 'read', subject: 'Membership' },
+          },
+        ],
       },
       {
         id: 'access',
@@ -228,6 +243,13 @@ export const SIDEBAR_NAVIGATION: NavSection[] = [
         permission: { action: 'read', subject: 'Booking' },
       },
       {
+        id: 'bills',
+        label: 'Bills',
+        to: '/bills',
+        icon: ReceiptText,
+        permission: { action: 'read', subject: 'Booking' },
+      },
+      {
         id: 'reports-shortcut',
         label: 'Reports',
         to: '/reports',
@@ -237,9 +259,23 @@ export const SIDEBAR_NAVIGATION: NavSection[] = [
       {
         id: 'settings',
         label: 'Store Settings',
-        to: '/settings',
         icon: Settings,
         permission: { action: 'manage', subject: 'Store' },
+        children: [
+          {
+            id: 'settings-store',
+            label: 'General',
+            to: '/settings',
+            end: true,
+            permission: { action: 'manage', subject: 'Store' },
+          },
+          {
+            id: 'settings-notifications',
+            label: 'Notifications',
+            to: '/settings/notifications',
+            permission: { action: 'manage', subject: 'Store' },
+          },
+        ],
       },
     ],
   },

@@ -5,7 +5,7 @@ import {
   type OrganizationScope,
 } from "@/modules/session/tenantApi";
 
-export type TaxTarget = "booking" | "food" | "all";
+export type TaxTarget = "booking" | "food" | "membership" | "all";
 
 export interface TaxRule {
   id: string;

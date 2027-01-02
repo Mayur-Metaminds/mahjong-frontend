@@ -30,18 +30,13 @@
 - `src/modules/games/store/gamesSlice.ts`
 - `src/modules/tables/store/tablesSlice.ts`
 
-## docs/memory (9)
+## docs/memory (4)
 - `docs/backend-integration-plan.md`
-- `docs/food-ordering-frontend-plan.md`
 - `docs/frontend-architecture.md`
 - `docs/frontend-changes-before-pull.md`
-- `docs/frontend-development-plan.md`
-- `docs/platform-owner-portal-plan.md`
 - `docs/project-flow.md`
-- `docs/table-shift-swap-plan.md`
-- `docs/unified-customer-bill-plan.md`
 
-## module (50)
+## module (55)
 - `src/app/hooks.ts`
 - `src/app/providers.tsx`
 - `src/app/router.tsx`
@@ -55,6 +50,11 @@
 - `src/modules/access/hooks/useOrganizations.ts`
 - `src/modules/access/hooks/useTenantAccess.ts`
 - `src/modules/access/index.ts`
+- `src/modules/bills/BillDetails.tsx`
+- `src/modules/bills/BillList.tsx`
+- `src/modules/bills/SeeBillLink.tsx`
+- `src/modules/bills/TableBillPicker.tsx`
+- `src/modules/bills/billsApi.ts`
 - `src/modules/bookings/groupBooking.ts`
 - `src/modules/bookings/hooks/useBookingFormHold.ts`
 - `src/modules/bookings/hooks/useBookings.ts`
@@ -77,12 +77,7 @@
 - `src/modules/session/RequireStoreFeature.tsx`
 - `src/modules/session/TenantStoreStatus.tsx`
 - `src/modules/session/TenantSwitcher.tsx`
-- `src/modules/session/browserSession.ts`
-- `src/modules/session/portalSession.ts`
-- `src/modules/session/sessionApi.ts`
-- `src/modules/session/sessionSlice.ts`
-- `src/modules/session/storePath.ts`
-- ... (+10 more)
+- ... (+15 more)
 
 ## root (4)
 - `AGENTS.md`
@@ -113,7 +108,7 @@
 - `test/groupBooking.test.ts`
 - `test/quickFloor.test.ts`
 
-## ui/frontend (110)
+## ui/frontend (112)
 - `src/components/SplashTransition.tsx`
 - `src/components/animation/PageEntrance.tsx`
 - `src/components/data-display/AuditHistory.tsx`
@@ -154,5 +149,5 @@
 - `src/modules/bookings/components/BookingFlowModal.tsx`
 - `src/modules/bookings/components/BookingForm.tsx`
 - `src/modules/bookings/components/BookingOperations.tsx`
-- ... (+70 more)
+- ... (+72 more)
 

@@ -9,6 +9,8 @@ import { RequireStoreFeature } from '@/modules/session/RequireStoreFeature';
 
 
 const OverviewScreen = lazy(() => import("@/screens/dashboard/OverviewScreen"));
+const BillsScreen = lazy(() => import("@/screens/bills/BillsScreen"));
+const BillDetailScreen = lazy(() => import("@/screens/bills/BillDetailScreen"));
 const BookingsScreen = lazy(() => import("@/screens/bookings/BookingsScreen"));
 const BookingDetailScreen = lazy(
   () => import("@/screens/bookings/BookingDetailScreen"),
@@ -54,6 +56,9 @@ const FoodOrderDetailScreen = lazy(
 const MembershipsScreen = lazy(
   () => import("@/screens/customers/MembershipsScreen"),
 );
+const MembershipDetailScreen = lazy(
+  () => import("@/screens/customers/MembershipDetailScreen"),
+);
 const CustomersScreen = lazy(
   () => import("@/screens/customers/CustomersScreen"),
 );
@@ -70,6 +75,12 @@ const SuperAdminOrganizationsScreen = lazy(
 );
 const ReportsScreen = lazy(() => import("@/screens/reports/ReportsScreen"));
 const SettingsScreen = lazy(() => import("@/screens/settings/SettingsScreen"));
+const NotificationsSettingsScreen = lazy(
+  () => import("@/screens/settings/NotificationsSettingsScreen"),
+);
+const NotificationTemplateDetailScreen = lazy(
+  () => import("@/screens/settings/NotificationTemplateDetailScreen"),
+);
 const AccountAccessScreen = lazy(
   () => import("@/screens/auth/AccountAccessScreen"),
 );
@@ -131,6 +142,9 @@ export const router = createBrowserRouter([
             { index: true, element: <OverviewScreen /> },
             { path: "bookings", element: <BookingsScreen /> },
             { path: "bookings/:bookingId", element: <BookingDetailScreen /> },
+            { path: "bills", element: <BillsScreen /> },
+            { path: "bills/:billId", element: <BillDetailScreen /> },
+            { path: "bills/booking/:bookingId", element: <BillDetailScreen /> },
             { path: "management/bookings", element: <ManagementBookingsScreen /> },
             { path: "management/bookings/:bookingId", element: <BookingDetailScreen management /> },
             { path: "tables", element: <TablesMapScreen /> },
@@ -155,7 +169,13 @@ export const router = createBrowserRouter([
             },
             {
               element: <RequireStoreFeature feature="memberships_enabled" />,
-              children: [{ path: "customers/memberships", element: <MembershipsScreen /> }],
+              children: [
+                { path: "customers/memberships", element: <MembershipsScreen /> },
+                {
+                  path: "customers/memberships/:membershipId",
+                  element: <MembershipDetailScreen />,
+                },
+              ],
             },
             { path: "customers", element: <CustomersScreen /> },
             { path: "customers/:customerId", element: <CustomerDetailScreen /> },
@@ -164,6 +184,18 @@ export const router = createBrowserRouter([
             { path: "access/roles", element: <RolesPermissionsScreen /> },
             { path: "reports", element: <ReportsScreen /> },
             { path: "settings", element: <SettingsScreen /> },
+            {
+              path: "settings/notifications",
+              element: <NotificationsSettingsScreen />,
+            },
+            {
+              path: "settings/notifications/templates/new",
+              element: <NotificationTemplateDetailScreen />,
+            },
+            {
+              path: "settings/notifications/templates/:templateId",
+              element: <NotificationTemplateDetailScreen />,
+            },
             { path: "*", element: <NotFoundScreen /> },
           ],
         }],

@@ -11,6 +11,7 @@ export function TaxRuleField({
   categoryTaxId,
   prices = [],
   organizationOnly = false,
+  storeId: selectedStoreId,
   inheritLabel,
   rowName,
   disabled,
@@ -21,15 +22,19 @@ export function TaxRuleField({
   categoryTaxId?: string | null;
   prices?: { label: string; amount: number | null }[];
   organizationOnly?: boolean;
+  storeId?: string | null;
   inheritLabel?: string;
   rowName?: string;
   disabled?: boolean;
 }) {
   const access = useTenantAccess();
-  const canReadStore =
-    Boolean(access.storeId) && access.allows("read", "PricingRule", "store");
   const canReadOrg = access.allows("read", "PricingRule", "organization");
-  const storeId = canReadStore ? (access.storeId ?? undefined) : undefined;
+  const requestedStoreId =
+    selectedStoreId === undefined ? access.storeId : selectedStoreId;
+  const canReadStore =
+    Boolean(requestedStoreId) &&
+    (canReadOrg || access.allows("read", "PricingRule", "store"));
+  const storeId = canReadStore ? (requestedStoreId ?? undefined) : undefined;
   const query = taxesApi.useTaxRulesQuery(
     { ...access.scope, storeId },
     { skip: !access.enabled || (!canReadStore && !canReadOrg) },
@@ -37,7 +42,9 @@ export function TaxRuleField({
   if (!canReadStore && !canReadOrg) return null;
   const applicable = (query.currentData ?? []).filter(
     (rule) =>
-      rule.isActive && (rule.appliesTo === target || rule.appliesTo === "all"),
+      rule.isActive &&
+      (!organizationOnly || !rule.storeId) &&
+      (rule.appliesTo === target || rule.appliesTo === "all"),
   );
   const choices = applicable.filter(
     (rule) => !organizationOnly || !rule.storeId,

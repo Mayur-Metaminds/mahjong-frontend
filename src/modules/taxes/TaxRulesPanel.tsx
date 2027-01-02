@@ -14,9 +14,10 @@ import { taxDefault } from "./taxDefault";
 import { taxesApi, type TaxRule, type TaxTarget } from "./taxesApi";
 
 const targets: { label: string; value: TaxTarget }[] = [
-  { label: "Tables and food", value: "all" },
+  { label: "All prices", value: "all" },
   { label: "Table bookings", value: "booking" },
   { label: "Food", value: "food" },
+  { label: "Memberships", value: "membership" },
 ];
 
 export function TaxRulesPanel({ storeName }: { storeName?: string }) {
@@ -86,7 +87,7 @@ export function TaxRulesPanel({ storeName }: { storeName?: string }) {
         <h2 className="typo-h2">Tax rules</h2>
         <p className="typo-caption">
           Store defaults take priority over organization defaults. A rule
-          assigned to a table or item overrides its default.
+          assigned to a table, item, or membership plan overrides its default.
         </p>
       </div>
       {rules.isFetching && !rules.currentData && (
@@ -130,8 +131,8 @@ export function TaxRulesPanel({ storeName }: { storeName?: string }) {
                   </Button>
                 )}
               </div>
-              <dl className="grid gap-2 sm:grid-cols-2">
-                {(["booking", "food"] as const).map((target) => {
+              <dl className="grid gap-2 sm:grid-cols-3">
+                {(["booking", "food", "membership"] as const).map((target) => {
                   const ownDefault = taxDefault(ownRules, target);
                   const inherited = section.storeId
                     ? taxDefault(allRules, target)
@@ -144,7 +145,9 @@ export function TaxRulesPanel({ storeName }: { storeName?: string }) {
                       <dt className="typo-caption">
                         {target === "booking"
                           ? "Table default"
-                          : "Food default"}
+                          : target === "food"
+                            ? "Food default"
+                            : "Membership default"}
                       </dt>
                       <dd className="text-sm">
                         {ownDefault

@@ -24,7 +24,7 @@ import {
 import { CustomerPhoneAutocomplete } from '@/components/forms/CustomerPhoneAutocomplete';
 import { useSubmissionKey } from '@/lib/http/submissionKey';
 import { customersApi } from '@/modules/customers/api/customersApi';
-import { bookingsApi } from '@/modules/bookings/api/bookingsApi';
+import { bookingsApi, type CustomTime } from '@/modules/bookings/api/bookingsApi';
 import type { FoodPaymentStatus } from '@/utils/data/food/foodData';
 import { toFoodMenuItem } from '@/utils/data/food/foodData';
 import {
@@ -49,6 +49,7 @@ interface FoodOrderPosModalProps {
   editingOrder?: FoodOrder;
   date?: string;
   slotId?: string;
+  customTime?: CustomTime;
 }
 
 type TableBookingContact = {
@@ -97,11 +98,13 @@ function FoodOrderForm({
   editingOrder,
   date,
   slotId,
+  customTime,
   access,
 }: FoodOrderPosModalProps & {
   access: ReturnType<typeof useFoodScope>;
 }) {
   const { scope, ready, allows } = access;
+  const { sessionId, organizationId, storeId } = scope;
 
   const canCreate = ready && allows(editingOrder ? 'update' : 'create', 'FoodOrder');
   const canRecord = !editingOrder && ready && allows('recordPayment', 'Payment');
@@ -198,23 +201,24 @@ function FoodOrderForm({
   const [tableContacts, setTableContacts] = useState<TableBookingContact[]>([]);
   const [selectedContact, setSelectedContact] = useState('');
   const [contactsLoading, setContactsLoading] = useState(false);
+  const canLoadContacts =
+    canCreate && open && !editingOrder && allows('read', 'Booking') &&
+    tableId !== 'counter' && !!date &&
+    (customTime ? !!customTime.customStartTime && !!customTime.customEndTime : !!slotId);
 
   const tableBookingsQuery = bookingsApi.useTableSlotBookingsQuery(
     {
       ...scope,
       tableId,
       date: date ?? '',
-      slotId: slotId ?? '',
+      ...(customTime ?? { slotId: slotId ?? '' }),
     },
     {
-      skip:
-        !canCreate ||
-        !open ||
-        tableId === 'counter' ||
-        !date ||
-        !slotId,
+      skip: !canLoadContacts,
     },
   );
+  const bookingContactsLoading = canLoadContacts &&
+    (tableBookingsQuery.isFetching || contactsLoading);
 
   const dietaryTagLabels: Record<string, string> = {
     VEGETARIAN: 'Vegetarian',
@@ -228,16 +232,8 @@ function FoodOrderForm({
     let cancelled = false;
 
     const loadTableContacts = async () => {
-      setTableContacts([]);
-      setSelectedContact('');
-
-      if (
-        !open ||
-        !canCreate ||
-        tableId === 'counter' ||
-        !date ||
-        !slotId
-      ) {
+      if (!canLoadContacts) {
+        setTableContacts([]);
         setContactsLoading(false);
         return;
       }
@@ -249,7 +245,11 @@ function FoodOrderForm({
         return;
       }
 
-      if (bookings.length === 0) {
+      const activeBookings = bookings.filter(
+        ({ status }) => status === 'confirmed' || status === 'checked-in',
+      );
+      if (activeBookings.length === 0) {
+        setTableContacts([]);
         setContactsLoading(false);
         return;
       }
@@ -258,30 +258,24 @@ function FoodOrderForm({
 
       try {
         const results = await Promise.all(
-          bookings.map(async (item) => {
+          activeBookings.map(async (item) => {
             const booking = await getBooking({
-              ...scope,
+              sessionId, organizationId, storeId,
               bookingId: item.bookingId,
             }).unwrap();
-
-            if (!booking.customerPhone) return null;
 
             return {
               bookingId: booking.id,
               playerName: item.playerName,
               customerName: booking.customerName,
-              customerPhone: booking.customerPhone,
+              customerPhone: booking.customerPhone ?? '',
               customerProfileId: booking.customerProfileId,
             };
           }),
         );
 
         if (!cancelled) {
-          setTableContacts(
-            results.filter(
-              (contact): contact is TableBookingContact => contact !== null,
-            ),
-          );
+          setTableContacts(results);
         }
       } catch (error) {
         if (!cancelled) {
@@ -299,11 +293,10 @@ function FoodOrderForm({
       cancelled = true;
     };
   }, [
-    open,
-    canCreate,
-    tableId,
-    date,
-    slotId,
+    canLoadContacts,
+    sessionId,
+    organizationId,
+    storeId,
     tableBookingsQuery.currentData,
     tableBookingsQuery.isFetching,
     getBooking,
@@ -497,6 +490,7 @@ function FoodOrderForm({
       }
 
       setCustomerProfileId(found.id);
+      setSelectedContact('');
       setCustomerName(found.displayName);
       setCustomerPhone(found.phone);
       toast.success('Customer matched');
@@ -538,6 +532,7 @@ function FoodOrderForm({
 
       ++lookupVersion.current;
       setCustomerProfileId(created.id);
+      setSelectedContact('');
       setCustomerName(created.displayName);
       setCustomerPhone(created.phone);
       setCustomerPopupOpen(false);
@@ -581,6 +576,7 @@ function FoodOrderForm({
     if (
       !canCreate ||
       saving ||
+      bookingContactsLoading ||
       cartItems.length === 0 ||
       !quoted || quote.isFetching || quote.isError || !adjustment ||
       hasUnavailableItems
@@ -636,7 +632,24 @@ function FoodOrderForm({
       paymentPayload = validated.data;
     }
 
+    const activeBookingIds = new Set(
+      tableBookingsQuery.currentData?.bookings
+        .filter(({ status }) => status === 'confirmed' || status === 'checked-in')
+        .map(({ bookingId }) => bookingId),
+    );
+    const phoneDigits = customerPhone.replace(/\D/g, '');
+    const matchingContacts = tableContacts.filter((contact) => (
+      activeBookingIds.has(contact.bookingId) &&
+      (customerProfileId && contact.customerProfileId
+        ? customerProfileId === contact.customerProfileId
+        : !!phoneDigits && phoneDigits === contact.customerPhone.replace(/\D/g, ''))
+    ));
+    const bookingId = canLoadContacts && allows('create', 'FoodOrder', 'bookingId')
+      ? (activeBookingIds.has(selectedContact) ? selectedContact : undefined) ??
+        (matchingContacts.length === 1 ? matchingContacts[0].bookingId : undefined)
+      : undefined;
     const data: FoodOrderInput = {
+      ...(bookingId && { bookingId }),
       tableId: tableId === 'counter' ? undefined : tableId,
       customerProfileId,
       customerName: customerName.trim() || undefined,
@@ -676,7 +689,7 @@ function FoodOrderForm({
         open={open}
         onClose={resetAndClose}
         title={editingOrder ? 'Edit Food Order' : 'New Food Order'}
-        subtitle={editingOrder?.orderRef ?? 'Select menu items and assign a table (for reference only).'}
+        subtitle={editingOrder?.orderRef ?? 'Select menu items and choose a table or booking.'}
         maxWidthClass="max-w-5xl"
       >
         <div className="grid grid-cols-1 gap-4 lg:h-[calc(70vh-2.25rem)] lg:grid-cols-12">
@@ -1595,7 +1608,7 @@ function FoodOrderForm({
         </div>
       </div>
 
-      <FormField label="Table (For Reference)">
+      <FormField label="Table">
         <Dropdown
           fullWidth
           searchable
@@ -1607,8 +1620,8 @@ function FoodOrderForm({
 
       {/* Booking contact selection */}
       {tableId !== 'counter' && (
-        <FormField label="Select Booking Contact">
-          {contactsLoading ? (
+        <FormField label="Select Booking Contact" hint="Add this order to the selected booking’s bill.">
+          {bookingContactsLoading ? (
             <p className="typo-caption">Loading table contacts...</p>
           ) : tableBookingsQuery.isError ? (
             <p className="typo-caption text-[var(--color-danger)]">
@@ -1621,13 +1634,13 @@ function FoodOrderForm({
               value={selectedContact}
               onChange={handleContactChange}
               options={tableContacts.map((contact) => ({
-                label: `${contact.playerName} - ${contact.customerPhone}`,
+                label: [contact.playerName, contact.customerPhone].filter(Boolean).join(' · '),
                 value: contact.bookingId,
               }))}
             />
           ) : (
             <p className="typo-caption">
-              No booking contact numbers available for this table.
+              No active bookings available for this table and time.
             </p>
           )}
         </FormField>
@@ -1644,6 +1657,7 @@ function FoodOrderForm({
                 selectedCustomerId={customerProfileId}
                 onChange={(next) => {
                   ++lookupVersion.current;
+                  setSelectedContact('');
                   setCustomerProfileId(undefined);
                   setCustomerPhone(next);
                   if (isValidTenDigitPhone(next)) {
@@ -1652,6 +1666,7 @@ function FoodOrderForm({
                 }}
                 onSelectCustomer={(found) => {
                   ++lookupVersion.current;
+                  setSelectedContact('');
                   setCustomerProfileId(found.id);
                   setCustomerPhone(found.phone);
                   setCustomerName(found.displayName);
@@ -1683,7 +1698,10 @@ function FoodOrderForm({
               placeholder="Optional name"
               value={customerName}
               maxLength={120}
-              onChange={(event) => setCustomerName(event.target.value)}
+              onChange={(event) => {
+                setSelectedContact('');
+                setCustomerName(event.target.value);
+              }}
             />
 
             <Button
@@ -1783,6 +1801,7 @@ function FoodOrderForm({
         disabled={
           !canCreate ||
           saving ||
+          bookingContactsLoading ||
           !quoted ||
           quote.isFetching ||
           quote.isError ||

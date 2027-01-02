@@ -6,7 +6,7 @@
     },
     {
       "path": "docs",
-      "files": 9
+      "files": 4
     },
     {
       "path": "src",
@@ -87,6 +87,10 @@
     {
       "path": "src/modules/analytics/components",
       "files": 1
+    },
+    {
+      "path": "src/modules/bills",
+      "files": 5
     },
     {
       "path": "src/modules/bookings",
@@ -199,6 +203,10 @@
     {
       "path": "src/screens/auth",
       "files": 4
+    },
+    {
+      "path": "src/screens/bills",
+      "files": 2
     },
     {
       "path": "src/screens/bookings",
@@ -336,6 +344,7 @@
     "src/modules/access/components": "ui/frontend",
     "src/modules/access/hooks": "module",
     "src/modules/analytics/components": "ui/frontend",
+    "src/modules/bills": "module",
     "src/modules/bookings": "module",
     "src/modules/bookings/api": "api/routes",
     "src/modules/bookings/components": "ui/frontend",
@@ -364,6 +373,7 @@
     "src/modules/taxes": "module",
     "src/screens/access": "ui/frontend",
     "src/screens/auth": "ui/frontend",
+    "src/screens/bills": "ui/frontend",
     "src/screens/bookings": "ui/frontend",
     "src/screens/customers": "ui/frontend",
     "src/screens/dashboard": "ui/frontend",
@@ -408,6 +418,11 @@
     "BadgeProps",
     "BadgeTone",
     "BaseTablePricing",
+    "BillBalance",
+    "BillDetailScreen",
+    "BillDetails",
+    "BillList",
+    "BillsScreen",
     "Block",
     "BookEventModal",
     "BookEventModalProps",
@@ -436,12 +451,7 @@
     "BookingTablesBreakdown",
     "BookingWindow",
     "BookingsScreen",
-    "BookingsState",
-    "BrandMark",
-    "BrowserSession",
-    "Button",
-    "ButtonProps",
-    "ButtonSize"
+    "BookingsState"
   ],
   "version": "2",
   "workspaces": [

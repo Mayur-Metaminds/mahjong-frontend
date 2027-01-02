@@ -28,7 +28,7 @@
     "lint": "oxlint",
     "preview": "vite preview"
   },
-  "total_files": 215,
+  "total_files": 217,
   "modules": [
     {
       "name": ".",
@@ -51,14 +51,12 @@
     {
       "name": "docs",
       "slug": "docs",
-      "file_count": 9,
+      "file_count": 4,
       "key_files": [
         "docs/backend-integration-plan.md",
-        "docs/food-ordering-frontend-plan.md",
         "docs/frontend-architecture.md",
         "docs/frontend-changes-before-pull.md",
-        "docs/frontend-development-plan.md",
-        "docs/platform-owner-portal-plan.md"
+        "docs/project-flow.md"
       ],
       "roles": [
         "docs/memory"
@@ -156,8 +154,8 @@
         "src/modules/bookings",
         "src/modules/food",
         "src/modules/tables",
-        "src/layouts",
-        "src/modules/session"
+        "src/modules/bills",
+        "src/layouts"
       ]
     },
     {
@@ -206,8 +204,8 @@
         "src/components",
         "src/app",
         "src/config",
-        "src/modules/bookings",
-        "src/modules/food"
+        "src/modules/access",
+        "src/modules/bookings"
       ],
       "used_by": [
         "src/app"
@@ -291,7 +289,7 @@
         "src/modules/tables",
         "src/modules/taxes",
         "src/components",
-        "src/modules/food"
+        "src/layouts"
       ]
     },
     {
@@ -311,6 +309,41 @@
         "src/lib",
         "src/app",
         "src/utils"
+      ]
+    },
+    {
+      "name": "src/modules/bills",
+      "slug": "src-modules-bills",
+      "file_count": 5,
+      "key_files": [
+        "src/modules/bills/BillDetails.tsx",
+        "src/modules/bills/BillList.tsx",
+        "src/modules/bills/SeeBillLink.tsx",
+        "src/modules/bills/TableBillPicker.tsx",
+        "src/modules/bills/billsApi.ts"
+      ],
+      "roles": [
+        "module"
+      ],
+      "top_symbols": [
+        "statuses",
+        "BillDetails",
+        "BillBalance",
+        "BillList",
+        "SeeBillLink",
+        "TableBillOption",
+        "TableBillPicker",
+        "CustomerBill"
+      ],
+      "depends_on": [
+        "src/modules/session",
+        "src/components",
+        "src/lib",
+        "src/modules/bookings"
+      ],
+      "used_by": [
+        "src/screens",
+        "src/modules/bookings"
       ]
     },
     {
@@ -584,10 +617,10 @@
       "used_by": [
         "src/screens",
         "src/modules/bookings",
+        "src/modules/bills",
         "src/app",
         "src/layouts",
-        "src/modules/tables",
-        "src/modules/access"
+        "src/modules/tables"
       ]
     },
     {
@@ -672,7 +705,7 @@
     {
       "name": "src/screens",
       "slug": "src-screens",
-      "file_count": 42,
+      "file_count": 44,
       "key_files": [
         "src/screens/access/RolesPermissionsScreen.tsx",
         "src/screens/access/StaffProfileScreen.tsx",
@@ -771,12 +804,12 @@
     {
       "from": "src/screens",
       "to": "src/components",
-      "count": 52
+      "count": 54
     },
     {
       "from": "src/screens",
       "to": "src/modules/session",
-      "count": 32
+      "count": 33
     },
     {
       "from": "src/modules/bookings",
@@ -791,7 +824,7 @@
     {
       "from": "src/screens",
       "to": "src/modules/access",
-      "count": 21
+      "count": 24
     },
     {
       "from": "src/screens",
@@ -869,6 +902,16 @@
       "count": 8
     },
     {
+      "from": "src/screens",
+      "to": "src/modules/bills",
+      "count": 8
+    },
+    {
+      "from": "src/modules/bills",
+      "to": "src/modules/session",
+      "count": 7
+    },
+    {
       "from": "src/modules/session",
       "to": "src/app",
       "count": 6
@@ -876,16 +919,6 @@
     {
       "from": "src/app",
       "to": "src/modules/session",
-      "count": 5
-    },
-    {
-      "from": "src/layouts",
-      "to": "src/modules/session",
-      "count": 5
-    },
-    {
-      "from": "src/modules/access",
-      "to": "src/lib",
       "count": 5
     }
   ],

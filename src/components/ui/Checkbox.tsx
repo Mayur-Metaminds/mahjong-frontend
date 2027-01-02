@@ -42,7 +42,7 @@ export function Checkbox({
           aria-hidden="true"
           className={`flex h-4 w-4 items-center justify-center rounded-[4px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--color-primary)]/40 ${
             checked
-              ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
+              ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-primary-foreground)]"
               : "border-[var(--border-strong)] bg-[var(--bg-surface)] hover:border-[var(--color-primary)]"
           }`}
         >

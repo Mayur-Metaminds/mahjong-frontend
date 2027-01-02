@@ -74,6 +74,7 @@ export interface DataTablePagination {
   totalPages: number;
   totalItems?: number;
   onPageChange: (page: number) => void;
+  onPageSizeChange?: (pageSize: number) => void;
 }
 
 interface DataTableProps<T> {
@@ -622,14 +623,21 @@ export function DataTable<T>({
           {paginated && totalItems > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--table-border)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
               <div className="flex items-center gap-2">
-                {!serverPagination && (
+                {(!serverPagination || serverPagination.onPageSizeChange) && (
                   <Dropdown
                     size="sm"
                     ariaLabel="Rows per page"
-                    value={String(pageSize)}
+                    value={String(
+                      serverPagination ? effectivePageSize : pageSize,
+                    )}
                     onChange={(val) => {
-                      setPageSize(Number(val));
-                      setPage(1);
+                      const next = Number(val);
+                      if (serverPagination?.onPageSizeChange) {
+                        serverPagination.onPageSizeChange(next);
+                      } else {
+                        setPageSize(next);
+                        setPage(1);
+                      }
                     }}
                     options={pageSizeOptions.map((n) => ({
                       label: `${n} / page`,

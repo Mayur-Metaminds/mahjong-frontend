@@ -17,6 +17,7 @@
 - `src/app` (2 import(s))
 - `src/components` (4 import(s))
 - `src/config` (1 import(s))
+- `src/modules/access` (1 import(s))
 - `src/modules/bookings` (1 import(s))
 - `src/modules/food` (1 import(s))
 - `src/modules/session` (5 import(s))

@@ -26,6 +26,7 @@ import {
 } from '@/modules/bookings/components/BookingTableSessionDetails';
 import { formatPrice } from '@/lib/formatPrice';
 import { useStorePath } from '@/modules/session/storePath';
+import { SeeBillLink } from '@/modules/bills/SeeBillLink';
 
 export default function BookingDetailScreen({ management = false }: { management?: boolean }) {
   const { bookingId = '' } = useParams<{ bookingId: string }>();
@@ -144,6 +145,7 @@ function BookingDetail({ bookingId, management }: { bookingId: string; managemen
               {formatPrice(total)} •{' '}
               {record.paymentStatus}
             </Badge>
+            {raw.status !== 'held' && <SeeBillLink bookingId={raw.id} />}
             {floorSearch && (
               <Link
                 to={{ pathname: storePath('management/bookings'), search: floorSearch }}

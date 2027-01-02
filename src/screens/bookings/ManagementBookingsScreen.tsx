@@ -2,9 +2,9 @@ import { formatTime } from '@/lib/formatTime';
 import { Users } from 'lucide-react';
 import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
 import { useStorePath } from '@/modules/session/storePath';
+import { SeeBillLink } from '@/modules/bills/SeeBillLink';
 import { getTableHoldLabel, shouldShowTableBookings } from '@/utils/data/tables/inventory/tablesInventory';
 import { TableBookingDetailsModal } from '@/modules/bookings/components/TableBookingDetailsModal';
-import { BookingRulesDialog } from '@/modules/bookings/components/BookingRulesDialog';
 import { useTenantAccess } from '@/modules/access/hooks/useTenantAccess';
 import { TableActions } from '@/modules/tables/components/TableActions';
 import { useEffect, useState } from 'react';
@@ -40,8 +40,6 @@ export default function ManagementBookingsScreen() {
   const navigate = useNavigate();
   const path = useStorePath();
   const access = useTenantAccess();
-  const [bookingRulesOpen, setBookingRulesOpen] = useState(false);
-  const canReadRules = access.allows('read', 'BookingPolicy', 'store');
   const [paymentTarget, setPaymentTarget] = useState<BookingRecord | null>(
     null,
   );
@@ -288,6 +286,7 @@ export default function ManagementBookingsScreen() {
             <Edit2 className="h-3.5 w-3.5" />
             Edit
           </Button>
+          {r.status !== 'Held' && r.status !== 'Waitlisted' && <SeeBillLink bookingId={r.id} />}
           {r.whatsappInviteUrl && (
             <Button
               size="sm"
@@ -314,11 +313,6 @@ export default function ManagementBookingsScreen() {
         subtitle="Book private tables, host open tables, join existing seats, or manage waitlists."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {canReadRules && (
-              <Button variant="secondary" onClick={() => setBookingRulesOpen(true)}>
-                Booking rules
-              </Button>
-            )}
             {foodEnabled && (
               <Button variant="secondary" onClick={() => setFoodOrderOpen(true)}>
                 <UtensilsCrossed className="h-4 w-4" />
@@ -336,13 +330,6 @@ export default function ManagementBookingsScreen() {
           </div>
         }
       />
-      {bookingRulesOpen && canReadRules && access.storeId && (
-        <BookingRulesDialog
-          scope={{ ...access.scope, storeId: access.storeId }}
-          editable={access.allows('update', 'BookingPolicy', 'store')}
-          onClose={() => setBookingRulesOpen(false)}
-        />
-      )}
 
       {/* Staff Quick Floor View — Date + Slot + All 10 Tables at Once */}
       <Card className="space-y-4">
@@ -377,6 +364,12 @@ export default function ManagementBookingsScreen() {
       </span>
       <span>Payment Successful</span>
     </div>
+    {/* <div className="flex items-center gap-1.5">
+      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[var(--bg-surface)] text-amber-500 shadow-sm ring-1 ring-amber-500/50">
+        <Check size={9} strokeWidth={3} />
+      </span>
+      <span>Membership</span>
+    </div> */}
   </div>
   </div>
             <p className="typo-caption">
@@ -542,8 +535,19 @@ export default function ManagementBookingsScreen() {
         </span>
       )}
 
-        {seat?.paymentSuccessful && (
-          <span className="absolute -right-1.5 -top-1.5 z-20 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--color-success)] shadow-sm ring-1 ring-[var(--color-success)]/40">
+        {seat && (seat.paymentSuccessful || seat.membershipApplied) && (
+          <span
+            title={
+              seat.membershipApplied
+                ? 'Membership (₹0)'
+                : 'Payment Successful'
+            }
+            className={`absolute -right-1.5 -top-1.5 z-20 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[var(--bg-surface)] shadow-sm ring-1 ${
+              seat.membershipApplied
+                ? 'text-amber-500 ring-amber-500/50'
+                : 'text-[var(--color-success)] ring-[var(--color-success)]/40'
+            }`}
+          >
             <Check size={9} strokeWidth={3} />
           </span>
         )}

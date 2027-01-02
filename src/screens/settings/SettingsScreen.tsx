@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAppSelector } from '@/app/hooks';
 import {
@@ -15,6 +16,7 @@ import { changeAccountPassword } from '@/modules/session/sessionApi';
 import { TaxRulesPanel } from '@/modules/taxes/TaxRulesPanel';
 import { StoreBookingPolicyPanel } from './StoreBookingPolicyPanel';
 import { StoreSettings } from './StoreSettings';
+import { useStorePath } from '@/modules/session/storePath';
 
 type SettingsTab = 'stores' | 'booking-policy' | 'tax-rules' | 'account';
 
@@ -34,6 +36,7 @@ export default function SettingsScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [changingPassword, setChangingPassword] = useState(false);
   const store = authorizedStores.find(({ id }) => id === storeId);
+  const path = useStorePath();
   if (!sessionId || !organizationId) return null;
 
   const handlePasswordSubmit = async (
@@ -69,6 +72,14 @@ export default function SettingsScreen() {
         options={settingsTabs}
         value={activeTab}
         onChange={setActiveTab}
+        rightSlot={
+          <Link
+            to={path('settings/notifications')}
+            className="typo-label text-[var(--color-primary)] underline"
+          >
+            Notifications
+          </Link>
+        }
       />
 
       {activeTab === 'stores' && (

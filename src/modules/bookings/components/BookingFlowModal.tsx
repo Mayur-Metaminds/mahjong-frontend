@@ -11,6 +11,9 @@ import {
   customersApi,
   type Customer,
 } from '@/modules/customers/api/customersApi';
+import { membershipApi } from '@/modules/customers/api/membershipApi';
+import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
+import { useTenantAccess } from '@/modules/access/hooks/useTenantAccess';
 import { useTablesMap } from '@/modules/tables/hooks/useTablesMap';
 import { bookingsApi, type BookingConflict, type CustomBookingTerms, type CustomTime, type SeatPlayerInput } from '../api/bookingsApi';
 import { SeatedPlayers } from './SeatedPlayers';
@@ -23,6 +26,7 @@ import { SeatHoldMessage } from './SeatHoldMessage';
 import { useBookingFormHold } from '../hooks/useBookingFormHold';
 import type { ApiError } from '@/lib/http/axiosClient';
 import { FoodOrderPosModal } from '@/modules/food/components/FoodOrderPosModal';
+import { TableBillPicker } from '@/modules/bills/TableBillPicker';
 import {
   Button,
   Checkbox,
@@ -92,6 +96,8 @@ export function BookingFlowModal({
   const [playerName, setPlayerName] = useState(initialPlayerName ?? '');
   const [customer, setCustomer] = useState<Customer | null>(null);
   const customerId = customer?.id ?? '';
+  const membershipAccess = useTenantAccess();
+  const membershipFeatures = useStoreFeatures();
   const [openedAt] = useState(() => new Date());
   const [useCustomTime, setUseCustomTime] = useState(!!initialCustomTime);
   const [customStartTime, setCustomStartTime] = useState(initialCustomTime?.customStartTime ?? '');
@@ -113,6 +119,33 @@ export function BookingFlowModal({
   const customTime = useCustomTime ? { customStartTime, customEndTime } : undefined;
   const workspace = useTablesMap(date || undefined, slotId, open, customTime, initialTableHoldId);
   const { scope, ready, slots, visibleTables, availability, hasEnded } = workspace;
+  const customerMemberships = membershipApi.useMembershipsQuery(
+    { ...scope, customerProfileId: customerId, page: 1, limit: 10 },
+    {
+      skip:
+        !open || !ready || !customerId ||
+        !membershipFeatures.enabled('memberships_enabled') ||
+        !membershipAccess.allows('read', 'Membership', 'organization'),
+    },
+  );
+  const currentMembership = customerMemberships.currentData?.items.find(
+    (membership) =>
+      (!membership.storeId || membership.storeId === scope.storeId) &&
+      (membership.status === 'active' ||
+        membership.status === 'pending_activation'),
+  );
+  const defaultApplyMembership = membershipFeatures.enabled('membership_discount_enabled');
+  const [applyMembershipOverride, setApplyMembershipOverride] = useState<{
+    customerId: string;
+    applied: boolean;
+  } | null>(null);
+  const applyMembership =
+    applyMembershipOverride?.customerId === customerId
+      ? applyMembershipOverride.applied
+      : defaultApplyMembership;
+  const membershipQuoteOption = currentMembership
+    ? { applyMembership }
+    : {};
   const flow = useCustomTime ? 'private' : standardFlow;
   const bookingWindow = customTime ?? { slotId: workspace.selectedSlotId };
   const adjustment = priceAdjustment(priceDraft);
@@ -138,7 +171,6 @@ export function BookingFlowModal({
   const [paymentMode, setPaymentMode] = useState<'pay_now' | 'pay_later'>(
     'pay_now',
   );
-  const effectivePaymentMode = workspace.canRecordPayment ? paymentMode : 'pay_later';
   const [paymentParts, setPaymentParts] = useState(() =>
     createDefaultPaymentParts('UPI'),
   );
@@ -155,6 +187,7 @@ export function BookingFlowModal({
   const [newCustSkill, setNewCustSkill] = useState('');
 
   const [foodOrderOpen, setFoodOrderOpen] = useState(false);
+  const [billTable, setBillTable] = useState<{ id: string; name: string }>();
 
   const formatOptions = workspace.formats
     .filter((item) => item.isActive !== false)
@@ -331,6 +364,8 @@ export function BookingFlowModal({
     allocations.length > 1 && effectiveRequestedSeats > 0 && allocatedSeats === effectiveRequestedSeats;
   const groupQuoteInput = {
     ...scope,
+    ...(customerId && { customerProfileId: customerId }),
+    ...membershipQuoteOption,
     date: workspace.date,
     ...bookingWindow,
     ...adjustment,
@@ -407,6 +442,8 @@ export function BookingFlowModal({
   const canCreateBooking = workspace.canCreateBooking;
   const quoteInput = {
     ...scope,
+    ...(customerId && { customerProfileId: customerId }),
+    ...membershipQuoteOption,
     date: workspace.date,
     ...bookingWindow,
     tableHoldId: initialTableHoldId,
@@ -508,33 +545,50 @@ export function BookingFlowModal({
           baseAmountMinorUnits: quote.currentData.amountMinorUnits + (quote.currentData.discountAmountMinorUnits ?? 0),
         };
   const price = hold ?? quote.currentData;
+  const memberQuote = multiTable ? groupQuote.currentData?.[0] : quote.currentData;
+  const membershipBenefitMinorUnits = multiTable
+    ? group.order?.bookings.reduce(
+        (sum, row) => sum + (row.membershipBenefitMinorUnits ?? 0),
+        0,
+      ) ?? groupQuote.currentData?.reduce(
+        (sum, row) => sum + (row.membershipBenefitMinorUnits ?? 0),
+        0,
+      ) ?? 0
+    : hold?.membershipBenefitMinorUnits ?? quote.currentData?.membershipBenefitMinorUnits ?? 0;
   const paymentTotal = multiTable ? quotedGroupTotal : (price?.amountMinorUnits ?? undefined);
+  const effectivePaymentMode =
+    workspace.canRecordPayment && paymentTotal !== 0 ? paymentMode : 'pay_later';
   const hasPayableQuote = paymentTotal !== undefined &&
     (!!hold || groupFrozen || (!quoteSkipped && !activeQuote.isFetching && !activeQuote.isError));
   const paymentEditorDisabled = busy || group.complete || !hasPayableQuote;
-  const displayedTableId = activeTable?.id ?? requestedTable?.id ?? '';
+  const canViewBills = !multiTable && workspace.canReadBooking;
+  const billWindowReady = customTime ? customWindowReady : !!workspace.selectedSlotId;
+  const displayedTableId = billTable?.id ?? seatedTable?.id ?? '';
   const tableBookings = bookingsApi.useTableSlotBookingsQuery(
     {
       ...scope,
       date: workspace.date,
-      slotId: workspace.selectedSlotId,
+      ...bookingWindow,
       tableId: displayedTableId,
     },
     {
       skip:
-        multiTable ||
         !open ||
         !ready ||
-        useCustomTime ||
-        !workspace.canReadBooking ||
+        !canViewBills ||
         !displayedTableId ||
         !workspace.date ||
-        !workspace.selectedSlotId,
+        !billWindowReady ||
+        (useCustomTime && !billTable),
       pollingInterval: 10_000,
       refetchOnMountOrArgChange: true,
     },
   );
-  const otherHolds = (tableBookings.currentData?.bookings ?? []).filter(
+  const tableBookingsInWindow = tableBookings.currentData?.bookings ?? [];
+  const billBookings = tableBookingsInWindow.filter(
+    ({ status }) => status === 'confirmed' || status === 'checked-in',
+  );
+  const otherHolds = (useCustomTime ? [] : tableBookingsInWindow).filter(
     (booking) => booking.status === 'held' && booking.bookingId !== hold?.id,
   );
 
@@ -679,7 +733,11 @@ export function BookingFlowModal({
               scope,
               date: workspace.date,
               window: bookingWindow,
-              customTerms: { ...priceOptions, ...overrideOptions },
+              customTerms: {
+                ...priceOptions,
+                ...overrideOptions,
+                ...membershipQuoteOption,
+              },
               format: activeFormat,
               difficulty: activeLevel,
               tables: allocations,
@@ -820,7 +878,7 @@ export function BookingFlowModal({
       ],
       ...(notes.trim() && { notes: notes.trim() }),
       ...(customerId
-        ? { customerProfileId: customerId }
+        ? { customerProfileId: customerId, ...membershipQuoteOption }
         : { guestName: playerName.trim() }),
       ...(flow === 'private'
         ? {}
@@ -869,6 +927,7 @@ export function BookingFlowModal({
           subtotalMinorUnits: booking.subtotalMinorUnits,
           baseAmountMinorUnits: booking.baseAmountMinorUnits,
           discountAmountMinorUnits: booking.discountAmountMinorUnits,
+          membershipBenefitMinorUnits: booking.membershipBenefitMinorUnits,
           taxAmountMinorUnits: booking.taxAmountMinorUnits,
           totalAmountMinorUnits: booking.totalAmountMinorUnits,
           taxBreakdown: booking.taxBreakdown,
@@ -905,18 +964,33 @@ export function BookingFlowModal({
             : 'Pick date, slot, available table, seats, and player details.'
         }
         maxWidthClass="max-w-3xl"
-          headerAction={
-    !multiTable && preferredTable ? (
-      <Button
-        size="sm"
-        color="accent"
-        onClick={() => setFoodOrderOpen(true)}
-      >
-        <UtensilsCrossed className="mr-1.5 h-4 w-4" />
-        Food Order
-      </Button>
-    ) : undefined
-  }
+        headerAction={
+          !multiTable && (
+            <div className="flex flex-wrap justify-end gap-2">
+              {preferredTable && (
+                <Button
+                  size="sm"
+                  color="accent"
+                  onClick={() => setFoodOrderOpen(true)}
+                >
+                  <UtensilsCrossed className="mr-1.5 h-4 w-4" />
+                  Food Order
+                </Button>
+              )}
+              {canViewBills && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  aria-haspopup="dialog"
+                  disabled={!ready || workspace.switching || !seatedTable || !workspace.date || !billWindowReady}
+                  onClick={() => setBillTable(seatedTable)}
+                >
+                  View Bill
+                </Button>
+              )}
+            </div>
+          )
+        }
       >
         <div className="space-y-4">
           {(hold || group.lockComplete) && (
@@ -1020,6 +1094,35 @@ export function BookingFlowModal({
                   </div>
                 </FormField>
               </div>
+              {currentMembership && (
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--color-primary-soft)] px-3 py-2 text-[var(--color-primary)]"
+                  role="status"
+                >
+                  <span className="typo-caption text-[var(--color-primary)]">
+                    Member ·{' '}
+                    {currentMembership.planName ??
+                      memberQuote?.membershipPlanName ??
+                      'Active plan'}
+                    {applyMembership && membershipBenefitMinorUnits > 0
+                      ? ' · 1 seat free (₹0)'
+                      : ' · 1 seat free when applied'}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={applyMembership ? 'secondary' : 'primary'}
+                    onClick={() =>
+                      setApplyMembershipOverride({
+                        customerId,
+                        applied: !applyMembership,
+                      })
+                    }
+                  >
+                    {applyMembership ? 'Applied (Remove)' : 'Apply'}
+                  </Button>
+                </div>
+              )}
             </div>
 
             <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-muted)]/40 p-3.5">
@@ -1590,6 +1693,11 @@ export function BookingFlowModal({
           {!multiTable && price && (
             <TaxBreakdown totals={{ ...price, taxInclusive: true }} />
           )}
+          {membershipBenefitMinorUnits > 0 && (
+            <p className="typo-caption text-[var(--color-primary)]">
+              Member seat (1 seat) · −{formatPrice(membershipBenefitMinorUnits)}
+            </p>
+          )}
 
           {!multiTable && customerDifferences.length > 0 && (
             <Checkbox
@@ -1719,12 +1827,24 @@ export function BookingFlowModal({
         </div>
       </Modal>
 
+      {open && billTable && canViewBills && (
+        <TableBillPicker
+          tableName={billTable.name}
+          bookings={billBookings}
+          scope={scope}
+          loading={tableBookings.isFetching}
+          failed={tableBookings.isError}
+          onClose={() => setBillTable(undefined)}
+        />
+      )}
+
       <FoodOrderPosModal
   open={foodOrderOpen}
   onClose={() => setFoodOrderOpen(false)}
-  defaultTableId={activeTable?.id}
+  defaultTableId={seatedTable?.id}
   date={workspace.date}
   slotId={workspace.selectedSlotId}
+  customTime={customTime}
 />
 
       {/* Top Popup: Quick Add Customer (when phone not given / not found) */}

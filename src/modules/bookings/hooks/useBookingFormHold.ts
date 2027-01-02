@@ -18,6 +18,7 @@ export interface BookingFormHold extends TaxTotals {
   amountMinorUnits: number | null;
   baseAmountMinorUnits?: number;
   discountAmountMinorUnits?: number;
+  membershipBenefitMinorUnits?: number;
   scope: StoreScope;
 }
 

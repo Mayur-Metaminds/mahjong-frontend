@@ -14,7 +14,7 @@ export interface ManagedStore extends AuthorizedStore {
   status: 'active' | 'archived';
 }
 export type StoreFeatureKey =
-  | 'food_pos_enabled' | 'memberships_enabled' | 'notifications_enabled'
+  | 'food_pos_enabled' | 'memberships_enabled' | 'membership_discount_enabled' | 'notifications_enabled'
   | 'online_payment_links_enabled' | 'client_web_booking_enabled' | 'split_booking_payments_enabled';
 
 export interface StoreFeature {

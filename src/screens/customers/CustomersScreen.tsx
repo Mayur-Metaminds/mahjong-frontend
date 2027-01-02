@@ -62,7 +62,10 @@ export default function CustomersScreen() {
       render: (c) => (
         <div>
           <p className="font-medium">{c.displayName}</p>
-          <p className="typo-caption">{c.phone}</p>
+          <p className="typo-caption">
+            {c.customerRef ? <span className="font-mono">{c.customerRef} · </span> : null}
+            {c.phone}
+          </p>
         </div>
       ),
     },

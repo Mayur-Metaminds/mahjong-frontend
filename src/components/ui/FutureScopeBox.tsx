@@ -5,6 +5,9 @@ import { Card } from './Card';
 export const isFutureScopeEnabled =
   import.meta.env.VITE_FUTURE_SCOPE === 'true';
 
+export const isShowFeatureEnabled =
+  import.meta.env.VITE_SHOW_FEATURE === 'true';
+
 interface FutureScopeBoxProps {
   title: string;
   description?: string;

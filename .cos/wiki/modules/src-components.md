@@ -2,7 +2,7 @@
 # Module: `src/components`
 
 ## Files & Roles
-- `src/components/SplashTransition.tsx` (ui/frontend · 100 caller(s))
+- `src/components/SplashTransition.tsx` (ui/frontend · 105 caller(s))
 - `src/components/animation/PageEntrance.tsx` (ui/frontend · 7 caller(s))
 - `src/components/data-display/AuditHistory.tsx` (ui/frontend · 5 caller(s))
 - `src/components/data-display/DataTable.tsx` (ui/frontend · 0 caller(s))
@@ -17,11 +17,11 @@
 - `src/components/index.ts` (ui/frontend · 0 caller(s))
 - `src/components/payments/PaymentPartsEditor.tsx` (ui/frontend · 12 caller(s))
 - `src/components/payments/PaymentSettlement.tsx` (ui/frontend · 5 caller(s))
-- `src/components/payments/PaymentTimeline.tsx` (ui/frontend · 4 caller(s))
+- `src/components/payments/PaymentTimeline.tsx` (ui/frontend · 5 caller(s))
 - `src/components/payments/PriceAdjustmentFields.tsx` (ui/frontend · 2 caller(s))
 - `src/components/payments/RecordManualPaymentDialog.tsx` (ui/frontend · 1 caller(s))
 - `src/components/payments/paymentLinksApi.ts` (ui/frontend · 1 caller(s))
-- `src/components/payments/paymentTypes.ts` (ui/frontend · 11 caller(s))
+- `src/components/payments/paymentTypes.ts` (ui/frontend · 12 caller(s))
 - `src/components/payments/priceAdjustment.ts` (ui/frontend · 8 caller(s))
 - `src/components/ui/Badge.tsx` (ui/frontend · 2 caller(s))
 - `src/components/ui/Button.tsx` (ui/frontend · 5 caller(s))

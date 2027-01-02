@@ -5,7 +5,7 @@ export function PaymentTimeline({
   payments,
   heading = 'Payment History',
 }: {
-  payments?: PaymentTransaction[];
+  payments?: (Pick<PaymentTransaction, 'id'> & Partial<PaymentTransaction>)[];
   heading?: string;
 }) {
   if (!payments?.length) return null;
@@ -22,10 +22,10 @@ export function PaymentTimeline({
               <span>
                 {payment.direction === 'refund'
                   ? 'Refund'
-                  : (payment.method ?? 'UPI link')}{' '}
-                · <span className="capitalize">{payment.status}</span>
+                  : (payment.method ?? (payment.mode === 'upi_link' ? 'UPI link' : 'Payment'))}
+                {payment.status && <> · <span className="capitalize">{payment.status}</span></>}
               </span>
-              <span>{formatPrice(payment.amountMinorUnits)}</span>
+              {payment.amountMinorUnits !== undefined && <span>{formatPrice(payment.amountMinorUnits)}</span>}
             </div>
             <p className="typo-caption mt-0.5">
               {[

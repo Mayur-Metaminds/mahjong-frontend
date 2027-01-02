@@ -3,6 +3,7 @@ import { storeHeaders, type StoreScope } from "@/modules/session/tenantApi";
 
 export interface Customer {
   id: string;
+  customerRef?: string | null;
   displayName: string;
   phone: string;
   email: string | null;

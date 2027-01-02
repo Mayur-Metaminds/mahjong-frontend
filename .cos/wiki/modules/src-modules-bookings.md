@@ -2,7 +2,7 @@
 # Module: `src/modules/bookings`
 
 ## Files & Roles
-- `src/modules/bookings/api/bookingsApi.ts` (api/routes · 29 caller(s))
+- `src/modules/bookings/api/bookingsApi.ts` (api/routes · 30 caller(s))
 - `src/modules/bookings/components/BookingExportButton.tsx` (ui/frontend · 1 caller(s))
 - `src/modules/bookings/components/BookingFlowModal.tsx` (ui/frontend · 1 caller(s))
 - `src/modules/bookings/components/BookingForm.tsx` (ui/frontend · 1 caller(s))
@@ -68,6 +68,7 @@
 - `src/components` (30 import(s))
 - `src/lib` (28 import(s))
 - `src/modules/access` (5 import(s))
+- `src/modules/bills` (1 import(s))
 - `src/modules/customers` (5 import(s))
 - `src/modules/food` (1 import(s))
 - `src/modules/session` (18 import(s))

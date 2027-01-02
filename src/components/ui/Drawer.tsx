@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { Button } from './Button';
 
@@ -30,7 +31,7 @@ export function Drawer({
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
         className="fixed inset-0 bg-black/50 backdrop-blur-xs"
@@ -39,7 +40,7 @@ export function Drawer({
       <aside
         role="dialog"
         aria-modal="true"
-        className="glass-card card-gradient relative z-10 flex h-full w-full max-w-md flex-col border-l border-[var(--border-default)] bg-[var(--bg-card)] shadow-[var(--shadow-md)]"
+        className="glass-card card-gradient relative z-10 flex h-full w-full max-w-lg flex-col border-l border-[var(--border-default)] bg-[var(--bg-card)] shadow-[var(--shadow-md)]"
       >
         <div className="flex items-start justify-between border-b border-[var(--border-default)] px-5 py-4">
           <div>
@@ -57,6 +58,7 @@ export function Drawer({
           </div>
         )}
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }

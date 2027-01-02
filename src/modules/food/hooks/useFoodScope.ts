@@ -6,7 +6,7 @@ export function useFoodScope() {
   return {
     scope,
     ready: access.enabled && !!access.storeId,
-    allows: (action: string, resource: string) =>
-      access.allows(action, resource, 'store'),
+    allows: (action: string, resource: string, field?: string) =>
+      access.allows(action, resource, 'store', field),
   };
 }

@@ -1,12 +1,14 @@
 import { useStoreFeatures } from '@/modules/session/useStoreFeatures';
 import { useStorePath } from '@/modules/session/storePath';
 import { lazy, Suspense, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { UtensilsCrossed } from 'lucide-react';
 import { Badge, Button, Card, ErrorBoundary, PageHeader } from '@/components';
 import { FoodOrderPosModal } from '@/modules/food';
 import { OVERVIEW_SUMMARY_CARDS } from '@/utils/data/dashboard/overview/summaryCards';
 import { PageEntrance, SlideUpItem } from '@/components/animation/PageEntrance';
+import { useTenantAccess } from '@/modules/access/hooks/useTenantAccess';
+import { BillList } from '@/modules/bills/BillList';
 
 const RevenueOccupancyChart = lazy(
   () => import('@/modules/analytics/components/RevenueOccupancyChart'),
@@ -17,10 +19,11 @@ export default function OverviewScreen() {
   const path = useStorePath();
   const [foodOrderOpen, setFoodOrderOpen] = useState(false);
   const foodEnabled = useStoreFeatures().enabled('food_pos_enabled');
+  const access = useTenantAccess();
 
   return (
     // <div className="space-y-6">
-    <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
+    <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="shrink-0">
       <PageHeader
         title="Overview"
@@ -94,6 +97,15 @@ export default function OverviewScreen() {
       </ErrorBoundary>
       </SlideUpItem>
       </PageEntrance>
+      {access.storeId && access.allows('read', 'Booking', 'store') && (
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="typo-h3">Bills</h2>
+            <Link to={path('bills')} className="text-sm underline">View all bills</Link>
+          </div>
+          <BillList compact scope={{ ...access.scope, storeId: access.storeId }} />
+        </Card>
+      )}
       {foodEnabled && (
         <FoodOrderPosModal
           open={foodOrderOpen}
